@@ -33,6 +33,9 @@ const FormPdfInvoiceSchema = ApiSchema.InvoicesPdf.GeneratePdfInvoiceRequestSche
   bankRelationId: emptyStringToNull(
     ApiSchema.InvoicesPdf.GeneratePdfInvoiceRequestSchema.shape.bankRelationId,
   ),
+  walletRelationId: emptyStringToNull(
+    ApiSchema.InvoicesPdf.GeneratePdfInvoiceRequestSchema.shape.walletRelationId,
+  ),
 });
 
 const submitGeneratePdfInvoice = async ({
@@ -42,6 +45,7 @@ const submitGeneratePdfInvoice = async ({
   const args = FormPdfInvoiceSchema.parse({
     template: readPdfTemplate(formData),
     bankRelationId: formData.get("bankRelationId"),
+    walletRelationId: formData.get("walletRelationId"),
   });
 
   return await InvoicesService.create().generatePdf({ invoiceId, args });

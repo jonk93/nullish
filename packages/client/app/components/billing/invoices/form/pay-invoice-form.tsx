@@ -4,19 +4,9 @@ import type { Api } from "@usenullish/nullish-schema/server";
 import { Button } from "~/ui/components/button";
 import { Field, FieldGroup, FieldLabel } from "~/ui/components/field";
 import { Input } from "~/ui/components/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "~/ui/components/select";
+import { InvoicePaymentAccountField } from "./invoice-payment-account-field";
 import { CurrencyFields } from "~/components/core/currency-fields";
-import { useBillingSettings } from "~/context/contexts/billing-settings.context";
-import {
-  useInvoiceAmounts,
-  useInvoiceClientBillingSettings,
-} from "~/context/contexts/invoice.context";
+import { useInvoiceAmounts } from "~/context/contexts/invoice.context";
 import { useCurrencyDecimals } from "~/kit/data/currencies.hooks";
 import { amountStep } from "~/kit/utils/amount.utils";
 import { NO_SPIN_BUTTON_CLASS } from "~/kit/utils/input.utils";
@@ -38,16 +28,12 @@ export const PayInvoiceForm = ({
   const decimalsOf = useCurrencyDecimals();
   const amountId = useId();
   const validOnId = useId();
-  const bankRelationId = useId();
   const [today] = useState(() => toLocalDateString(new Date()));
-  const billingSettings = useBillingSettings();
-  const clientBillingSettings = useInvoiceClientBillingSettings();
   const { balance } = useInvoiceAmounts();
 
-  const bankRelationItems = [
-    { value: null, label: i18n.billing.label.no_bank_relation },
-    ...bankRelations.map(({ id, name }) => ({ value: id, label: name })),
-  ];
+  const accounts = bankRelations.filter(
+    (relation) => !relation.walletSavings && relation.currency === currency,
+  );
 
   const [decimals, setDecimals] = useState(() => decimalsOf(currency));
 
@@ -66,27 +52,7 @@ export const PayInvoiceForm = ({
             <Input id={validOnId} name="validOn" type="date" defaultValue={today} />
           </Field>
 
-          <Field>
-            <FieldLabel htmlFor={bankRelationId}>{i18n.invoices.label.bank_relation}</FieldLabel>
-            <Select
-              items={bankRelationItems}
-              name="bankRelationId"
-              defaultValue={
-                clientBillingSettings?.bankRelationId ?? billingSettings?.bankRelationId ?? null
-              }
-            >
-              <SelectTrigger id={bankRelationId} className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {bankRelationItems.map(({ value, label }) => (
-                  <SelectItem key={value ?? ""} value={value}>
-                    {label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Field>
+          <InvoicePaymentAccountField name="bankRelationId" relations={accounts} />
         </div>
 
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">

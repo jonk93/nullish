@@ -455,7 +455,9 @@
       "paid": "Payé",
       "remaining": "Montant ouvert",
       "general": "Général",
-      "more_options": "Paramètres"
+      "more_options": "Paramètres",
+      "wallet_relation": "Portefeuille Frankencoin",
+      "no_wallet_relation": "Pas de paiement en Frankencoin"
     },
     "text": {
       "details": "Détails de la facture",

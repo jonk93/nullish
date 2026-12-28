@@ -455,7 +455,9 @@
       "paid": "Paid",
       "remaining": "Remaining",
       "general": "General",
-      "more_options": "Settings"
+      "more_options": "Settings",
+      "wallet_relation": "Frankencoin wallet",
+      "no_wallet_relation": "No payment in Frankencoin"
     },
     "text": {
       "details": "Invoice details",

@@ -455,7 +455,9 @@
       "paid": "Pagato",
       "remaining": "Importo aperto",
       "general": "Generale",
-      "more_options": "Impostazioni"
+      "more_options": "Impostazioni",
+      "wallet_relation": "Portafoglio Frankencoin",
+      "no_wallet_relation": "Nessun pagamento in Frankencoin"
     },
     "text": {
       "details": "Dettagli della fattura",

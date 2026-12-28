@@ -455,7 +455,9 @@
       "paid": "Bezahlt",
       "remaining": "Offener Betrag",
       "general": "Allgemein",
-      "more_options": "Einstellungen"
+      "more_options": "Einstellungen",
+      "wallet_relation": "Frankencoin-Wallet",
+      "no_wallet_relation": "Keine Zahlung in Frankencoin"
     },
     "text": {
       "details": "Rechnungsdetails",

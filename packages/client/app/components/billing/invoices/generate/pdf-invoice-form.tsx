@@ -1,21 +1,18 @@
-import { useId } from "react";
-import { DocumentType } from "@usenullish/nullish-schema/db";
+import { isNullish, nonNullish } from "@usenullish/nullish-common";
+import {
+  DocumentType,
+  InvoiceStatus,
+  isPaymentWallet,
+  toWalletAmount,
+} from "@usenullish/nullish-schema/db";
 import type { Api } from "@usenullish/nullish-schema/server";
 import { PdfTemplateFields } from "~/components/core/pdf-template-fields";
 import { Button } from "~/ui/components/button";
-import { Field, FieldGroup, FieldLabel } from "~/ui/components/field";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "~/ui/components/select";
-import { useBillingSettings } from "~/context/contexts/billing-settings.context";
-import { useInvoiceClientBillingSettings } from "~/context/contexts/invoice.context";
+import { Field, FieldGroup } from "~/ui/components/field";
+import { InvoicePaymentAccountField } from "../form/invoice-payment-account-field";
+import { useInvoice, useInvoiceAmounts } from "~/context/contexts/invoice.context";
 import { useI18n } from "~/kit/i18n/i18n.context";
 import { buildFormSubmit } from "~/kit/utils/form.utils";
-import { testId } from "~/kit/tests/test.utils";
 import { testIds } from "~/kit/tests/test-ids.constants";
 
 export const PdfInvoiceForm = ({
@@ -34,14 +31,17 @@ export const PdfInvoiceForm = ({
   bankRelations: Api["BankRelations"]["Client"]["GetBankRelationsResponse"]["data"];
 }) => {
   const { i18n } = useI18n();
-  const billingSettings = useBillingSettings();
-  const clientBillingSettings = useInvoiceClientBillingSettings();
-  const bankRelationId = useId();
-
-  const bankRelationItems = [
-    { value: null, label: i18n.billing.label.no_bank_relation },
-    ...bankRelations.map(({ id, name }) => ({ value: id, label: name })),
-  ];
+  const { status, currency } = useInvoice();
+  const {
+    balance: { remaining },
+  } = useInvoiceAmounts();
+  const wallets =
+    status === InvoiceStatus.OPEN &&
+    remaining > 0n &&
+    nonNullish(toWalletAmount({ currency, amount: remaining }))
+      ? bankRelations.filter(isPaymentWallet)
+      : [];
+  const accounts = bankRelations.filter(({ walletAddress }) => isNullish(walletAddress));
 
   return (
     <form onSubmit={buildFormSubmit({ onAction })} className="mx-auto w-full max-w-2xl py-10">
@@ -53,31 +53,15 @@ export const PdfInvoiceForm = ({
           language={language}
         />
 
-        <Field>
-          <FieldLabel htmlFor={bankRelationId}>{i18n.invoices.label.bank_relation}</FieldLabel>
-          <Select
-            items={bankRelationItems}
-            name="bankRelationId"
-            defaultValue={
-              clientBillingSettings?.bankRelationId ?? billingSettings?.bankRelationId ?? null
-            }
-          >
-            <SelectTrigger
-              id={bankRelationId}
-              className="w-full"
-              {...testId(testIds.invoices.pdfBankRelation)}
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {bankRelationItems.map(({ value, label }) => (
-                <SelectItem key={value ?? ""} value={value}>
-                  {label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </Field>
+        <InvoicePaymentAccountField
+          name="bankRelationId"
+          relations={accounts}
+          testId={testIds.invoices.pdfBankRelation}
+        />
+
+        {wallets.length > 0 && (
+          <InvoicePaymentAccountField name="walletRelationId" relations={wallets} />
+        )}
 
         <Field>
           <Button type="submit" disabled={pending}>

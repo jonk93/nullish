@@ -421,6 +421,8 @@ const I18nInvoicesSchema = z.strictObject({
     remaining: z.string(),
     general: z.string(),
     more_options: z.string(),
+    wallet_relation: z.string(),
+    no_wallet_relation: z.string(),
   }),
   text: z.strictObject({
     details: z.string(),
