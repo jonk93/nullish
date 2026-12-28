@@ -1,5 +1,5 @@
 import { BankMovementStatus } from "@usenullish/nullish-schema/db";
-import { FilterDate, FilterSelect, ListFilters } from "~/components/core/list-filters";
+import { FilterDate, FilterSelect, FilterText, ListFilters } from "~/components/core/list-filters";
 import { useI18n } from "~/kit/i18n/i18n.context";
 
 export const MovementsFilters = () => {
@@ -16,6 +16,7 @@ export const MovementsFilters = () => {
         }))}
       />
       <FilterDate name="bookedOnFrom" label={i18n.bank_movements.label.booked_from} />
+      <FilterText name="reference" label={i18n.bank_movements.label.reference} />
       <FilterDate name="bookedOnTo" label={i18n.bank_movements.label.booked_to} />
     </ListFilters>
   );

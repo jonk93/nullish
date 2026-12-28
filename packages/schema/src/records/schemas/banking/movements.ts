@@ -19,6 +19,12 @@ export const FilterMovementsSchema = z.strictObject({
   status: refineMovementEnums.status.optional(),
   bookedOnFrom: SelectMovementsSchema.shape.bookedOn.optional(),
   bookedOnTo: SelectMovementsSchema.shape.bookedOn.optional(),
+  reference: z
+    .string()
+    .optional()
+    .describe(
+      "Part of the reference given with the payment, e.g. the payment reference of an invoice",
+    ),
 });
 
 // Only the status of a movement changes once imported

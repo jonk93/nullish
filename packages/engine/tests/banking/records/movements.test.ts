@@ -50,7 +50,9 @@ describe("movements", () => {
       accountStatementId,
       bankReference,
       bookedOn,
+      creditorReference,
     }: {
+      creditorReference?: string;
       accountId: string;
       accountStatementId: string;
       bankReference: string;
@@ -63,6 +65,7 @@ describe("movements", () => {
           bankRelationId: accountId,
           statementId: accountStatementId,
           bankReference,
+          creditorReference,
           dedupeHash: dedupeHashOf(bankReference),
           bookedOn,
           amount: 1000n,
@@ -87,6 +90,7 @@ describe("movements", () => {
       accountId: bankRelationId,
       accountStatementId: statementId,
       bankReference: "REF-LATE",
+      creditorReference: "RF5648291736501928374615",
       bookedOn: new Date("2026-10-20"),
     });
     ignoredId = await insert({
@@ -148,6 +152,11 @@ describe("movements", () => {
         }),
       ),
     ).toEqual([ignoredId]);
+  });
+
+  test("filters on a part of the reference, whatever its case", async () => {
+    expect(ids(await list({ filters: { reference: "rf56482917" } }))).toEqual([lateId]);
+    expect(ids(await list({ filters: { reference: "%" } }))).toEqual([]);
   });
 
   test("lists nothing for a user who is not a member of the organization", async () => {

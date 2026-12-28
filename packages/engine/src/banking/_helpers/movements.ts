@@ -3,11 +3,13 @@ import { selectMany, updateMany } from "@usenullish/nullish-db";
 import { BankMovementStatus, type Db, DbSchema } from "@usenullish/nullish-schema/db";
 import { and, count, eq, gte, inArray, lte, type SQL } from "drizzle-orm";
 import type { LockStrength } from "drizzle-orm/pg-core";
+import { ilikeContains } from "../../_query/helpers";
 import { type Records, RecordsSchema } from "@usenullish/nullish-schema/records";
 import {
   assertArrayExactlyOne,
   isNullish,
   nonNullish,
+  notEmptyString,
   type Option,
 } from "@usenullish/nullish-common";
 
@@ -20,6 +22,7 @@ export const buildMovementsWhere = ({
   status,
   bookedOnFrom,
   bookedOnTo,
+  reference,
 }: FilterMovements): Option<SQL> => {
   const movements = DbSchema.Banking.Movements.MovementsSchema;
 
@@ -27,6 +30,9 @@ export const buildMovementsWhere = ({
     nonNullish(status) ? eq(movements.status, status) : undefined,
     nonNullish(bookedOnFrom) ? gte(movements.bookedOn, bookedOnFrom) : undefined,
     nonNullish(bookedOnTo) ? lte(movements.bookedOn, bookedOnTo) : undefined,
+    notEmptyString(reference)
+      ? ilikeContains({ column: movements.creditorReference, value: reference })
+      : undefined,
   );
 };
 
