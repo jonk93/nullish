@@ -5,8 +5,9 @@ import {
   type Db,
   DbSchema,
   EXCHANGE_RATE_ONE,
+  WALLET_CURRENCY,
 } from "@usenullish/nullish-schema/db";
-import { and, count, eq, gte, inArray, lte, type SQL } from "drizzle-orm";
+import { and, asc, count, eq, gt, gte, inArray, isNotNull, lte, or, type SQL } from "drizzle-orm";
 import type { LockStrength } from "drizzle-orm/pg-core";
 import { EngineError } from "../../errors";
 import { ilikeContains } from "../../_query/helpers";
@@ -193,4 +194,63 @@ export const updateMovement = async ({
 
   const [updatedMovement] = updatedMovements;
   return updatedMovement;
+};
+
+export const listWalletCandidates = async ({
+  tx,
+  bankRelationId,
+  after,
+  limit,
+}: {
+  tx: Tx;
+  bankRelationId: SelectMovements["bankRelationId"];
+  after: Option<SelectMovements>;
+  limit: number;
+}): Promise<SelectMovements[]> => {
+  const movements = DbSchema.Banking.Movements.MovementsSchema;
+
+  // Rows leave the result as we reconcile them. An offset would skip the next rows.
+  return await selectMany({
+    tx,
+    table: movements,
+    schema: RecordsSchema.Banking.MovementsSchema.SelectMovementsSchema,
+    where: and(
+      eq(movements.bankRelationId, bankRelationId),
+      eq(movements.status, BankMovementStatus.UNRECONCILED),
+      eq(movements.currency, WALLET_CURRENCY),
+      inArray(movements.walletEvent, ["transfer", "Saved", "Withdrawn"]),
+      nonNullish(after)
+        ? or(
+            gt(movements.bookedOn, after.bookedOn),
+            and(eq(movements.bookedOn, after.bookedOn), gt(movements.id, after.id)),
+          )
+        : undefined,
+    ),
+    orderBy: [asc(movements.bookedOn), asc(movements.id)],
+    pagination: { limit, offset: 0 },
+  });
+};
+
+export const listWalletTransactionMovements = async ({
+  tx,
+  bankRelationIds,
+  bankReferences,
+}: {
+  tx: Tx;
+  bankRelationIds: SelectMovements["bankRelationId"][];
+  bankReferences: NonNullable<SelectMovements["bankReference"]>[];
+}): Promise<SelectMovements[]> => {
+  const movements = DbSchema.Banking.Movements.MovementsSchema;
+
+  return await selectMany({
+    tx,
+    table: movements,
+    schema: RecordsSchema.Banking.MovementsSchema.SelectMovementsSchema,
+    where: and(
+      inArray(movements.bankRelationId, bankRelationIds),
+      inArray(movements.bankReference, bankReferences),
+      isNotNull(movements.walletEvent),
+      eq(movements.currency, WALLET_CURRENCY),
+    ),
+  });
 };

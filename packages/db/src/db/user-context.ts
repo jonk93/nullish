@@ -37,28 +37,19 @@ export abstract class DbUserContext {
     fn: () => Promise<T>;
     view: PgMaterializedView;
   }): Promise<T> {
-    const refresh = async () => {
-      return await tryCatch(async () => {
-        await this.#db.execute(sql`REFRESH MATERIALIZED VIEW CONCURRENTLY ${view};`);
-      });
-    };
-
-    const triggerRefresh = async () => {
-      const result = await refresh();
-
-      if (result.status === "error") {
-        const viewName = getMaterializedViewConfig(view).name;
-
-        // TODO: better logging?
-        console.error(`Failed background refresh for view "${viewName}":`, result.err);
-      }
-    };
-
     const result = await fn();
-
-    // Only refreshes on success
-    void triggerRefresh();
-
+    void this._refreshView({ view });
     return result;
+  }
+
+  protected async _refreshView({ view }: { view: PgMaterializedView }): Promise<void> {
+    const result = await tryCatch(async () => {
+      await this.#db.execute(sql`REFRESH MATERIALIZED VIEW CONCURRENTLY ${view};`);
+    });
+
+    if (result.status === "error") {
+      const viewName = getMaterializedViewConfig(view).name;
+      console.error(`Failed background refresh for view "${viewName}":`, result.err);
+    }
   }
 }

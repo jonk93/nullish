@@ -3,7 +3,7 @@ import { selectMany } from "@usenullish/nullish-db";
 import { DbSchema } from "@usenullish/nullish-schema/db";
 import { type Records, RecordsSchema } from "@usenullish/nullish-schema/records";
 import type { LockStrength } from "drizzle-orm/pg-core";
-import { eq } from "drizzle-orm";
+import { and, eq, isNotNull } from "drizzle-orm";
 import { assertArrayExactlyOne } from "@usenullish/nullish-common";
 
 type SelectBankRelations = Records["Core"]["BankRelations"]["Select"];
@@ -43,3 +43,19 @@ export const listBankRelations = async ({
     where: eq(DbSchema.Core.Bank.BankRelationsSchema.organizationId, organizationId),
     ...queryArgs,
   });
+
+export const listWallets = async ({
+  tx,
+  organizationId,
+}: { tx: Tx } & Pick<SelectBankRelations, "organizationId">): Promise<SelectBankRelations[]> => {
+  const bankRelations = DbSchema.Core.Bank.BankRelationsSchema;
+
+  const rows = await tx
+    .select()
+    .from(bankRelations)
+    .where(
+      and(eq(bankRelations.organizationId, organizationId), isNotNull(bankRelations.walletAddress)),
+    );
+
+  return rows.map((row) => RecordsSchema.Core.BankSchema.SelectBankRelationsSchema.parse(row));
+};
