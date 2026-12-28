@@ -10,6 +10,7 @@ import type { Common } from "@usenullish/nullish-schema/primitives";
 import { setupJobQueuesDb } from "../../src/_setup";
 import {
   createBankRelation,
+  createLine,
   createInvoice,
   createOrganization,
   createTemplate,
@@ -188,6 +189,7 @@ describe("PdfInvoiceJob", () => {
   test("throws when the organization has no complete address for a QR-bill", async () => {
     const addresslessOrgId = await createOrganization({ db, withAddress: false });
     const addresslessInvoiceId = await createInvoice({ db, organizationId: addresslessOrgId });
+    await createLine({ db, invoiceId: addresslessInvoiceId, description: "Item" });
     await openInvoice({ db, invoiceId: addresslessInvoiceId });
     const addresslessTemplateId = await createTemplate({ db, organizationId: addresslessOrgId });
     const addresslessBankRelationId = await createBankRelation({
