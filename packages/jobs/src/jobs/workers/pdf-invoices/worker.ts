@@ -1,8 +1,9 @@
 import type { Jobs } from "@usenullish/nullish-schema/jobs";
 import type { Records } from "@usenullish/nullish-schema/records";
 import { assertNonNullish, isNullish, nonNullish } from "@usenullish/nullish-common";
-import { InvoiceStatus } from "@usenullish/nullish-schema/db";
+import { InvoiceStatus, isPaymentWallet } from "@usenullish/nullish-schema/db";
 import { withDbContext } from "../../../_db";
+import { buildFrankencoinPayment } from "./_helpers/frankencoin";
 import { buildQrBill } from "./_helpers/qr-bill";
 import { buildInvoiceTemplateData } from "./_data";
 import { PDF_INVOICES_TEMPLATES, type InvoiceTemplateData } from "@usenullish/nullish-templates";
@@ -27,9 +28,10 @@ export class PdfInvoicesWorker {
   readonly #invoiceId: Jobs["PdfInvoices"]["Payload"]["invoiceId"];
   readonly #template: Jobs["PdfInvoices"]["Template"];
   readonly #bankRelationId: Jobs["PdfInvoices"]["Payload"]["bankRelationId"];
+  readonly #walletRelationId: Jobs["PdfInvoices"]["Payload"]["walletRelationId"];
 
   private constructor({
-    payload: { userId, invoiceId, template, bankRelationId },
+    payload: { userId, invoiceId, template, bankRelationId, walletRelationId },
   }: {
     payload: Jobs["PdfInvoices"]["Payload"];
   }) {
@@ -37,6 +39,7 @@ export class PdfInvoicesWorker {
     this.#invoiceId = invoiceId;
     this.#template = template;
     this.#bankRelationId = bankRelationId;
+    this.#walletRelationId = walletRelationId;
   }
 
   static create(args: { payload: Jobs["PdfInvoices"]["Payload"] }): PdfInvoicesWorker {
@@ -103,15 +106,32 @@ export class PdfInvoicesWorker {
         return currencyResult;
       }
 
-      const bankRelationResult = isNullish(this.#bankRelationId)
-        ? { status: "success" as const, result: undefined }
-        : await DbBankRelations.create({
-            userId: this.#userId,
-            db: dbContext.connection,
-          }).find({ pKey: this.#bankRelationId });
+      const relations = DbBankRelations.create({
+        userId: this.#userId,
+        db: dbContext.connection,
+      });
 
-      if (bankRelationResult.status === "error") {
-        return bankRelationResult;
+      const loadRelation = async (id: Jobs["PdfInvoices"]["Payload"]["bankRelationId"]) => {
+        if (isNullish(id)) {
+          return;
+        }
+        const relation = await relations.find({ pKey: id });
+        if (relation.status === "error") {
+          throw relation.err;
+        }
+        assertNonNullish(relation.result, `Bank relation (ID ${id}) not found.`);
+        if (relation.result.organizationId !== invoice.organizationId) {
+          throw new Error(
+            `Bank relation (ID ${id}) does not belong to the organization of invoice (ID ${invoice.id}).`,
+          );
+        }
+        return relation.result;
+      };
+
+      const bankRelation = await loadRelation(this.#bankRelationId);
+      const walletRelation = await loadRelation(this.#walletRelationId);
+      if (nonNullish(walletRelation) && !isPaymentWallet(walletRelation)) {
+        throw new Error(`Bank relation (ID ${walletRelation.id}) is not a payment wallet.`);
       }
 
       const linesResult = await DbCollectionLineSummaries.create({
@@ -163,7 +183,8 @@ export class PdfInvoicesWorker {
           organization: organizationResult.result,
           client: clientResult.result,
           currency: currencyResult.result,
-          bankRelation: bankRelationResult.result,
+          bankRelation,
+          walletRelation,
           lines: linesResult.result,
           vatRate: vatRateResult.result,
           vatSettings,
@@ -183,6 +204,7 @@ export class PdfInvoicesWorker {
       client,
       currency,
       bankRelation,
+      walletRelation,
       lines,
       vatRate,
       vatSettings,
@@ -208,33 +230,26 @@ export class PdfInvoicesWorker {
       );
     }
 
-    if (nonNullish(this.#bankRelationId)) {
-      assertNonNullish(
-        bankRelation,
-        `Unexpected error while preparing PDF: Bank relation (ID ${this.#bankRelationId}) not found.`,
-      );
-
-      if (bankRelation.organizationId !== invoice.organizationId) {
-        throw new Error(
-          `Unexpected error while preparing PDF: Bank relation (ID ${this.#bankRelationId}) does not belong to the organization of invoice (ID ${this.#invoiceId}).`,
-        );
-      }
-    }
-
-    // We do not print QR-bill if the user does not pick a bank relation or if the invoice is a DRAFT.
-    // The reason for the latter is the payment reference being set when the invoice is opened.
+    const { remaining } = amounts.balance;
+    const payable = invoice.status === InvoiceStatus.OPEN && remaining > 0n;
+    // Preserve a wallet supplied as the sole bank relation unless explicitly opted out.
+    const wallet = this.#walletRelationId === undefined ? bankRelation : walletRelation;
+    const frankencoin =
+      payable && nonNullish(wallet)
+        ? buildFrankencoinPayment({ invoice, wallet, remaining })
+        : null;
     const qrBill =
-      isNullish(bankRelation) || invoice.status === InvoiceStatus.DRAFT
-        ? null
-        : buildQrBill({
+      payable && nonNullish(bankRelation)
+        ? buildQrBill({
             language,
             invoice,
             organization,
             client,
             bankRelation,
             currency,
-            total: amounts.totals.total,
-          });
+            total: remaining,
+          })
+        : null;
 
     const templateData = buildInvoiceTemplateData({
       language,
@@ -248,6 +263,7 @@ export class PdfInvoicesWorker {
       vatRate,
       vatSettings,
       qrBill: qrBill?.svg,
+      frankencoin,
     });
 
     return {

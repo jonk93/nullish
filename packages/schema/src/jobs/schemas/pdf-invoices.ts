@@ -10,6 +10,7 @@ export const PdfInvoicePayloadSchema = z.strictObject({
   invoiceId: SelectInvoicesSchema.shape.id,
   template: PdfTemplateSchema,
   bankRelationId: SelectBankRelationsSchema.shape.id.nullish(),
+  walletRelationId: SelectBankRelationsSchema.shape.id.nullish(),
 });
 
 export const PdfInvoiceResultSchema = z.strictObject({

@@ -4,12 +4,20 @@ import {
   formatDecimal,
   formatIban,
   isNullish,
+  type Nullable,
   type Option,
 } from "@usenullish/nullish-common";
 import type { Composites } from "@usenullish/nullish-schema/composites";
-import { QUANTITY_DECIMALS, RATE_DECIMALS } from "@usenullish/nullish-schema/db";
+import {
+  QUANTITY_DECIMALS,
+  RATE_DECIMALS,
+  CurrencyType,
+  WALLET_CURRENCY,
+  WALLET_DECIMALS,
+} from "@usenullish/nullish-schema/db";
 import type { Records } from "@usenullish/nullish-schema/records";
 import { type InvoiceTemplateData, InvoiceTemplateDataSchema } from "@usenullish/nullish-templates";
+import type { FrankencoinPayment } from "./_helpers/frankencoin";
 import { formatTemplateAmount, templateLocale } from "../_utils/format";
 
 type Invoice = Records["Billing"]["Invoices"]["Select"];
@@ -37,6 +45,7 @@ export const buildInvoiceTemplateData = ({
   vatRate,
   vatSettings,
   qrBill,
+  frankencoin,
 }: {
   language: TemplateContent["language"];
   invoice: Pick<Invoice, "number" | "status" | "issueOn" | "dueOn" | "currency">;
@@ -49,6 +58,7 @@ export const buildInvoiceTemplateData = ({
   vatRate: Option<Pick<VatRate, "rate">>;
   vatSettings: Option<Pick<VatSettings, "vatNumber">>;
   qrBill: Option<string>;
+  frankencoin?: Nullable<FrankencoinPayment>;
 }): InvoiceTemplateData => {
   const locale = templateLocale({ language, country: organization.country });
 
@@ -124,6 +134,20 @@ export const buildInvoiceTemplateData = ({
         unitPrice: toAmount(unitPrice),
         amount: toAmount(amount),
       })),
+      frankencoin: isNullish(frankencoin)
+        ? null
+        : {
+            ...frankencoin,
+            amount: formatTemplateAmount({
+              locale,
+              amount: frankencoin.amount,
+              currency: {
+                code: WALLET_CURRENCY,
+                decimals: WALLET_DECIMALS,
+                type: CurrencyType.CRYPTO,
+              },
+            }),
+          },
       qrBill,
     },
   });

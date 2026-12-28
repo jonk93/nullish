@@ -35,6 +35,11 @@ export const GeneratePdfInvoiceArgsSchema = z.strictObject({
   bankRelationId: RecordsSchema.Core.BankSchema.SelectBankRelationsSchema.shape.id
     .nullish()
     .describe("The bank relation printed on the document, one of the organization of the invoice"),
+  walletRelationId: RecordsSchema.Core.BankSchema.SelectBankRelationsSchema.shape.id
+    .nullish()
+    .describe(
+      "The wallet printed as a second way to pay, with a QR code and a link, for invoices in CHF or ZCHF",
+    ),
 });
 
 export const PdfInvoiceJobStateArgsSchema = z.strictObject({

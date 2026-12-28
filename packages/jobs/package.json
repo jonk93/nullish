@@ -25,6 +25,7 @@
     "bullmq": "^6.7.0",
     "pg": "^8.23.1",
     "puppeteer": "^25.16.0",
+    "qrcode-generator": "^2.0.4",
     "swissqrbill": "^4.4.4",
     "zod": "^4.6"
   },

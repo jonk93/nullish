@@ -102,6 +102,27 @@ describe("buildInvoiceTemplateData", () => {
     expect(build({ bankRelation: undefined }).nullish.organization.iban).toBeNull();
   });
 
+  test("formats the amount of a payment in Frankencoin", () => {
+    const frankencoin = {
+      icon: "<svg></svg>",
+      qr: "<svg></svg>",
+      url: "https://app.frankencoin.com/transfer",
+      amount: 1250500000000000000000n,
+      address: "0x963ec454423cd543db08bc38fc7b3036b425b301",
+      chain: "Base",
+      reference: "48291736501928374615",
+    };
+
+    expect(build({ frankencoin }).nullish.frankencoin).toEqual({
+      ...frankencoin,
+      amount: "1,250.5 ZCHF",
+    });
+  });
+
+  test("returns no payment in Frankencoin without wallet", () => {
+    expect(build().nullish.frankencoin).toBeNull();
+  });
+
   test("returns the client with its address", () => {
     expect(build().nullish.client).toEqual({
       ...client,

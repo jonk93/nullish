@@ -90,6 +90,18 @@ export const InvoiceTemplateDataSchema = z.strictObject({
           .describe("Amount of the line, negative for a discount, formatted with its currency"),
       }),
     ),
+    frankencoin: z
+      .strictObject({
+        icon: z.string().describe("SVG of the Frankencoin coin, to insert unescaped with | raw"),
+        qr: z.string().describe("SVG of the QR code of the link, to insert unescaped with | raw"),
+        url: z.string().describe("Link to pay in the Frankencoin app, with the reference"),
+        amount: z.string().describe("Amount to pay in ZCHF, formatted"),
+        address: z.string().describe("Address of the wallet"),
+        chain: z.string().describe("Name of the chain of the wallet, e.g. Ethereum"),
+        reference: z.string().describe("Reference to give with the transfer"),
+      })
+      .nullish()
+      .describe("Payment in Frankencoin (ZCHF), absent for a draft, without wallet or in another currency"),
     qrBill: z
       .string()
       .optional()
