@@ -1,21 +1,55 @@
 import { type InvoiceServiceArgs } from "./_invoice";
-import { type Result, tryCatch } from "@usenullish/nullish-common";
+import { nonNullish, type Result, tryCatch } from "@usenullish/nullish-common";
 import type { Tx } from "@usenullish/nullish-db";
-import { BankMovementStatus, EXCHANGE_RATE_ONE } from "@usenullish/nullish-schema/db";
+import {
+  BankMovementStatus,
+  EXCHANGE_RATE_ONE,
+  InvoiceStatus,
+  isPaymentWallet,
+  toWalletAmount,
+  WALLET_CURRENCY,
+  WALLET_PARITY,
+} from "@usenullish/nullish-schema/db";
 import { type Records } from "@usenullish/nullish-schema/records";
-import { InvoiceWithPaymentService } from "./_invoice.with-payment";
+import {
+  InvoiceWithPaymentService,
+  type PaymentContext,
+  type PaymentSettlement,
+} from "./_invoice.with-payment";
+import type { Services } from "@usenullish/nullish-schema/services";
+import { getCurrency } from "@usenullish/nullish-queries";
+import { toBaseAmount } from "../../../_utils/currency";
 import { insertMovementJournalEntry } from "../../../banking/_helpers/movement-journal";
-import { getMovement, updateMovement } from "../../../banking/_helpers/movements";
-import { getAccountingSetting } from "../../../core/_helpers/accounting-settings";
+import {
+  getMovement,
+  movementExchangeRate,
+  updateMovement,
+} from "../../../banking/_helpers/movements";
+import { toPaymentReference } from "../../../banking/_helpers/payment-reference";
 import { EngineError } from "../../../errors";
 
 type SelectMovement = Records["Banking"]["Movements"]["Select"];
 
-type JournalEntrySelect = Records["Ledger"]["JournalEntries"]["Select"];
+type Payment = Pick<Services["Invoices"]["Pay"]["Args"], "amount" | "currency" | "exchangeRate"> & {
+  settlement?: PaymentSettlement;
+};
+
+interface ReconcileInvoiceArgs {
+  movementId: SelectMovement["id"];
+  exchangeRate?: number;
+}
+
+interface ExactInvoiceArgs extends ReconcileInvoiceArgs {
+  exactOnly: true;
+  bankRelationVersion: Records["Core"]["BankRelations"]["Select"]["version"];
+  refresh?: boolean;
+}
+
+type ReconcileArgs = ExactInvoiceArgs | (ReconcileInvoiceArgs & { exactOnly?: false });
 
 class MovementAlreadyReconciledError extends EngineError {}
 class MovementNotIncomingError extends EngineError {}
-class MovementForeignCurrencyError extends EngineError {}
+class MovementWithoutValueError extends EngineError {}
 
 export class ReconcileInvoiceService extends InvoiceWithPaymentService {
   private constructor(args: InvoiceServiceArgs) {
@@ -26,57 +60,96 @@ export class ReconcileInvoiceService extends InvoiceWithPaymentService {
     return new this(args);
   }
 
-  reconcile({ movementId }: { movementId: SelectMovement["id"] }): Promise<Result<SelectMovement>> {
-    return this._withViewRefresh(async () => {
-      return await this.#reconcile({ movementId });
-    });
+  reconcile(args: ExactInvoiceArgs): Promise<Result<SelectMovement | undefined>>;
+  reconcile(args: ReconcileInvoiceArgs & { exactOnly?: false }): Promise<Result<SelectMovement>>;
+  reconcile(args: ReconcileArgs): Promise<Result<SelectMovement | undefined>> {
+    const run = () => tryCatch(() => this._withAuth((tx) => this.#reconcile({ tx, args })));
+    return args.exactOnly && args.refresh === false ? run() : this._withViewRefresh(run);
   }
 
-  #reconcile({
-    movementId,
+  async #reconcile({
+    tx,
+    args,
   }: {
-    movementId: SelectMovement["id"];
-  }): Promise<Result<SelectMovement>> {
-    return tryCatch(async () => {
-      return await this._withAuth(async (tx) => {
-        // 1. Load the movement
-        const movement = await getMovement({
-          tx,
-          id: movementId,
-          lock: "no key update",
-        });
+    tx: Tx;
+    args: ReconcileArgs;
+  }): Promise<SelectMovement | undefined> {
+    const { movementId, exchangeRate } = args;
+    const movement = await getMovement({ tx, id: movementId, lock: "no key update" });
+    if (args.exactOnly && movement.status !== BankMovementStatus.UNRECONCILED) {
+      return;
+    }
+    this.#assertMovement({ movement });
 
-        // 2. Assert it's not yet reconciled and value is > 0 in expected currency
-        await this.#assertMovement({ tx, movement });
+    const invoice = await this._loadInvoice({ tx });
+    if (args.exactOnly && invoice.status !== InvoiceStatus.OPEN) {
+      return;
+    }
 
-        // 3. Use the invoice pay service to apply the payment with the accounting rules
-        const { journalEntryId } = await this._pay({
-          tx,
-          bankRelationId: movement.bankRelationId,
-          amount: movement.amount,
-          currency: movement.currency,
-          exchangeRate: EXCHANGE_RATE_ONE,
-          validOn: movement.bookedOn,
-        });
+    const context = await this._loadPaymentContext({
+      tx,
+      invoice,
+      bankRelationId: movement.bankRelationId,
+    });
 
-        // 4. Record a link between the movement and the journal entries
-        await this.#recordMovement({
-          tx,
-          organizationId: movement.organizationId,
-          movementId: movement.id,
-          journalEntryId,
-        });
+    // A manual payment could have changed the balance since the wallet sync found a candidate.
+    // Compare the exact token amount before rounding to the invoice currency.
+    if (args.exactOnly && !this.#matches({ args, context, movement })) {
+      return;
+    }
 
-        // 5. Update the status of the movement to reconciled
-        return await this.#updateMovementStatusToReconciled({
-          tx,
-          movementId: movement.id,
-        });
-      });
+    const { journalEntryId } = await this._pay({
+      tx,
+      context,
+      ...(await this.#preparePayment({ tx, context, movement, exchangeRate })),
+      validOn: movement.bookedOn,
+    });
+
+    await insertMovementJournalEntry({
+      tx,
+      organizationId: movement.organizationId,
+      movementId,
+      journalEntryId,
+    });
+
+    return await updateMovement({
+      tx,
+      movementId,
+      values: { status: BankMovementStatus.RECONCILED },
     });
   }
 
-  async #assertMovement({ tx, movement }: { tx: Tx; movement: SelectMovement }): Promise<void> {
+  #matches({
+    args,
+    context: { bankRelation, baseCurrency, payData, invoice },
+    movement,
+  }: {
+    args: ExactInvoiceArgs;
+    context: PaymentContext;
+    movement: SelectMovement;
+  }): boolean {
+    return (
+      bankRelation?.autoReconcile === true &&
+      nonNullish(bankRelation.autoReconcileBy) &&
+      bankRelation.version === args.bankRelationVersion &&
+      isPaymentWallet(bankRelation) &&
+      movement.walletEvent === "transfer" &&
+      movement.currency === WALLET_CURRENCY &&
+      baseCurrency.code === WALLET_PARITY.baseCurrency &&
+      args.exchangeRate === WALLET_PARITY.exchangeRate &&
+      movement.organizationId === invoice.organizationId &&
+      nonNullish(movement.creditorReference) &&
+      toPaymentReference({ creditorReference: movement.creditorReference }) ===
+        invoice.paymentReference &&
+      movement.amount ===
+        toWalletAmount({
+          currency: invoice.currency,
+          amount: payData.invoiceTotal - payData.alreadyReceivedPaymentsTotal,
+        })
+    );
+  }
+
+  #assertMovement({ movement }: { movement: SelectMovement }) {
     if (movement.status !== BankMovementStatus.UNRECONCILED) {
       throw new MovementAlreadyReconciledError(
         `Bank movement ${movement.id} is ${movement.status} and cannot be reconciled`,
@@ -88,49 +161,47 @@ export class ReconcileInvoiceService extends InvoiceWithPaymentService {
         `Bank movement ${movement.id} is not an incoming payment and cannot pay an invoice`,
       );
     }
+  }
 
-    const { baseCurrency } = await getAccountingSetting({
-      tx,
-      organizationId: movement.organizationId,
+  async #preparePayment({
+    tx,
+    context: {
+      invoice,
+      baseCurrency: { code: baseCurrency, decimals: baseDecimals },
+    },
+    movement,
+    exchangeRate: rate,
+  }: {
+    tx: Tx;
+    context: PaymentContext;
+    movement: SelectMovement;
+    exchangeRate: ReconcileInvoiceArgs["exchangeRate"];
+  }): Promise<Payment> {
+    const { id, amount, currency } = movement;
+    const exchangeRate = movementExchangeRate({ movement, baseCurrency, exchangeRate: rate });
+    if (currency === baseCurrency || invoice.currency !== baseCurrency) {
+      return { amount, currency, exchangeRate };
+    }
+
+    const { decimals } = await getCurrency({ tx, code: currency });
+
+    const baseAmount = toBaseAmount({
+      amount,
+      exchangeRate,
+      decimalsShift: baseDecimals - decimals,
     });
 
-    if (movement.currency !== baseCurrency) {
-      throw new MovementForeignCurrencyError(
-        `Bank movement ${movement.id} is in ${movement.currency}, only movements in ${baseCurrency} can be reconciled with an invoice for now`,
+    if (baseAmount <= 0n) {
+      throw new MovementWithoutValueError(
+        `Bank movement ${id} is worth less than the smallest unit of ${baseCurrency}`,
       );
     }
-  }
 
-  async #recordMovement({
-    tx,
-    organizationId,
-    movementId,
-    journalEntryId,
-  }: {
-    tx: Tx;
-    organizationId: SelectMovement["organizationId"];
-    movementId: SelectMovement["id"];
-    journalEntryId: JournalEntrySelect["id"];
-  }) {
-    await insertMovementJournalEntry({
-      tx,
-      organizationId,
-      movementId,
-      journalEntryId,
-    });
-  }
-
-  async #updateMovementStatusToReconciled({
-    tx,
-    movementId,
-  }: {
-    tx: Tx;
-    movementId: SelectMovement["id"];
-  }): Promise<SelectMovement> {
-    return await updateMovement({
-      tx,
-      movementId,
-      values: { status: BankMovementStatus.RECONCILED },
-    });
+    return {
+      amount: baseAmount,
+      currency: baseCurrency,
+      exchangeRate: EXCHANGE_RATE_ONE,
+      settlement: { amount, currency, exchangeRate },
+    };
   }
 }

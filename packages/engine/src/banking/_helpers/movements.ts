@@ -1,8 +1,14 @@
 import type { SelectManyFilterArgs, Tx } from "@usenullish/nullish-db";
 import { selectMany, updateMany } from "@usenullish/nullish-db";
-import { BankMovementStatus, type Db, DbSchema } from "@usenullish/nullish-schema/db";
+import {
+  BankMovementStatus,
+  type Db,
+  DbSchema,
+  EXCHANGE_RATE_ONE,
+} from "@usenullish/nullish-schema/db";
 import { and, count, eq, gte, inArray, lte, type SQL } from "drizzle-orm";
 import type { LockStrength } from "drizzle-orm/pg-core";
+import { EngineError } from "../../errors";
 import { ilikeContains } from "../../_query/helpers";
 import { type Records, RecordsSchema } from "@usenullish/nullish-schema/records";
 import {
@@ -17,6 +23,31 @@ type SelectMovements = Records["Banking"]["Movements"]["Select"];
 type InsertMovements = Records["Banking"]["Movements"]["Insert"];
 type FilterMovements = Records["Banking"]["Movements"]["Filter"];
 type UpdateMovements = Records["Banking"]["Movements"]["Update"];
+
+export const movementExchangeRate = ({
+  movement: { id, currency },
+  baseCurrency,
+  exchangeRate,
+}: {
+  movement: SelectMovements;
+  baseCurrency: string;
+  exchangeRate: Option<number>;
+}): number => {
+  if (currency === baseCurrency) {
+    if (nonNullish(exchangeRate) && exchangeRate !== EXCHANGE_RATE_ONE) {
+      throw new EngineError(
+        `Bank movement ${id} is in ${currency}, expected an exchange rate of 1`,
+      );
+    }
+    return EXCHANGE_RATE_ONE;
+  }
+  if (isNullish(exchangeRate)) {
+    throw new EngineError(
+      `Bank movement ${id} is in ${currency}, its exchange rate to ${baseCurrency} is required`,
+    );
+  }
+  return exchangeRate;
+};
 
 export const buildMovementsWhere = ({
   status,

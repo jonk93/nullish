@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/bun-sql";
 import { SQL as BunSQL } from "bun";
 import { assertNonNullish } from "@usenullish/nullish-common";
@@ -268,6 +268,168 @@ describe("ReconcileInvoiceService", () => {
     });
   });
 
+  describe("ZCHF", () => {
+    const ZCHF = 10n ** 18n;
+
+    const loadPaymentPostings = async (invoiceId: string) =>
+      await db
+        .select()
+        .from(postings)
+        .where(eq(postings.journalEntryId, await loadPaymentJournalEntryId(invoiceId)));
+
+    test("only matches the exact balance after a partial payment and with current wallet settings", async () => {
+      const invoiceId = await openInvoice();
+      const [invoice] = await db.select().from(invoices).where(eq(invoices.id, invoiceId));
+      assertNonNullish(invoice?.paymentReference);
+      const [wallet] = await db.transaction(async (tx) => {
+        await tx.execute(sql`SELECT auth.set_current_user_id(${TEST_USER_ID})`);
+        return tx
+          .insert(bankRelations)
+          .values({
+            organizationId: orgId,
+            name: "Wallet",
+            currency: "ZCHF",
+            autoReconcile: true,
+            walletAddress: `0x${"a".repeat(40)}`,
+            walletChainId: 1,
+            accountId: bankLedgerAccountId,
+          })
+          .returning();
+      });
+      assertNonNullish(wallet);
+      const walletStatementId = await createBankStatement(db, {
+        organizationId: orgId,
+        bankRelationId: wallet.id,
+      });
+      const [full, rounded, exact] = await db
+        .insert(movements)
+        .values(
+          [10n * ZCHF, 6n * ZCHF + 1n, 6n * ZCHF].map((amount) => ({
+            organizationId: orgId,
+            bankRelationId: wallet.id,
+            statementId: walletStatementId,
+            walletEvent: "transfer" as const,
+            creditorReference: invoice.paymentReference,
+            dedupeHash: randomDedupeHash(),
+            bookedOn: new Date("2026-01-10"),
+            amount,
+            currency: "ZCHF",
+          })),
+        )
+        .returning();
+      assertNonNullish(full);
+      assertNonNullish(rounded);
+      assertNonNullish(exact);
+
+      const service = reconcileService(invoiceId);
+      const partial = await service.reconcile({
+        movementId: await createMovement({ amount: 400n }),
+      });
+      expect(partial.status).toBe("success");
+      const auto = (movementId: string, bankRelationVersion = wallet.version) =>
+        service.reconcile({ movementId, bankRelationVersion, exactOnly: true, exchangeRate: 1 });
+      const skipped = { status: "success", result: undefined } as const;
+      expect(await auto(full.id)).toEqual(skipped);
+      expect(await auto(rounded.id)).toEqual(skipped);
+      expect(await auto(exact.id, wallet.version - 1)).toEqual(skipped);
+      expect(await countPayments(invoiceId)).toBe(1);
+      expect((await auto(exact.id)).status).toBe("success");
+      expect(await loadInvoiceStatus(invoiceId)).toBe(InvoiceStatus.PAID);
+      expect(await countPayments(invoiceId)).toBe(2);
+      expect(await auto(exact.id)).toEqual(skipped);
+    });
+
+    test("pays an invoice in the base currency and keeps the ZCHF on the bank account", async () => {
+      const invoiceId = await openInvoice();
+      const movementId = await createMovement({ amount: 10n * ZCHF, currency: "ZCHF" });
+
+      const result = await reconcileService(invoiceId).reconcile({ movementId, exchangeRate: 1 });
+
+      expect(result.status).toBe("success");
+      expect(await loadInvoiceStatus(invoiceId)).toBe(InvoiceStatus.PAID);
+
+      const rows = await loadPaymentPostings(invoiceId);
+      expect(rows).toHaveLength(2);
+
+      const bank = rows.find(({ accountId }) => accountId === bankLedgerAccountId);
+      expect(bank).toMatchObject({ debit: 10n * ZCHF, currency: "ZCHF", exchangeRate: 1 });
+
+      const receivable = rows.find(({ accountId }) => accountId !== bankLedgerAccountId);
+      expect(receivable).toMatchObject({ credit: 1000n, currency: "CHF", exchangeRate: 1 });
+    });
+
+    test("leaves the invoice open when the ZCHF are worth less at the exchange rate", async () => {
+      const invoiceId = await openInvoice();
+      const movementId = await createMovement({ amount: 10n * ZCHF, currency: "ZCHF" });
+
+      const result = await reconcileService(invoiceId).reconcile({
+        movementId,
+        exchangeRate: 0.995,
+      });
+
+      expect(result.status).toBe("success");
+      expect(await loadInvoiceStatus(invoiceId)).toBe(InvoiceStatus.OPEN);
+
+      const rows = await loadPaymentPostings(invoiceId);
+      expect(rows.find(({ currency }) => currency === "CHF")?.credit).toBe(995n);
+    });
+
+    test("books what is overpaid in the base currency", async () => {
+      const invoiceId = await openInvoice();
+      const movementId = await createMovement({
+        amount: 12n * ZCHF + 345678901234567890n,
+        currency: "ZCHF",
+      });
+
+      const result = await reconcileService(invoiceId).reconcile({ movementId, exchangeRate: 1 });
+
+      expect(result.status).toBe("success");
+      expect(await loadInvoiceStatus(invoiceId)).toBe(InvoiceStatus.PAID);
+
+      const credits = (await loadPaymentPostings(invoiceId))
+        .filter(({ currency }) => currency === "CHF")
+        .map(({ credit }) => credit)
+        .toSorted((a, b) => Number(a - b));
+      expect(credits).toEqual([235n, 1000n]);
+    });
+
+    test("pays an invoice in ZCHF", async () => {
+      const invoiceId = await createDraftInvoice(db, { organizationId: orgId, clientId });
+      await db.update(invoices).set({ currency: "ZCHF" }).where(eq(invoices.id, invoiceId));
+      await createLine(db, invoiceId, "Item line", { unitPrice: 10n * ZCHF });
+      expect((await openService(invoiceId).open()).status).toBe("success");
+      const movementId = await createMovement({ amount: 10n * ZCHF, currency: "ZCHF" });
+
+      const result = await reconcileService(invoiceId).reconcile({ movementId, exchangeRate: 1 });
+
+      expect(result.status).toBe("success");
+      expect(await loadInvoiceStatus(invoiceId)).toBe(InvoiceStatus.PAID);
+      const rows = await loadPaymentPostings(invoiceId);
+      expect(rows.every(({ currency }) => currency === "ZCHF")).toBeTrue();
+    });
+
+    test("requires the exchange rate", async () => {
+      const invoiceId = await openInvoice();
+      const movementId = await createMovement({ amount: 10n * ZCHF, currency: "ZCHF" });
+
+      const result = await reconcileService(invoiceId).reconcile({ movementId });
+
+      if (result.status !== "error") throw new Error("Expected an error");
+      expect(`${result.err}`).toContain("exchange rate to CHF is required");
+      expect(await countPayments(invoiceId)).toBe(0);
+    });
+
+    test("refuses an amount worth less than a cent", async () => {
+      const invoiceId = await openInvoice();
+      const movementId = await createMovement({ amount: 1n, currency: "ZCHF" });
+
+      const result = await reconcileService(invoiceId).reconcile({ movementId, exchangeRate: 1 });
+
+      expect(result.status).toBe("error");
+      expect((await loadMovement(movementId)).status).toBe(BankMovementStatus.UNRECONCILED);
+    });
+  });
+
   describe("guardrails", () => {
     test("returns an error Result for a movement already reconciled", async () => {
       const invoiceId = await openInvoice();
@@ -304,7 +466,7 @@ describe("ReconcileInvoiceService", () => {
       expect((await loadMovement(movementId)).status).toBe(BankMovementStatus.UNRECONCILED);
     });
 
-    test("returns an error Result for a movement in another currency than the base currency", async () => {
+    test("returns an error Result for a movement in another currency without exchange rate", async () => {
       const invoiceId = await openInvoice();
       const movementId = await createMovement({ amount: 1000n, currency: "EUR" });
 

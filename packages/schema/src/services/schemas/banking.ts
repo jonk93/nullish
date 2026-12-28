@@ -1,5 +1,6 @@
 import * as z from "zod";
 import { RecordsSchema } from "../../records";
+import { refineExchangeRate } from "../../db/_refine";
 
 export const ImportStatementsArgsSchema = z.strictObject({
   file: z.instanceof(Uint8Array),
@@ -60,13 +61,22 @@ export const PreviewStatementsResultSchema = z.strictObject({
   statements: z.array(PreviewStatementSchema),
 });
 
+// Required for a movement in another currency than the base currency, for which there is no default.
+const MovementExchangeRateSchema = refineExchangeRate
+  .optional()
+  .describe(
+    "Value of one unit of the currency of the movement in the base currency, required when they differ",
+  );
+
 export const ReconcileMovementWithInvoiceArgsSchema = z.strictObject({
   type: z.literal("invoice"),
+  exchangeRate: MovementExchangeRateSchema,
   invoiceId: RecordsSchema.Billing.InvoicesSchema.SelectInvoicesSchema.shape.id,
 });
 
 export const ReconcileMovementWithAccountArgsSchema = z.strictObject({
   type: z.literal("account"),
+  exchangeRate: MovementExchangeRateSchema,
   accountId: RecordsSchema.Ledger.AccountsSchema.SelectAccountsSchema.shape.id,
   description: RecordsSchema.Ledger.PostingsSchema.SelectPostingsSchema.shape.description,
   vatRateId: RecordsSchema.Ledger.PostingsSchema.SelectPostingsSchema.shape.vatRateId.optional(),

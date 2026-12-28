@@ -55,6 +55,7 @@ export class ReconcileMovementService extends MovementService {
 
   async #reconcileWithInvoice({
     invoiceId,
+    exchangeRate,
   }: Omit<ReconcileWithInvoiceArgs, "type">): Promise<Result<Movement>> {
     const { movementId, ...context } = this.#args;
 
@@ -63,6 +64,7 @@ export class ReconcileMovementService extends MovementService {
       invoiceId,
     }).reconcile({
       movementId,
+      exchangeRate,
     });
   }
 

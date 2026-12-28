@@ -96,7 +96,7 @@ export class McpToolsBankMovements extends McpTools {
       title: "list_bank_movement_summaries",
       annotations: READ_ONLY_TOOL,
       description:
-        "Returns the movements of a bank relation, each with the open or paid invoice suggested by its payment reference (QR or RF creditor reference), or null. A paid invoice means the payment was probably already booked by hand: do not pay it again, ignore the movement or book it on an account. Filter on the unreconciled status to get what remains to reconcile, then reconcile each movement with reconcile_bank_movement or ignore it with ignore_bank_movement.",
+        "Returns the movements of a bank relation, each with the open or paid invoice suggested by its payment reference (QR or RF creditor reference, or its 20 digits), or null. A paid invoice means the payment was probably already booked by hand: do not pay it again, ignore the movement or book it on an account. Filter on the unreconciled status to get what remains to reconcile, then reconcile each movement with reconcile_bank_movement or ignore it with ignore_bank_movement.",
       inputSchema: z.strictObject({
         bankRelationId: ApiSchema.BankRelations.BankRelationsResponseSchema.shape.id,
         query: CommonSchema.Query.ListQuerySchema,
@@ -124,7 +124,7 @@ export class McpToolsBankMovements extends McpTools {
       title: "reconcile_bank_movement",
       annotations: DESTRUCTIVE_TOOL,
       description:
-        "Reconciles an unreconciled bank movement and books it in the journal, on the date the bank booked it. With type invoice, the movement, which must be money in, pays the open invoice. With type payslip, the movement pays the issued payslip in full: its amount must be the amount to pay, money out, or money in for a negative amount to pay. With type account, the movement is booked between the ledger account of its bank relation and the given account, optionally with a VAT rate (see list_vat_rates) on the given account, which books the VAT postings as for a journal entry. Only movements in the base currency are supported for now.",
+        "Reconciles an unreconciled bank movement and books it in the journal, on the date the bank booked it. With type invoice, the movement, which must be money in, pays the open invoice. With type payslip, the movement pays the issued payslip in full: its amount must be the amount to pay, money out, or money in for a negative amount to pay. With type account, the movement is booked between the ledger account of its bank relation and the given account, optionally with a VAT rate (see list_vat_rates) on the given account, which books the VAT postings as for a journal entry. A movement in another currency than the base currency, e.g. ZCHF, needs its exchangeRate on that date, for the types invoice and account: ask the user for it, do not assume 1. It can pay an invoice in its own currency or in the base currency.",
       inputSchema: z.strictObject({
         id: ApiSchema.BankMovements.BankMovementSchema.shape.id,
         values: ApiSchema.BankMovementsReconcile.ReconcileBankMovementRequestSchema,

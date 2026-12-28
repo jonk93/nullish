@@ -26,6 +26,19 @@ describe("toPaymentReference", () => {
     );
   });
 
+  test("reads the 20 digits alone", () => {
+    expect(toPaymentReference({ creditorReference: "4829 1736 5019 2837 4615" })).toBe(
+      "48291736501928374615",
+    );
+  });
+
+  test.each(["4829173650192837461", "482917365019283746150", "Invoice 48291736501928374615"])(
+    "returns nothing for %p",
+    (creditorReference) => {
+      expect(toPaymentReference({ creditorReference })).toBeUndefined();
+    },
+  );
+
   test("returns nothing for a reference of another issuer", () => {
     expect(toPaymentReference({ creditorReference: "RF18539007547034" })).toBeUndefined();
   });

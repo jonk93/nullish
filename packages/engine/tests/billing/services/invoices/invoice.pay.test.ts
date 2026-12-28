@@ -381,6 +381,35 @@ describe("PayInvoiceService", () => {
       );
     });
 
+    test("does not book a manual CHF payment as a ZCHF wallet deposit", async () => {
+      const invId = await openInvoice(orgId, clientId, { unitPrice: 1000n });
+      const [wallet] = await db
+        .insert(bankRelations)
+        .values({
+          organizationId: orgId,
+          name: "Wallet",
+          currency: "ZCHF",
+          walletAddress: `0x${"a".repeat(40)}`,
+          walletChainId: 1,
+          accountId: await getSystemAccountId(orgId, SystemAccountPurpose.BANK_ACCOUNT),
+        })
+        .returning();
+      assertNonNullish(wallet);
+
+      const result = await payService(invId).pay(makePayment({ bankRelationId: wallet.id }));
+      expect(result.status).toBe("error");
+      const payments = await db
+        .select()
+        .from(invoiceJournalEntries)
+        .where(
+          and(
+            eq(invoiceJournalEntries.invoiceId, invId),
+            eq(invoiceJournalEntries.type, InvoiceJournalEntryType.PAYMENT),
+          ),
+        );
+      expect(payments).toHaveLength(0);
+    });
+
     test("returns an error Result and keeps the invoice open for an unknown bank relation", async () => {
       const invId = await openInvoice(orgId, clientId, { unitPrice: 1000n });
 

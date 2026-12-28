@@ -2,6 +2,7 @@ import type { SelectManyFilterArgs, Tx } from "@usenullish/nullish-db";
 import { selectMany } from "@usenullish/nullish-db";
 import { DbSchema } from "@usenullish/nullish-schema/db";
 import { type Records, RecordsSchema } from "@usenullish/nullish-schema/records";
+import type { LockStrength } from "drizzle-orm/pg-core";
 import { eq } from "drizzle-orm";
 import { assertArrayExactlyOne } from "@usenullish/nullish-common";
 
@@ -10,12 +11,17 @@ type SelectBankRelations = Records["Core"]["BankRelations"]["Select"];
 export const getBankRelation = async ({
   tx,
   id,
-}: { tx: Tx } & Pick<SelectBankRelations, "id">): Promise<SelectBankRelations> => {
+  lock,
+}: { tx: Tx; lock?: LockStrength } & Pick<
+  SelectBankRelations,
+  "id"
+>): Promise<SelectBankRelations> => {
   const bankRelations = await selectMany({
     tx,
     table: DbSchema.Core.Bank.BankRelationsSchema,
     schema: RecordsSchema.Core.BankSchema.SelectBankRelationsSchema,
     where: eq(DbSchema.Core.Bank.BankRelationsSchema.id, id),
+    lock,
   });
 
   assertArrayExactlyOne(bankRelations);

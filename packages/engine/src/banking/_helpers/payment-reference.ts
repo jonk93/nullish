@@ -8,11 +8,12 @@ type PaymentReference = NonNullable<Records["Billing"]["Invoices"]["Select"]["pa
 
 const QR_REFERENCE = /^\d{6}(\d{20})\d$/;
 const CREDITOR_REFERENCE = /^RF\d{2}(\d{20})$/;
+const BARE_REFERENCE = /^(\d{20})$/;
 
 // Extracts the potential payment reference of an invoice from the QR reference or creditor reference
 // a bank movement carries: the 20 digits in the middle of a QR reference (6 leading digits, 1 check
-// digit) or after the "RF" and 2 check digits of a creditor reference. Spaces and letter case are
-// ignored. Returns nothing when the reference does not have that shape.
+// digit) or after the "RF" and 2 check digits of a creditor reference, or the 20 digits alone, as a payer
+// can type them in a wallet. Spaces and letter case are ignored. Returns nothing when the reference does not have that shape.
 //
 // Examples:
 // - "000000532139565642554536114" -> "53213956564255453611"
@@ -25,5 +26,9 @@ export const toPaymentReference = ({
 }): Option<PaymentReference> => {
   const reference = creditorReference.replace(/\s/g, "").toUpperCase();
 
-  return reference.match(QR_REFERENCE)?.[1] ?? reference.match(CREDITOR_REFERENCE)?.[1];
+  return (
+    reference.match(QR_REFERENCE)?.[1] ??
+    reference.match(CREDITOR_REFERENCE)?.[1] ??
+    reference.match(BARE_REFERENCE)?.[1]
+  );
 };

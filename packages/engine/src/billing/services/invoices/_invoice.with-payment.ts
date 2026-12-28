@@ -56,7 +56,16 @@ interface PaySystemAccounts extends InvoiceSystemAccounts {
   exchangeRate: { losses: SystemAccount; gain: SystemAccount };
 }
 
+// What the bank account received, when it is not in the currency of the invoice. The payment then holds
+// its value in the currency of the invoice.
+export interface PaymentSettlement {
+  amount: bigint;
+  currency: string;
+  exchangeRate: number;
+}
+
 interface PreparePaymentPostingsArgs {
+  settlement?: PaymentSettlement;
   invoice: Invoice;
   payment: Services["Invoices"]["Pay"]["Args"];
   payData: PayData;
@@ -69,6 +78,15 @@ interface PayData extends InvoiceData {
   accounting: { baseCurrency: string; decimalsShift: number };
 }
 
+export interface PaymentContext {
+  invoice: Invoice;
+  bankRelation: Option<BankRelation>;
+  baseCurrency: Records["Core"]["Currencies"]["Select"];
+  payData: PayData;
+  vatAccounts: InvoiceVatAccounts;
+}
+
+class InvoiceBankRelationMismatchError extends EngineError {}
 class InvoicePayCurrencyMismatchError extends EngineError {}
 class InvoicePayExchangeRateMismatchError extends EngineError {}
 
@@ -77,86 +95,50 @@ export abstract class InvoiceWithPaymentService extends InvoiceService {
     super(args);
   }
 
-  protected async _pay({
+  protected async _loadPaymentContext({
     tx,
+    invoice,
     bankRelationId,
-    ...args
-  }: Services["Invoices"]["Pay"]["Args"] & { tx: Tx }): Promise<{
+  }: {
+    tx: Tx;
     invoice: Invoice;
-    journalEntryId: JournalEntrySelect["id"];
-  }> {
-    // 0. Validate the arguments
-    const payment = ServicesSchema.InvoicesSchema.PayInvoiceArgsSchema.parse(args);
-
-    // 1. Load the invoice
-    const invoice = await this._loadInvoice({ tx });
-
-    // 2. The invoice must be open to be paid
+    bankRelationId: Services["Invoices"]["Pay"]["Args"]["bankRelationId"];
+  }): Promise<PaymentContext> {
     this._assertInvoiceStatus({ invoice, status: InvoiceStatus.OPEN });
 
-    // 3. The currency of the payment must match the invoice
-    this.#assertCurrency({ invoice, payment: args });
+    const { organizationId } = invoice;
+    const [bankRelation, postings, systemAccounts, vatData, accountingSetting, currency] =
+      await Promise.all([
+        isNullish(bankRelationId)
+          ? undefined
+          : getBankRelation({ tx, id: bankRelationId, lock: "share" }),
+        this._loadPostings({ tx, invoiceId: invoice.id }),
+        this._loadSystemAccounts({ tx, organizationId }),
+        nonNullish(invoice.vatRateId)
+          ? this._loadVatData({ tx, invoice, vatRateId: invoice.vatRateId })
+          : null,
+        getAccountingSetting({ tx, organizationId }),
+        getCurrency({ tx, code: invoice.currency }),
+      ]);
 
-    // 4. Load the posting linked with the invoice
-    // and all those related to payments linked with the invoice
-    // (client might pay multiple times)
-    const postings = await this._loadPostings({
-      tx,
-      invoiceId: invoice.id,
-    });
+    if (nonNullish(bankRelation) && bankRelation.organizationId !== organizationId) {
+      throw new InvoiceBankRelationMismatchError(
+        `Bank relation ${bankRelation.id} does not belong to the organization of invoice ${invoice.id}`,
+      );
+    }
 
-    // 5. Load the system accounts
-    const systemAccounts = await this._loadSystemAccounts({
-      tx,
-      organizationId: invoice.organizationId,
-    });
+    const baseCurrency =
+      accountingSetting.baseCurrency === currency.code
+        ? currency
+        : await getCurrency({ tx, code: accountingSetting.baseCurrency });
 
-    // 6. Load the vat methods and rate, and the accounting settings of the organization
-    const [vatData, accountingSetting, currency] = await Promise.all([
-      nonNullish(invoice.vatRateId)
-        ? this._loadVatData({
-            tx,
-            invoice,
-            vatRateId: invoice.vatRateId,
-          })
-        : // If the invoice does not use VAT there is not VAT methods to load or use
-          Promise.resolve(null),
-      this.#loadAccountingSetting({
-        tx,
-        organizationId: invoice.organizationId,
-      }),
-      getCurrency({ tx, code: invoice.currency }),
-    ]);
-
-    const baseCurrency = await getCurrency({
-      tx,
-      code: accountingSetting.baseCurrency,
-    });
-
-    // 7. Assert + map system accounts and vat
-    const invoiceAccounts = this.#assertAndMapSystemAccounts({
-      systemAccounts,
-      organizationId: invoice.organizationId,
-    });
-
+    const invoiceAccounts = this.#assertAndMapSystemAccounts({ systemAccounts, organizationId });
     const vatAccounts = this._assertAndMapVatSystemAccounts({
       systemAccounts,
-      organizationId: invoice.organizationId,
+      organizationId,
       vatData,
       invoice,
     });
-
-    // 8. Assert the exchange rate is one if the base currency is the same
-    // as the one of the payment (which is the same as the invoice)
-    this.#assertExchangeRate({
-      payment,
-      baseCurrency: accountingSetting.baseCurrency,
-    });
-
-    // 9. Assert and map invoice balance aka payment progress (client might pay multiple times)
-    const bankRelation = isNullish(bankRelationId)
-      ? undefined
-      : await getBankRelation({ tx, id: bankRelationId });
 
     const payData = this.#assertAndMapPayData({
       payAccounts: invoiceAccounts,
@@ -168,20 +150,38 @@ export abstract class InvoiceWithPaymentService extends InvoiceService {
       decimalsShift: baseCurrency.decimals - currency.decimals,
     });
 
-    // 10. Prepare journal
+    return { invoice, bankRelation, baseCurrency, payData, vatAccounts };
+  }
+
+  protected async _pay({
+    tx,
+    context: { invoice, payData, vatAccounts, baseCurrency },
+    settlement,
+    ...args
+  }: Services["Invoices"]["Pay"]["Args"] & {
+    tx: Tx;
+    context: PaymentContext;
+    settlement?: PaymentSettlement;
+  }): Promise<{
+    invoice: Invoice;
+    journalEntryId: JournalEntrySelect["id"];
+  }> {
+    const payment = ServicesSchema.InvoicesSchema.PayInvoiceArgsSchema.parse(args);
+    this.#assertCurrency({ invoice, payment });
+    this.#assertExchangeRate({ payment, baseCurrency: baseCurrency.code });
+
     const journal = this.#prepareJournal({
       invoice,
       payment,
+      settlement,
       vatAccounts,
       payData,
     });
 
-    // 11. Create journal ("insert into DB")
     const {
       entry: { id: createdJournalId },
     } = await this._createJournal({ journal, tx });
 
-    // 12. Record the payment
     await this.#recordPayment({
       tx,
       organizationId: invoice.organizationId,
@@ -189,13 +189,11 @@ export abstract class InvoiceWithPaymentService extends InvoiceService {
       invoiceId: invoice.id,
     });
 
-    // 13. If not fully paid, the invoice remains "Open"
     const fullyPaid = payData.alreadyReceivedPaymentsTotal + payment.amount >= payData.invoiceTotal;
     if (!fullyPaid) {
       return { invoice, journalEntryId: createdJournalId };
     }
 
-    // 14. Update invoice status to "Paid"
     const paidInvoice = await this._updateInvoiceStatus({
       tx,
       invoiceId: invoice.id,
@@ -296,15 +294,6 @@ export abstract class InvoiceWithPaymentService extends InvoiceService {
     accountingSetting: AccountingSettings;
     decimalsShift: PayData["accounting"]["decimalsShift"];
   }): PayData {
-    const buildAccounting = (): PayData["accounting"] => {
-      const { baseCurrency } = accountingSetting;
-
-      return {
-        baseCurrency,
-        decimalsShift,
-      };
-    };
-
     return {
       ...this._assertAndMapInvoiceData({
         invoiceId,
@@ -316,7 +305,7 @@ export abstract class InvoiceWithPaymentService extends InvoiceService {
         ...payAccounts,
         bank: { accountId: bankRelation?.accountId ?? bank.accountId },
       },
-      accounting: buildAccounting(),
+      accounting: { baseCurrency: accountingSetting.baseCurrency, decimalsShift },
     };
   }
 
@@ -476,6 +465,7 @@ export abstract class InvoiceWithPaymentService extends InvoiceService {
   #preparePaymentPostings({
     invoice,
     payment,
+    settlement,
     payData,
   }: PreparePaymentPostingsArgs): JournalInsertPostings {
     const { currency: invoiceCurrency, exchangeRate: invoiceExchangeRate } = invoice;
@@ -505,11 +495,11 @@ export abstract class InvoiceWithPaymentService extends InvoiceService {
     const bankPosting: JournalInsertPosting = {
       accountId: bankLedgerAccountId,
       description: null,
-      debit: paymentAmount,
+      debit: settlement?.amount ?? paymentAmount,
       credit: 0n,
       vatRateId: null,
-      currency: paymentCurrency, // We asserted earlier the currency of the payment is the same as the invoice
-      exchangeRate: paymentExchangeRate,
+      currency: settlement?.currency ?? paymentCurrency,
+      exchangeRate: settlement?.exchangeRate ?? paymentExchangeRate,
     };
 
     const accountsReceivablePosting: JournalInsertPosting = {
@@ -739,11 +729,5 @@ export abstract class InvoiceWithPaymentService extends InvoiceService {
       ...args,
       entryType: InvoiceJournalEntryType.PAYMENT,
     });
-  }
-
-  async #loadAccountingSetting(
-    args: { tx: Tx } & Pick<Invoice, "organizationId">,
-  ): Promise<AccountingSettings> {
-    return await getAccountingSetting(args);
   }
 }

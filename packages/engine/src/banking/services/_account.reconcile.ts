@@ -1,10 +1,9 @@
-import type { Tx } from "@usenullish/nullish-db";
 import { type Result, tryCatch } from "@usenullish/nullish-common";
-import { BankMovementStatus, EXCHANGE_RATE_ONE } from "@usenullish/nullish-schema/db";
+import { BankMovementStatus } from "@usenullish/nullish-schema/db";
 import type { Records } from "@usenullish/nullish-schema/records";
 import type { Services } from "@usenullish/nullish-schema/services";
 import { MovementService, type MovementServiceArgs } from "./_movement";
-import { EngineError } from "../../errors";
+import { movementExchangeRate } from "../_helpers/movements";
 import { getAccountingSetting } from "../../core/_helpers/accounting-settings";
 import { getBankRelation } from "../../core/_helpers/bank-relations";
 import { CreateJournalService } from "../../ledger/services/journal/journal.create";
@@ -18,8 +17,6 @@ type ReconcileWithAccountArgs = Omit<
   Extract<Services["Banking"]["ReconcileMovement"]["Args"], { type: "account" }>,
   "type"
 >;
-
-class MovementForeignCurrencyError extends EngineError {}
 
 export class ReconcileAccountService extends MovementService {
   readonly #args: MovementServiceArgs;
@@ -44,6 +41,7 @@ export class ReconcileAccountService extends MovementService {
     accountId,
     description,
     vatRateId,
+    exchangeRate: rate,
   }: ReconcileWithAccountArgs): Promise<Result<Movement>> {
     return tryCatch(async () => {
       return await this._withAuth(async (tx) => {
@@ -51,7 +49,15 @@ export class ReconcileAccountService extends MovementService {
 
         this._assertMovementUnreconciled({ movement });
 
-        await this.#assertMovementInBaseCurrency({ tx, movement });
+        const { baseCurrency } = await getAccountingSetting({
+          tx,
+          organizationId: movement.organizationId,
+        });
+        const exchangeRate = movementExchangeRate({
+          baseCurrency,
+          movement,
+          exchangeRate: rate,
+        });
 
         const bankRelation = await getBankRelation({
           tx,
@@ -70,12 +76,13 @@ export class ReconcileAccountService extends MovementService {
           entry: { id: journalEntryId },
         } = await journalService.__createInTx__({
           tx,
-          values: this.#prepareJournal({
+          values: prepareAccountJournal({
             movement,
             bankRelation,
             accountId,
             description,
             vatRateId,
+            exchangeRate,
           }),
         });
 
@@ -94,69 +101,52 @@ export class ReconcileAccountService extends MovementService {
       });
     });
   }
-
-  #prepareJournal({
-    movement: { amount, currency, bookedOn },
-    bankRelation,
-    accountId,
-    description,
-    vatRateId,
-  }: {
-    movement: Movement;
-    bankRelation: BankRelation;
-  } & Pick<
-    ReconcileWithAccountArgs,
-    "accountId" | "description" | "vatRateId"
-  >): CreateJournalValues {
-    const incoming = amount > 0n;
-    const value = incoming ? amount : -amount;
-
-    const posting = {
-      description,
-      currency,
-      exchangeRate: EXCHANGE_RATE_ONE,
-      vatRateId: null,
-    };
-
-    return {
-      entry: {
-        validOn: bookedOn,
-        reference: null,
-      },
-      postings: [
-        {
-          ...posting,
-          accountId: bankRelation.accountId,
-          debit: incoming ? value : 0n,
-          credit: incoming ? 0n : value,
-        },
-        {
-          ...posting,
-          accountId,
-          vatRateId: vatRateId ?? null,
-          debit: incoming ? 0n : value,
-          credit: incoming ? value : 0n,
-        },
-      ],
-    };
-  }
-
-  async #assertMovementInBaseCurrency({
-    tx,
-    movement,
-  }: {
-    tx: Tx;
-    movement: Movement;
-  }): Promise<void> {
-    const { baseCurrency } = await getAccountingSetting({
-      tx,
-      organizationId: movement.organizationId,
-    });
-
-    if (movement.currency !== baseCurrency) {
-      throw new MovementForeignCurrencyError(
-        `Bank movement ${movement.id} is in ${movement.currency}, only movements in ${baseCurrency} can be booked on an account for now`,
-      );
-    }
-  }
 }
+
+export const prepareAccountJournal = ({
+  movement: { amount, currency, bookedOn },
+  bankRelation,
+  accountId,
+  description,
+  vatRateId,
+  exchangeRate,
+}: {
+  movement: Movement;
+  bankRelation: BankRelation;
+  exchangeRate: number;
+} & Pick<
+  ReconcileWithAccountArgs,
+  "accountId" | "description" | "vatRateId"
+>): CreateJournalValues => {
+  const incoming = amount > 0n;
+  const value = incoming ? amount : -amount;
+
+  const posting = {
+    description,
+    currency,
+    exchangeRate,
+    vatRateId: null,
+  };
+
+  return {
+    entry: {
+      validOn: bookedOn,
+      reference: null,
+    },
+    postings: [
+      {
+        ...posting,
+        accountId: bankRelation.accountId,
+        debit: incoming ? value : 0n,
+        credit: incoming ? 0n : value,
+      },
+      {
+        ...posting,
+        accountId,
+        vatRateId: vatRateId ?? null,
+        debit: incoming ? 0n : value,
+        credit: incoming ? value : 0n,
+      },
+    ],
+  };
+};

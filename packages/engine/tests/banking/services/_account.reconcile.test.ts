@@ -347,7 +347,19 @@ describe("ReconcileAccountService", () => {
       expect(await loadMovementStatus(movementId)).toBe(BankMovementStatus.UNRECONCILED);
     });
 
-    test("returns an error Result for a movement in another currency than the base currency", async () => {
+    test("rejects a non-unit rate for a movement in the base currency", async () => {
+      const movementId = await createMovement({ amount: 1000n });
+      const service = ReconcileAccountService.create({ db, userId: TEST_USER_ID, movementId });
+      const result = await service.reconcile({
+        accountId: incomeAccountId,
+        description: null,
+        exchangeRate: 2,
+      });
+      expect(result.status).toBe("error");
+      expect(await loadMovementStatus(movementId)).toBe(BankMovementStatus.UNRECONCILED);
+    });
+
+    test("returns an error Result for a movement in another currency without exchange rate", async () => {
       const movementId = await createMovement({ amount: 1000n, currency: "EUR" });
 
       const result = await reconcile({ movementId, accountId: incomeAccountId });
