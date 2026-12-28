@@ -1,3 +1,4 @@
+import { CurrencyIcon } from "~/components/core/currency-icon";
 import type { Nullable, Option } from "@usenullish/nullish-common";
 import type { Api } from "@usenullish/nullish-schema/server";
 import {
@@ -56,6 +57,7 @@ export const CurrencyCombobox = ({
         <ComboboxList>
           {(currencyUi: CurrencyUi) => (
             <ComboboxItem key={currencyUi.currency.code} value={currencyUi}>
+              <CurrencyIcon code={currencyUi.currency.code} />
               {currencyUi.label}
             </ComboboxItem>
           )}

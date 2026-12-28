@@ -1,12 +1,19 @@
 import type { FormAction } from "~/context/form/form";
 import { type Api, ApiSchema } from "@usenullish/nullish-schema/server";
-import { emptyStringToNull } from "@usenullish/nullish-common";
+import { readTextFormField } from "~/context/form/_contact-details.form";
+import { emptyStringToNull, isNullish, type Option } from "@usenullish/nullish-common";
 import * as z from "zod";
 import { BankMovementsService } from "~/lib/services/bank-movements.services";
 
 type BankMovementId = Api["BankMovements"]["Client"]["BankMovement"]["id"];
 type InvoiceId = Api["Invoices"]["Client"]["Invoice"]["id"];
 type PayslipId = Api["PayslipSummaries"]["Client"]["PayslipSummary"]["payslip"]["id"];
+
+// Only asked for a movement in another currency than the base currency.
+const readExchangeRate = ({ formData }: { formData: FormData }): Option<number> => {
+  const exchangeRate = readTextFormField({ formData, key: "exchangeRate" });
+  return isNullish(exchangeRate) ? undefined : Number(exchangeRate);
+};
 
 export const buildUseReconcileMovementWithInvoiceAction = ({
   bankMovementId,
@@ -15,10 +22,14 @@ export const buildUseReconcileMovementWithInvoiceAction = ({
   bankMovementId: BankMovementId;
   invoiceId: InvoiceId;
 }): FormAction => {
-  const useReconcileMovementWithInvoiceAction: FormAction = async () => {
+  const useReconcileMovementWithInvoiceAction: FormAction = async ({ formData }) => {
     const result = await BankMovementsService.create().reconcile({
       bankMovementId,
-      reconciliation: { type: "invoice", invoiceId },
+      reconciliation: {
+        type: "invoice",
+        invoiceId,
+        exchangeRate: readExchangeRate({ formData }),
+      },
     });
 
     if (result.status === "error") {
@@ -74,6 +85,7 @@ export const buildUseReconcileMovementWithAccountAction = ({
       accountId: formData.get("accountId"),
       description: formData.get("description"),
       vatRateId: formData.get("vatRateId"),
+      exchangeRate: readExchangeRate({ formData }),
     });
 
     const result = await BankMovementsService.create().reconcile({

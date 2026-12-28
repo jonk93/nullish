@@ -18,11 +18,13 @@ type BankMovement = Api["BankMovements"]["Client"]["BankMovement"];
 
 export const MovementPayslipCard = ({
   movement,
+  bankRelation,
   payslipSummary: { payslip, employee, aggregates },
   onDone,
   onRejectSuggestion,
 }: {
   movement: BankMovement;
+  bankRelation: Api["BankRelations"]["Client"]["BankRelation"];
   payslipSummary: Api["PayslipSummaries"]["Client"]["PayslipSummary"];
   onDone: (movementId: BankMovement["id"]) => void;
   onRejectSuggestion: (movementId: BankMovement["id"]) => void;
@@ -54,7 +56,7 @@ export const MovementPayslipCard = ({
     <Card {...testId(testIds.bankMovements.payslip)}>
       <CardContent className="grid grid-cols-1 gap-6 md:grid-cols-[1fr_auto_1fr]">
         <div className="flex flex-col gap-3">
-          <MovementDetails movement={movement} />
+          <MovementDetails movement={movement} bankRelation={bankRelation} />
 
           <div className="mt-auto flex flex-wrap justify-end gap-2">
             <Button

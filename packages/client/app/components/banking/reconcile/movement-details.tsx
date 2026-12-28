@@ -1,5 +1,6 @@
 import { formatIban, isNullish, nonNullish } from "@usenullish/nullish-common";
 import type { Api } from "@usenullish/nullish-schema/server";
+import { WalletExplorerLink } from "~/components/banking/wallet-explorer-link";
 import { Amount } from "~/components/core/amount";
 import { useFormatDate } from "~/kit/format/date.hooks";
 import { useI18n } from "~/kit/i18n/i18n.context";
@@ -8,8 +9,10 @@ import { testIds } from "~/kit/tests/test-ids.constants";
 
 export const MovementDetails = ({
   movement,
+  bankRelation,
 }: {
   movement: Api["BankMovements"]["Client"]["BankMovement"];
+  bankRelation?: Api["BankRelations"]["Client"]["BankRelation"];
 }) => {
   const { i18n } = useI18n();
   const formatDate = useFormatDate();
@@ -73,7 +76,9 @@ export const MovementDetails = ({
     },
     {
       label: i18n.bank_movements.label.bank_reference,
-      value: movement.bankReference,
+      value: isNullish(movement.bankReference) ? null : (
+        <WalletExplorerLink bankRelation={bankRelation} type="tx" value={movement.bankReference} />
+      ),
     },
   ].filter(({ value }) => nonNullish(value));
 

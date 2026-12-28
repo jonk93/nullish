@@ -955,12 +955,14 @@
     "action": {
       "create": "Create bank account",
       "upload_file": "Upload bank file",
-      "import": "Import"
+      "import": "Import",
+      "sync": "Sync wallet"
     },
     "state": {
       "creating": "Creating…",
       "uploading": "Uploading…",
-      "importing": "Importing…"
+      "importing": "Importing…",
+      "syncing": "Syncing…"
     },
     "label": {
       "iban": "IBAN",
@@ -971,7 +973,11 @@
       "reconciliation": "Reconciliation",
       "movements": "Movements",
       "received": "Money in",
-      "paid": "Money out"
+      "paid": "Money out",
+      "wallet_address": "Wallet address",
+      "wallet_chain": "Chain",
+      "auto_reconcile": "Sync automatically and book exact payments at 1 ZCHF = 1 CHF",
+      "wallet_savings": "Frankencoin Savings of this wallet (deposits, withdrawals and interest)"
     },
     "text": {
       "details": "Account details",
@@ -1003,7 +1009,10 @@
       "import_success": "{inserted} movements imported, {existing} already imported.",
       "import_already": "These statements were already imported.",
       "import_error": "The statements could not be imported.",
-      "preview_error": "The file could not be read."
+      "preview_error": "The file could not be read.",
+      "sync_success": "{inserted} transfers imported, {reconciled} booked automatically.",
+      "sync_nothing_new": "No new transfer. Those of the last 30 minutes are imported later.",
+      "sync_error": "The wallet could not be synced."
     }
   },
   "bank_movements": {

@@ -3,10 +3,14 @@ import { Link, useNavigate } from "react-router";
 import { Upload } from "lucide-react";
 import { formatIban, isNullish, nonNullish } from "@usenullish/nullish-common";
 import type { Api } from "@usenullish/nullish-schema/server";
+import { WALLET_CHAINS } from "@usenullish/nullish-schema/db";
 import { Button } from "~/ui/components/button";
 import { DropdownMenuItem } from "~/ui/components/dropdown-menu";
 import { MoreActions } from "~/components/core/more-actions";
 import { ImportStatements } from "~/components/banking/import/import-statements";
+import { CurrencyIcon } from "~/components/core/currency-icon";
+import { WalletExplorerLink } from "~/components/banking/wallet-explorer-link";
+import { SyncBankRelation } from "~/components/banking/sync/sync-bank-relation";
 import { DeleteBankRelation } from "~/components/banking/delete/delete-bank-relation";
 import { WriteGuard } from "~/components/auth/guards/write-guard";
 import { useOrganization } from "~/context/contexts/organization.context";
@@ -38,10 +42,38 @@ export const BankRelationDetails = ({
       value: isNullish(bankRelation.iban) ? null : formatIban(bankRelation.iban),
     },
     {
+      label: i18n.bank_relations.label.wallet_address,
+      value: isNullish(bankRelation.walletAddress) ? null : (
+        <WalletExplorerLink
+          bankRelation={bankRelation}
+          type="address"
+          value={bankRelation.walletAddress}
+        />
+      ),
+    },
+    {
+      label: i18n.bank_relations.label.wallet_savings,
+      value: bankRelation.walletSavings ? "✓" : null,
+    },
+    {
+      label: i18n.bank_relations.label.wallet_chain,
+      value: isNullish(bankRelation.walletChainId)
+        ? null
+        : WALLET_CHAINS[bankRelation.walletChainId].name,
+    },
+    {
       label: i18n.bank_relations.label.qr_iban,
       value: isNullish(bankRelation.invoiceIban) ? null : formatIban(bankRelation.invoiceIban),
     },
-    { label: i18n.core.label.currency, value: bankRelation.currency },
+    {
+      label: i18n.core.label.currency,
+      value: (
+        <span className="inline-flex items-center gap-1.5">
+          <CurrencyIcon code={bankRelation.currency} />
+          {bankRelation.currency}
+        </span>
+      ),
+    },
     {
       label: i18n.bank_relations.label.account,
       value: isNullish(account) ? null : `${account.code} ${accountName(account)}`,
@@ -57,10 +89,14 @@ export const BankRelationDetails = ({
 
         <WriteGuard>
           <div className="flex flex-wrap gap-2">
-            <Button onClick={() => setUploadOpen(true)} {...testId(testIds.bankRelations.upload)}>
-              <Upload />
-              {i18n.bank_relations.action.upload_file}
-            </Button>
+            {nonNullish(bankRelation.walletAddress) ? (
+              <SyncBankRelation bankRelation={bankRelation} />
+            ) : (
+              <Button onClick={() => setUploadOpen(true)} {...testId(testIds.bankRelations.upload)}>
+                <Upload />
+                {i18n.bank_relations.action.upload_file}
+              </Button>
+            )}
 
             <MoreActions>
               <DropdownMenuItem
@@ -102,7 +138,7 @@ export const BankRelationDetails = ({
           .map(({ label, value }) => (
             <div key={label} className="contents">
               <dt className="text-muted-foreground">{label}</dt>
-              <dd className="tabular-nums">{value}</dd>
+              <dd className="break-all tabular-nums">{value}</dd>
             </div>
           ))}
       </dl>

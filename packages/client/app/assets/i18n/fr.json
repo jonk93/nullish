@@ -955,12 +955,14 @@
     "action": {
       "create": "Créer un compte bancaire",
       "upload_file": "Uploader un fichier bancaire",
-      "import": "Importer"
+      "import": "Importer",
+      "sync": "Synchroniser le portefeuille"
     },
     "state": {
       "creating": "Création…",
       "uploading": "Upload…",
-      "importing": "Importation…"
+      "importing": "Importation…",
+      "syncing": "Synchronisation…"
     },
     "label": {
       "iban": "IBAN",
@@ -971,7 +973,11 @@
       "reconciliation": "Rapprochement",
       "movements": "Mouvements",
       "received": "Entrées",
-      "paid": "Sorties"
+      "paid": "Sorties",
+      "wallet_address": "Adresse du portefeuille",
+      "wallet_chain": "Blockchain",
+      "auto_reconcile": "Synchroniser automatiquement et comptabiliser les paiements exacts à 1 ZCHF = 1 CHF",
+      "wallet_savings": "Frankencoin Savings de ce portefeuille (dépôts, retraits et intérêts)"
     },
     "text": {
       "details": "Détails du compte",
@@ -1003,7 +1009,10 @@
       "import_success": "{inserted} mouvements importés, {existing} déjà importés.",
       "import_already": "Ces relevés ont déjà été importés.",
       "import_error": "Les relevés n'ont pas pu être importés.",
-      "preview_error": "Le fichier n'a pas pu être lu."
+      "preview_error": "Le fichier n'a pas pu être lu.",
+      "sync_success": "{inserted} transferts importés, {reconciled} comptabilisés automatiquement.",
+      "sync_nothing_new": "Aucun nouveau transfert. Ceux des 30 dernières minutes sont importés plus tard.",
+      "sync_error": "Le portefeuille n’a pas pu être synchronisé."
     }
   },
   "bank_movements": {

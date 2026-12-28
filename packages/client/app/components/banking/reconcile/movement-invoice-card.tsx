@@ -1,10 +1,11 @@
-import { useActionState, useState } from "react";
+import { useActionState, useId, useState } from "react";
 import type { Api } from "@usenullish/nullish-schema/server";
 import { InvoiceStatus } from "@usenullish/nullish-schema/db";
 import { type FormState, INIT_FORM_STATE } from "~/context/form/form";
 import { buildUseReconcileMovementWithInvoiceAction } from "~/context/form/reconcile-movement.form";
 import { useClients } from "~/context/contexts/clients.context";
 import { MovementDetails } from "~/components/banking/reconcile/movement-details";
+import { MovementExchangeRateField } from "~/components/banking/reconcile/movement-exchange-rate-field";
 import { IgnoreMovement } from "~/components/banking/reconcile/ignore-movement";
 import { Amount } from "~/components/core/amount";
 import { Button } from "~/ui/components/button";
@@ -19,11 +20,13 @@ type BankMovement = Api["BankMovements"]["Client"]["BankMovement"];
 
 export const MovementInvoiceCard = ({
   movement,
+  bankRelation,
   invoiceSummary: { invoice, amounts },
   onDone,
   onRejectSuggestion,
 }: {
   movement: BankMovement;
+  bankRelation: Api["BankRelations"]["Client"]["BankRelation"];
   invoiceSummary: Api["InvoiceSummaries"]["Client"]["InvoiceSummary"];
   onDone: (movementId: BankMovement["id"]) => void;
   onRejectSuggestion: (movementId: BankMovement["id"]) => void;
@@ -31,11 +34,15 @@ export const MovementInvoiceCard = ({
   const { i18n } = useI18n();
   const { notifySuccess } = useNotify();
   const clients = useClients();
+  const formId = useId();
   const [ignoreOpen, setIgnoreOpen] = useState(false);
 
   const client = clients?.find(({ id }) => id === invoice.clientId);
 
   const paid = invoice.status === InvoiceStatus.PAID;
+
+  // The amounts of two currencies cannot be compared before the exchange rate is known.
+  const comparable = movement.currency === invoice.currency;
 
   const difference = amounts.balance.remaining - movement.amount;
 
@@ -64,7 +71,7 @@ export const MovementInvoiceCard = ({
     <Card>
       <CardContent className="grid grid-cols-1 gap-6 md:grid-cols-[1fr_auto_1fr]">
         <div className="flex flex-col gap-3">
-          <MovementDetails movement={movement} />
+          <MovementDetails movement={movement} bankRelation={bankRelation} />
 
           <div className="mt-auto flex flex-wrap justify-end gap-2">
             <Button
@@ -98,7 +105,7 @@ export const MovementInvoiceCard = ({
                 <Amount amount={amounts.balance.remaining} currencyCode={invoice.currency} />
               </dd>
 
-              {difference !== 0n && (
+              {comparable && difference !== 0n && (
                 <>
                   <dt className="text-muted-foreground">
                     {difference > 0n
@@ -116,6 +123,12 @@ export const MovementInvoiceCard = ({
             </dl>
           )}
 
+          {!paid && (
+            <form id={formId} onSubmit={buildFormSubmit({ onAction })}>
+              <MovementExchangeRateField movement={movement} />
+            </form>
+          )}
+
           <div className="mt-auto flex flex-wrap justify-end gap-2">
             <Button
               type="button"
@@ -127,13 +140,11 @@ export const MovementInvoiceCard = ({
             </Button>
 
             {!paid && (
-              <form onSubmit={buildFormSubmit({ onAction })}>
-                <Button type="submit" disabled={pending}>
-                  {pending
-                    ? i18n.bank_movements.state.booking
-                    : i18n.bank_movements.action.book_payment}
-                </Button>
-              </form>
+              <Button type="submit" form={formId} disabled={pending}>
+                {pending
+                  ? i18n.bank_movements.state.booking
+                  : i18n.bank_movements.action.book_payment}
+              </Button>
             )}
           </div>
         </div>

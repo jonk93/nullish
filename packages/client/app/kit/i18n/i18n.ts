@@ -851,8 +851,18 @@ const I18nTemplate_contentsSchema = z.strictObject({
 });
 
 const I18nBank_relationsSchema = z.strictObject({
-  action: z.strictObject({ create: z.string(), upload_file: z.string(), import: z.string() }),
-  state: z.strictObject({ creating: z.string(), uploading: z.string(), importing: z.string() }),
+  action: z.strictObject({
+    create: z.string(),
+    upload_file: z.string(),
+    import: z.string(),
+    sync: z.string(),
+  }),
+  state: z.strictObject({
+    creating: z.string(),
+    uploading: z.string(),
+    importing: z.string(),
+    syncing: z.string(),
+  }),
   label: z.strictObject({
     iban: z.string(),
     qr_iban: z.string(),
@@ -863,6 +873,10 @@ const I18nBank_relationsSchema = z.strictObject({
     movements: z.string(),
     received: z.string(),
     paid: z.string(),
+    wallet_address: z.string(),
+    wallet_chain: z.string(),
+    auto_reconcile: z.string(),
+    wallet_savings: z.string(),
   }),
   text: z.strictObject({
     details: z.string(),
@@ -895,6 +909,9 @@ const I18nBank_relationsSchema = z.strictObject({
     import_already: z.string(),
     import_error: z.string(),
     preview_error: z.string(),
+    sync_success: z.string(),
+    sync_nothing_new: z.string(),
+    sync_error: z.string(),
   }),
 });
 

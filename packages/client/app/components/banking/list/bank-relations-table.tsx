@@ -13,6 +13,7 @@ import { SortableHeader } from "~/components/core/sortable-header";
 import { BankRelationActions } from "~/components/banking/list/bank-relation-actions";
 import { useI18n } from "~/kit/i18n/i18n.context";
 import { replacePlaceholders } from "~/kit/i18n/i18n.utils";
+import { CurrencyIcon } from "~/components/core/currency-icon";
 import { Amount } from "~/components/core/amount";
 import { useFormatDate } from "~/kit/format/date.hooks";
 
@@ -48,12 +49,17 @@ export const BankRelationsTable = ({
           bankRelationSummaries.map(({ bankRelation, movements: { unreconciled }, balance }) => (
             <TableRow key={bankRelation.id}>
               <TableCell className="whitespace-normal">{bankRelation.name}</TableCell>
-              <TableCell className="tabular-nums">
+              <TableCell className="break-all whitespace-normal tabular-nums">
                 {isNullish(bankRelation.iban)
                   ? bankRelation.walletAddress
                   : formatIban(bankRelation.iban)}
               </TableCell>
-              <TableCell>{bankRelation.currency}</TableCell>
+              <TableCell>
+                <span className="inline-flex items-center gap-1.5">
+                  <CurrencyIcon code={bankRelation.currency} />
+                  {bankRelation.currency}
+                </span>
+              </TableCell>
               <TableCell className="text-right tabular-nums">
                 {isNullish(balance) ? (
                   "—"

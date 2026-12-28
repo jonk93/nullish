@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router";
+import { isNullish } from "@usenullish/nullish-common";
 import type { Api } from "@usenullish/nullish-schema/server";
 import { DropdownMenuItem } from "~/ui/components/dropdown-menu";
 import { RecordActions } from "~/components/core/record-actions";
@@ -41,9 +42,11 @@ export const BankRelationActions = ({
             {i18n.core.action.open}
           </DropdownMenuItem>
           <WriteGuard>
-            <DropdownMenuItem onClick={() => setImportOpen(true)}>
-              {i18n.bank_relations.action.upload_file}
-            </DropdownMenuItem>
+            {isNullish(bankRelation.walletAddress) && (
+              <DropdownMenuItem onClick={() => setImportOpen(true)}>
+                {i18n.bank_relations.action.upload_file}
+              </DropdownMenuItem>
+            )}
             <DropdownMenuItem
               render={
                 <Link

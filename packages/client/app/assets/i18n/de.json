@@ -955,12 +955,14 @@
     "action": {
       "create": "Bankkonto erstellen",
       "upload_file": "Bankdatei hochladen",
-      "import": "Importieren"
+      "import": "Importieren",
+      "sync": "Wallet synchronisieren"
     },
     "state": {
       "creating": "Wird erstellt…",
       "uploading": "Wird hochgeladen…",
-      "importing": "Wird importiert…"
+      "importing": "Wird importiert…",
+      "syncing": "Wird synchronisiert…"
     },
     "label": {
       "iban": "IBAN",
@@ -971,7 +973,11 @@
       "reconciliation": "Abgleich",
       "movements": "Bewegungen",
       "received": "Eingänge",
-      "paid": "Ausgänge"
+      "paid": "Ausgänge",
+      "wallet_address": "Wallet-Adresse",
+      "wallet_chain": "Blockchain",
+      "auto_reconcile": "Automatisch synchronisieren und exakte Zahlungen zu 1 ZCHF = 1 CHF verbuchen",
+      "wallet_savings": "Frankencoin Savings dieses Wallets (Einzahlungen, Auszahlungen und Zinsen)"
     },
     "text": {
       "details": "Kontodetails",
@@ -1003,7 +1009,10 @@
       "import_success": "{inserted} Bewegungen importiert, {existing} bereits importiert.",
       "import_already": "Diese Kontoauszüge wurden bereits importiert.",
       "import_error": "Die Kontoauszüge konnten nicht importiert werden.",
-      "preview_error": "Die Datei konnte nicht gelesen werden."
+      "preview_error": "Die Datei konnte nicht gelesen werden.",
+      "sync_success": "{inserted} Überweisungen importiert, {reconciled} automatisch verbucht.",
+      "sync_nothing_new": "Keine neue Überweisung. Die der letzten 30 Minuten werden später importiert.",
+      "sync_error": "Das Wallet konnte nicht synchronisiert werden."
     }
   },
   "bank_movements": {

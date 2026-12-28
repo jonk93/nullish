@@ -116,6 +116,7 @@ export const ReconcileMovements = ({
             <ViewTransition key={movement.id} name={`movement-${movement.id}`}>
               <MovementInvoiceCard
                 movement={movement}
+                bankRelation={bankRelation}
                 invoiceSummary={suggestion.invoiceSummary}
                 onDone={markDone}
                 onRejectSuggestion={rejectSuggestion}
@@ -133,6 +134,7 @@ export const ReconcileMovements = ({
             <ViewTransition key={movement.id} name={`movement-${movement.id}`}>
               <MovementPayslipCard
                 movement={movement}
+                bankRelation={bankRelation}
                 payslipSummary={suggestion.payslipSummary}
                 onDone={markDone}
                 onRejectSuggestion={rejectSuggestion}

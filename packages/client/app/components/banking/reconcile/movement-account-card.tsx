@@ -4,6 +4,7 @@ import { toLocalDateString } from "@usenullish/nullish-common";
 import { type FormState, INIT_FORM_STATE } from "~/context/form/form";
 import { buildUseReconcileMovementWithAccountAction } from "~/context/form/reconcile-movement.form";
 import { MovementDetails } from "~/components/banking/reconcile/movement-details";
+import { MovementExchangeRateField } from "~/components/banking/reconcile/movement-exchange-rate-field";
 import { IgnoreMovement } from "~/components/banking/reconcile/ignore-movement";
 import { AccountCombobox } from "~/components/settings/accounts/combobox/account-combobox";
 import { Button } from "~/ui/components/button";
@@ -76,7 +77,7 @@ export const MovementAccountCard = ({
       <form onSubmit={buildFormSubmit({ onAction })}>
         <CardContent className="grid grid-cols-1 gap-6 md:grid-cols-[1fr_auto_1fr]">
           <div className="flex flex-col gap-3">
-            <MovementDetails movement={movement} />
+            <MovementDetails movement={movement} bankRelation={bankRelation} />
 
             <div className="mt-auto flex flex-wrap justify-end gap-2">
               <Button
@@ -129,6 +130,8 @@ export const MovementAccountCard = ({
                   defaultValue={null}
                 />
               </Field>
+
+              <MovementExchangeRateField movement={movement} />
             </FieldGroup>
 
             <div className="mt-auto flex justify-end">

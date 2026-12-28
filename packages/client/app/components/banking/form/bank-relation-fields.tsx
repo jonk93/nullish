@@ -1,9 +1,10 @@
 import { useId, useState } from "react";
 import { formatIban, isNullish, type Option } from "@usenullish/nullish-common";
 import type { Api } from "@usenullish/nullish-schema/server";
-import { AccountType } from "@usenullish/nullish-schema/db";
+import { AccountType, WALLET_CURRENCY } from "@usenullish/nullish-schema/db";
 import { Field, FieldLabel } from "~/ui/components/field";
 import { Input } from "~/ui/components/input";
+import { WalletFields } from "~/components/banking/form/wallet-fields";
 import { CurrencyCombobox } from "~/components/core/currency-combobox";
 import { AccountCombobox } from "~/components/settings/accounts/combobox/account-combobox";
 import { useAccounts } from "~/context/contexts/accounts.context";
@@ -60,30 +61,6 @@ export const BankRelationFields = ({
       </Field>
 
       <Field>
-        <FieldLabel htmlFor={ibanId}>{i18n.bank_relations.label.iban}</FieldLabel>
-        <Input
-          id={ibanId}
-          name="iban"
-          value={iban}
-          onChange={($event) => setIban($event.target.value)}
-          placeholder={IBAN_PLACEHOLDER}
-          required
-          {...testId(testIds.bankRelations.iban)}
-        />
-      </Field>
-
-      <Field>
-        <FieldLabel htmlFor={invoiceIbanId}>{i18n.bank_relations.label.qr_iban}</FieldLabel>
-        <Input
-          id={invoiceIbanId}
-          name="invoiceIban"
-          value={invoiceIban}
-          onChange={($event) => setInvoiceIban($event.target.value)}
-          placeholder={QR_IBAN_PLACEHOLDER}
-        />
-      </Field>
-
-      <Field>
         <FieldLabel htmlFor={currencyId}>{i18n.core.label.currency}</FieldLabel>
         <CurrencyCombobox
           id={currencyId}
@@ -92,6 +69,36 @@ export const BankRelationFields = ({
           onValueChange={(code) => setCurrency(code ?? currency)}
         />
       </Field>
+
+      {currency === WALLET_CURRENCY ? (
+        <WalletFields bankRelation={bankRelation} />
+      ) : (
+        <>
+          <Field>
+            <FieldLabel htmlFor={ibanId}>{i18n.bank_relations.label.iban}</FieldLabel>
+            <Input
+              id={ibanId}
+              name="iban"
+              value={iban}
+              onChange={($event) => setIban($event.target.value)}
+              placeholder={IBAN_PLACEHOLDER}
+              required
+              {...testId(testIds.bankRelations.iban)}
+            />
+          </Field>
+
+          <Field>
+            <FieldLabel htmlFor={invoiceIbanId}>{i18n.bank_relations.label.qr_iban}</FieldLabel>
+            <Input
+              id={invoiceIbanId}
+              name="invoiceIban"
+              value={invoiceIban}
+              onChange={($event) => setInvoiceIban($event.target.value)}
+              placeholder={QR_IBAN_PLACEHOLDER}
+            />
+          </Field>
+        </>
+      )}
 
       <Field {...testId(testIds.bankRelations.account)}>
         <FieldLabel htmlFor={accountId}>{i18n.bank_relations.label.account}</FieldLabel>
