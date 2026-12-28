@@ -1,4 +1,4 @@
-import type { UseActionStateFn } from "~/context/form/form";
+import type { FormAction } from "~/context/form/form";
 import type { Api } from "@usenullish/nullish-schema/server";
 import { BankRelationsService } from "~/lib/services/bank-relations.services";
 
@@ -8,8 +8,8 @@ export const buildUseSyncBankRelationAction = ({
   bankRelationId,
 }: {
   bankRelationId: Api["BankRelations"]["Client"]["BankRelation"]["id"];
-}): UseActionStateFn<SyncBankRelationResponse> => {
-  const useSyncBankRelationAction: UseActionStateFn<SyncBankRelationResponse> = async () => {
+}): FormAction<SyncBankRelationResponse> => {
+  const useSyncBankRelationAction: FormAction<SyncBankRelationResponse> = async () => {
     const result = await BankRelationsService.create().sync({ bankRelationId });
 
     if (result.status === "error") {
