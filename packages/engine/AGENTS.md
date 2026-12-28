@@ -17,6 +17,8 @@ Data access and business logic: stores, services and reports.
 - `CreateJournalService` / `UpdateJournalService` save a journal entry and generate the VAT postings of its input tax, acquisition tax, sales tax and net rate tax postings, linked in `ledger.posting_manual_vat_postings`. The journal stores stay plain CRUD.
 - `JobsInvoiceService` triggers the PDF generation job and reads its state. `StorageInvoiceService` streams the generated document.
 
+- `SyncWalletService` reads the indexer outside of any transaction, then imports in one. `ReconcileWalletService` books each match in its own transaction, so that a refusal (e.g. a closed period) leaves that movement to the user without undoing the others. The queries to the indexer (`banking/_helpers/frankencoin.ts`) write their filters in the query itself and validate every answer with Zod: an unexpected answer imports nothing.
+
 ## Errors
 
 Business errors extend `EngineError` (`src/errors.ts`) and carry a message meant for users or agents (e.g. "Unexpected status: Invoice … is draft and not open"). Anything else (database errors, invalid array lengths, …) is not exposed.

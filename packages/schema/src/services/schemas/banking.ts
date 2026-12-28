@@ -17,6 +17,18 @@ export const ImportStatementsResultSchema = z.strictObject({
   }),
 });
 
+export const SyncWalletArgsSchema = z.strictObject({
+  // Only used by the first sync, the next ones continue where the last one ended.
+  startOn: RecordsSchema.Banking.StatementsSchema.SelectStatementsSchema.shape.startOn.optional(),
+});
+
+export const SyncWalletResultSchema = z.strictObject({
+  movements: ImportStatementsResultSchema.shape.movements.extend({
+    // Booked without asking, only for a wallet with autoReconcile
+    reconciled: z.number().int().nonnegative(),
+  }),
+});
+
 export const PreviewStatementsArgsSchema = ImportStatementsArgsSchema;
 
 const SelectStatementsSchema = RecordsSchema.Banking.StatementsSchema.SelectStatementsSchema;

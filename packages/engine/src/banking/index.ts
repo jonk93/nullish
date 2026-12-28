@@ -1,4 +1,5 @@
 export * from "./services/statements.import";
+export * from "./services/wallet.sync";
 export * from "./composites/bank-relation-summaries";
 export * from "./records/movements";
 export * from "./records/statements";
