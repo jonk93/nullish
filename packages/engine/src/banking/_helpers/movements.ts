@@ -131,6 +131,30 @@ export const listImportedDedupeHashes = async ({
   return new Set(rows.map(({ dedupeHash }) => dedupeHash));
 };
 
+export const listImportedAmounts = async ({
+  tx,
+  bankRelationId,
+  dedupeHashes,
+}: {
+  tx: Tx;
+  bankRelationId: SelectMovements["bankRelationId"];
+  dedupeHashes: [SelectMovements["dedupeHash"], ...SelectMovements["dedupeHash"][]];
+}): Promise<Map<SelectMovements["dedupeHash"], SelectMovements["amount"]>> => {
+  const movements = DbSchema.Banking.Movements.MovementsSchema;
+
+  const rows = await tx
+    .select({ dedupeHash: movements.dedupeHash, amount: movements.amount })
+    .from(movements)
+    .where(
+      and(
+        eq(movements.bankRelationId, bankRelationId),
+        inArray(movements.dedupeHash, dedupeHashes),
+      ),
+    );
+
+  return new Map(rows.map(({ dedupeHash, amount }) => [dedupeHash, amount]));
+};
+
 export const countUnreconciledMovements = async ({
   tx,
   bankRelationIds,

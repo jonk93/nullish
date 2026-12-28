@@ -1,5 +1,6 @@
 import { CryptoHasher as BunCryptoHasher } from "bun";
-import { isNullish } from "@usenullish/nullish-common";
+import { isNullish, nonNullish } from "@usenullish/nullish-common";
+import { EngineError } from "../../errors";
 import { envFrankencoinRpcUrl } from "@usenullish/nullish-env";
 import { isSavingsModule, SAVINGS_V2, type WalletChainId } from "@usenullish/nullish-schema/db";
 import type { FrankencoinSavingsActivity } from "./frankencoin";
@@ -12,16 +13,36 @@ const SAVINGS_DESCRIPTIONS: Record<FrankencoinSavingsActivity["kind"], string> =
   Withdrawn: "Frankencoin Savings: withdrawal",
 };
 
+class WalletSavingsRpcRequiredError extends EngineError {}
+
+export const savingsDedupeHash = ({
+  chainId,
+  module,
+  count,
+}: { chainId: WalletChainId } & Pick<FrankencoinSavingsActivity, "module" | "count">): string =>
+  new BunCryptoHasher("sha256")
+    .update(JSON.stringify([chainId, "savings", module, `${count}`]))
+    .digest("hex");
+
+// What the previous syncs imported: the balance they ended with and, by dedupe hash, the amounts of
+// the movements imported since `from`. It spares reading the fee of every past interest again.
+export interface SavingsResume {
+  balance: bigint;
+  imported: ReadonlyMap<string, bigint>;
+}
+
 export const toSavingsMovements = async ({
   chainId,
   walletAddress,
   from,
   activities,
+  resume,
 }: {
   chainId: WalletChainId;
   walletAddress: string;
   from: number;
   activities: FrankencoinSavingsActivity[];
+  resume?: SavingsResume;
 }): Promise<WalletMovement[]> => {
   const history = activities.toSorted(
     (a, b) =>
@@ -31,7 +52,11 @@ export const toSavingsMovements = async ({
   );
   const balances = new Map<string, bigint>();
   const movements: WalletMovement[] = [];
-  let total = 0n;
+  // With a previous sync, the balance at `from` is what that sync ended with, less what it imported
+  // since `from`.
+  let total = isNullish(resume)
+    ? 0n
+    : resume.balance - [...resume.imported.values()].reduce((sum, amount) => sum + amount, 0n);
 
   for (const activity of history) {
     const { module, txHash, created, count, kind, amount: value, balance } = activity;
@@ -48,11 +73,19 @@ export const toSavingsMovements = async ({
     }
     balances.set(module, balance);
 
-    let amount = gross;
-    if (kind === "InterestCollected" && module !== SAVINGS_V2) {
+    const recent = created >= BigInt(from);
+    if (nonNullish(resume) && !recent) {
+      continue;
+    }
+
+    const dedupeHash = savingsDedupeHash({ chainId, module, count });
+    const known = resume?.imported.get(dedupeHash);
+
+    let amount = known ?? gross;
+    if (isNullish(known) && kind === "InterestCollected" && module !== SAVINGS_V2) {
       const rpcUrl = envFrankencoinRpcUrl(chainId);
       if (isNullish(rpcUrl)) {
-        throw new WalletUnbalancedError(
+        throw new WalletSavingsRpcRequiredError(
           `Configure NULLISH_FRANKENCOIN_RPC_URL_${chainId} to verify savings referral fees`,
         );
       }
@@ -60,15 +93,13 @@ export const toSavingsMovements = async ({
     }
 
     total += amount;
-    if (amount === 0n || created < BigInt(from)) {
+    if (amount === 0n || !recent) {
       continue;
     }
     movements.push({
       walletEvent: kind,
       bankReference: txHash,
-      dedupeHash: new BunCryptoHasher("sha256")
-        .update(JSON.stringify([chainId, "savings", module, `${count}`]))
-        .digest("hex"),
+      dedupeHash,
       bookedOn: toUtcDate(created),
       amount,
       balance: total,

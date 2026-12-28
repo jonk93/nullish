@@ -51,25 +51,27 @@ export const readReferralFee = async ({
   }
 
   const account = `0x${walletAddress.slice(2).padStart(64, "0")}`;
-  const matches = receipt.logs.filter(
-    ({ address, topics }) =>
-      address === module &&
-      topics.length === 2 &&
-      topics[0] === INTEREST_COLLECTED &&
-      topics[1] === account,
+
+  // One transaction can collect interest more than once. The collections of this amount are told
+  // apart by nothing else, so they must agree on the fee.
+  const fees = new Set(
+    receipt.logs
+      .filter(
+        ({ address, topics, data }) =>
+          address === module &&
+          topics.length === 2 &&
+          topics[0] === INTEREST_COLLECTED &&
+          topics[1] === account &&
+          /^0x[0-9a-f]{128}$/i.test(data) &&
+          BigInt(data.slice(0, 66)) === amount,
+      )
+      .map(({ data }) => BigInt(`0x${data.slice(66)}`)),
   );
-  const data = matches[0]?.data;
-  if (
-    receipt.transactionHash !== txHash ||
-    matches.length !== 1 ||
-    !data ||
-    !/^0x[0-9a-f]{128}$/i.test(data) ||
-    BigInt(data.slice(0, 66)) !== amount
-  ) {
+  const [fee] = fees;
+
+  if (receipt.transactionHash !== txHash || fees.size !== 1 || fee === undefined || fee > amount) {
     throw invalid;
   }
 
-  const fee = BigInt(`0x${data.slice(66)}`);
-  if (fee > amount) throw invalid;
   return fee;
 };

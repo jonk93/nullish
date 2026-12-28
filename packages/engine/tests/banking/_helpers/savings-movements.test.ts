@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { toSavingsMovements } from "../../../src/banking/_helpers/savings-movements";
+import {
+  savingsDedupeHash,
+  toSavingsMovements,
+} from "../../../src/banking/_helpers/savings-movements";
 import type { FrankencoinSavingsActivity } from "../../../src/banking/_helpers/frankencoin";
 
 const walletAddress = "0x963ec454423cd543db08bc38fc7b3036b425b301";
@@ -76,6 +79,33 @@ describe("referral interest", () => {
     ]);
   });
 
+  test("accepts collections of the same amount and fee in one transaction", async () => {
+    receipt([interest, interest]);
+    expect((await read()).map(({ amount }) => amount)).toEqual([100n, 8n, -108n]);
+  });
+
+  test("does not read the fees again of what was imported or precedes the last sync", async () => {
+    delete process.env[key];
+    const [, collected] = activities;
+    if (collected === undefined) throw new Error("Missing fixture");
+
+    const movements = await toSavingsMovements({
+      chainId: 1,
+      walletAddress,
+      activities,
+      from: 20,
+      resume: {
+        balance: 108n,
+        imported: new Map([[savingsDedupeHash({ chainId: 1, ...collected }), 8n]]),
+      },
+    });
+
+    expect(movements.map(({ amount, balance }) => [amount, balance])).toEqual([
+      [8n, 108n],
+      [-108n, 0n],
+    ]);
+  });
+
   test("does not assume zero fees without an RPC endpoint", async () => {
     delete process.env[key];
     await expect(read()).rejects.toThrow(key);
@@ -83,7 +113,10 @@ describe("referral interest", () => {
 
   test.each([
     { name: "missing event", logs: [] },
-    { name: "ambiguous event", logs: [interest, interest] },
+    {
+      name: "collections of the same amount with different fees",
+      logs: [interest, { ...interest, data: `0x${word(10n)}${word(3n)}` }],
+    },
     { name: "different account", logs: [{ ...interest, topics: [interest.topics[0], txHash] }] },
     { name: "different gross amount", logs: [{ ...interest, data: `0x${word(9n)}${word(2n)}` }] },
     { name: "excess fee", logs: [{ ...interest, data: `0x${word(10n)}${word(11n)}` }] },

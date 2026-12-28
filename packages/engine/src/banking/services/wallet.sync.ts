@@ -1,5 +1,6 @@
 import type { DbUserContextArgs } from "@usenullish/nullish-db";
 import {
+  isArrayAtLeastOne,
   isNullish,
   nonNullish,
   type Option,
@@ -17,7 +18,8 @@ import {
   listTransferReferences,
   listTransfers,
 } from "../_helpers/frankencoin";
-import { toSavingsMovements } from "../_helpers/savings-movements";
+import { listImportedAmounts } from "../_helpers/movements";
+import { savingsDedupeHash, toSavingsMovements } from "../_helpers/savings-movements";
 import { listLatestClosingBalances } from "../_helpers/statements";
 import { importWalletMovements, setWalletStartOn } from "../_helpers/wallet-import";
 import { toWalletMovements } from "../_helpers/wallet-movements";
@@ -60,11 +62,12 @@ export class SyncWalletService extends ServiceContext {
         throw new WalletSyncDisabledError("The sync of wallets is not enabled on this instance");
       }
 
-      const { wallet, from } = await this._withAuth(async (tx) => {
+      const { wallet, from, previous } = await this._withAuth(async (tx) => {
         const wallet = await getBankRelation({ tx, id });
         const balances = await listLatestClosingBalances({ tx, bankRelationIds: [id] });
-        const from = balances.get(id)?.on ?? startOn ?? firstSyncDate(wallet);
-        return { wallet, from };
+        const previous = balances.get(id);
+        const from = previous?.on ?? startOn ?? firstSyncDate(wallet);
+        return { wallet, from, previous };
       });
 
       const { walletAddress, walletChainId: chainId, currency } = wallet;
@@ -93,12 +96,7 @@ export class SyncWalletService extends ServiceContext {
 
       // No database locks or open transactions while the indexer answers.
       const movements = wallet.walletSavings
-        ? await toSavingsMovements({
-            chainId,
-            walletAddress,
-            from: args.period.from,
-            activities: await listSavingsActivities(args),
-          })
+        ? await this.#savingsMovements({ args, previous })
         : toWalletMovements({
             chainId,
             walletAddress,
@@ -145,7 +143,47 @@ export class SyncWalletService extends ServiceContext {
       return { movements: { inserted, existing: movements.length - inserted, reconciled } };
     });
   }
+
+  async #savingsMovements({
+    args,
+    previous,
+  }: {
+    args: ListArgs;
+    previous: Option<{ amount: bigint; on: Date }>;
+  }) {
+    const { chainId, walletAddress, period } = args;
+    const activities = await listSavingsActivities(args);
+
+    const dedupeHashes = activities
+      .filter(({ created }) => created >= BigInt(period.from))
+      .map((activity) => savingsDedupeHash({ chainId, ...activity }));
+
+    const resume = isNullish(previous)
+      ? undefined
+      : {
+          balance: previous.amount,
+          imported: isArrayAtLeastOne(dedupeHashes)
+            ? await this._withAuth((tx) =>
+                listImportedAmounts({
+                  tx,
+                  bankRelationId: this.#args.bankRelationId,
+                  dedupeHashes,
+                }),
+              )
+            : new Map<string, bigint>(),
+        };
+
+    return await toSavingsMovements({
+      chainId,
+      walletAddress,
+      from: period.from,
+      activities,
+      resume,
+    });
+  }
 }
+
+type ListArgs = Parameters<typeof listSavingsActivities>[0];
 
 const firstSyncDate = ({ walletStartOn }: BankRelation): Date =>
   isNullish(walletStartOn)
