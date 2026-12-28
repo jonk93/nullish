@@ -808,6 +808,9 @@ interface Api {
       UpdateBankRelationResponse: z.infer<
         typeof ApiSchema.BankRelations.UpdateBankRelationResponseSchema
       >;
+      SyncBankRelationResponse: z.infer<
+        typeof ApiSchema.BankRelationsSync.SyncBankRelationResponseSchema
+      >;
       ImportStatementsBody: z.infer<
         typeof ApiSchema.BankRelationsStatementsImport.ImportStatementsRequestSchema
       >;

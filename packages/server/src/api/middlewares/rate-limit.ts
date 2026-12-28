@@ -10,6 +10,7 @@ export const RATE_LIMITS = {
   pdfGenerate: 10,
   statementsImport: 5,
   statementsPreview: 10,
+  walletSync: 5,
   datasetsUpload: 10,
   migrationsRun: 5,
   exportsGenerate: 1,
