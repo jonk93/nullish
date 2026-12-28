@@ -2,8 +2,10 @@ import { Jobs } from "./jobs";
 import type { ScheduledJobKey } from "./constants";
 import type { JobArgs } from "./_types";
 import { PdfCleanupJob } from "./jobs/pdf-cleanup";
+import { SyncWalletsJob } from "./jobs/sync-wallets";
+import { envFrankencoinIndexerUrl } from "@usenullish/nullish-env";
 import type { ScheduledJob } from "./jobs/_job.scheduled";
-import { tryCatch } from "@usenullish/nullish-common";
+import { nonNullish, tryCatch } from "@usenullish/nullish-common";
 
 export class ScheduledJobs extends Jobs<ScheduledJobKey, ScheduledJob> {
   protected constructor(args: { jobs: ScheduledJob[] }) {
@@ -12,9 +14,11 @@ export class ScheduledJobs extends Jobs<ScheduledJobKey, ScheduledJob> {
 
   static async start(args: JobArgs): Promise<ScheduledJobs> {
     const jobs = await Promise.all(
-      [PdfCleanupJob].map(async (Job) => {
-        return await Job.start(args);
-      }),
+      [PdfCleanupJob, ...(nonNullish(envFrankencoinIndexerUrl()) ? [SyncWalletsJob] : [])].map(
+        async (Job) => {
+          return await Job.start(args);
+        },
+      ),
     );
 
     const scheduled = await tryCatch(() =>

@@ -3,6 +3,7 @@ import * as CommonSchema from "./schemas/common";
 import * as TemplateSchema from "./schemas/_template";
 import * as MigrationsSchema from "./schemas/migrations";
 import * as PdfCleanupSchema from "./schemas/pdf-cleanup";
+import * as SyncWalletsSchema from "./schemas/sync-wallets";
 import * as MailsSchema from "./schemas/mails";
 import * as ExportsSchema from "./schemas/exports";
 import * as DraftPayslipsSchema from "./schemas/draft-payslips";
@@ -16,6 +17,7 @@ const JobsSchema = {
   PdfInvoicesSchema,
   MigrationsSchema,
   PdfCleanupSchema,
+  SyncWalletsSchema,
   MailsSchema,
   ExportsSchema,
   DraftPayslipsSchema,

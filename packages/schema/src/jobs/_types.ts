@@ -60,6 +60,10 @@ interface Jobs {
     Payload: z.infer<typeof JobsSchema.PdfCleanupSchema.PdfCleanupPayloadSchema>;
     Result: z.infer<typeof JobsSchema.PdfCleanupSchema.PdfCleanupResultSchema>;
   };
+  SyncWallets: {
+    Payload: z.infer<typeof JobsSchema.SyncWalletsSchema.SyncWalletsPayloadSchema>;
+    Result: z.infer<typeof JobsSchema.SyncWalletsSchema.SyncWalletsResultSchema>;
+  };
   Mails: {
     Payload: z.infer<typeof JobsSchema.MailsSchema.MailPayloadSchema>;
     SubscriptionTrialReminderPayload: z.infer<
