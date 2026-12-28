@@ -287,3 +287,37 @@ docker compose exec server ./cli organization delete --dry-run
 ```
 
 Les organisations marquées comme supprimées ne disparaissent pour de bon que quand tu lances `organization delete`.
+
+## Frankencoin (ZCHF)
+
+La synchronisation des [portefeuilles Frankencoin](/fr/banking/frankencoin/) est désactivée par défaut. Pour l'activer, indique à nullish un indexeur Frankencoin :
+
+```sh title=".env"
+NULLISH_FRANKENCOIN_INDEXER_URL=https://ponder.frankencoin.com/graphql
+```
+
+Transmets la variable au serveur :
+
+```yaml title="docker-compose.yml"
+server:
+  environment:
+    NULLISH_FRANKENCOIN_INDEXER_URL: ${NULLISH_FRANKENCOIN_INDEXER_URL}
+```
+
+| Variable                          | Requise                 | Description                                                    |
+| --------------------------------- | ----------------------- | -------------------------------------------------------------- |
+| `NULLISH_FRANKENCOIN_INDEXER_URL` | pour la synchronisation | Point d'accès GraphQL d'un indexeur Frankencoin, http ou https |
+
+Frankencoin Savings demande en plus un nœud de la blockchain, pour lire les frais de parrainage déduits des intérêts. Indiques-en un par blockchain où tu détiens de l'épargne, avec son identifiant : 1 pour Ethereum, 10 pour Optimism, 100 pour Gnosis, 137 pour Polygon, 8453 pour Base et 42161 pour Arbitrum.
+
+```sh title=".env"
+NULLISH_FRANKENCOIN_RPC_URL_1=https://ton-noeud-ethereum.example
+```
+
+| Variable                           | Requise                        | Description                                                         |
+| ---------------------------------- | ------------------------------ | ------------------------------------------------------------------- |
+| `NULLISH_FRANKENCOIN_RPC_URL_<ID>` | pour les intérêts de l'épargne | Point d'accès JSON-RPC d'un nœud de cette blockchain, http ou https |
+
+Sans elle, la synchronisation d'une épargne qui a reçu des intérêts s'arrête avec une erreur et n'importe rien. Seul le premier module Savings sur Ethereum, sans frais de parrainage, fonctionne sans nœud.
+
+Avec l'indexeur, les adresses de tes portefeuilles sont envoyées à cet indexeur, et les portefeuilles en synchronisation automatique sont lus toutes les 15 minutes. Sans elle, rien ne quitte ton serveur et **Synchroniser le portefeuille** répond que la fonction n'est pas activée. Pour ne dépendre de personne, fais tourner [ton propre indexeur](https://github.com/Frankencoin-ZCHF/ponder).

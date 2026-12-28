@@ -286,3 +286,37 @@ docker compose exec server ./cli organization delete --dry-run
 ```
 
 Le organizzazioni segnate come eliminate spariscono definitivamente solo quando lanci `organization delete`.
+
+## Frankencoin (ZCHF)
+
+La sincronizzazione dei [portafogli Frankencoin](/it/banking/frankencoin/) è disattivata per impostazione predefinita. Per attivarla, indica a nullish un indexer di Frankencoin:
+
+```sh title=".env"
+NULLISH_FRANKENCOIN_INDEXER_URL=https://ponder.frankencoin.com/graphql
+```
+
+Passa la variabile al server:
+
+```yaml title="docker-compose.yml"
+server:
+  environment:
+    NULLISH_FRANKENCOIN_INDEXER_URL: ${NULLISH_FRANKENCOIN_INDEXER_URL}
+```
+
+| Variabile                         | Obbligatoria            | Descrizione                                                 |
+| --------------------------------- | ----------------------- | ----------------------------------------------------------- |
+| `NULLISH_FRANKENCOIN_INDEXER_URL` | per la sincronizzazione | Endpoint GraphQL di un indexer di Frankencoin, http o https |
+
+Frankencoin Savings richiede inoltre un nodo della blockchain, per leggere la commissione di referral dedotta dagli interessi. Indicane uno per ogni blockchain su cui detieni risparmi, con il suo ID: 1 per Ethereum, 10 per Optimism, 100 per Gnosis, 137 per Polygon, 8453 per Base e 42161 per Arbitrum.
+
+```sh title=".env"
+NULLISH_FRANKENCOIN_RPC_URL_1=https://tuo-nodo-ethereum.example
+```
+
+| Variabile                          | Obbligatoria                   | Descrizione                                                     |
+| ---------------------------------- | ------------------------------ | --------------------------------------------------------------- |
+| `NULLISH_FRANKENCOIN_RPC_URL_<ID>` | per gli interessi dei risparmi | Endpoint JSON-RPC di un nodo di quella blockchain, http o https |
+
+Senza, la sincronizzazione di risparmi che hanno ricevuto interessi si ferma con un errore e non importa nulla. Solo il primo modulo Savings su Ethereum, senza commissione di referral, funziona senza nodo.
+
+Con l'indexer, gli indirizzi dei tuoi portafogli vengono inviati a quell'indexer, e i portafogli con sincronizzazione automatica vengono letti ogni 15 minuti. Senza, nulla lascia il tuo server e **Sincronizza il portafoglio** risponde che la funzione non è attiva. Per non dipendere da nessuno, gestisci [il tuo indexer](https://github.com/Frankencoin-ZCHF/ponder).

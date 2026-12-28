@@ -1,0 +1,80 @@
+---
+title: Frankencoin (ZCHF)
+description: Lass dich in Frankencoin bezahlen. Dein Wallet wird synchronisiert und Zahlungen werden verbucht wie bei einem Bankkonto.
+head:
+  - tag: title
+    content: "Frankencoin (ZCHF): Wallets, Zahlungen und Savings | nullish"
+---
+
+Frankencoin (ZCHF) ist ein Stablecoin, der dem Schweizer Franken folgt. In nullish funktioniert ein ZCHF-Wallet wie ein Bankkonto: Seine Überweisungen kommen als Bewegungen an, und eine Zahlung mit der Referenz einer Rechnung wird dieser zugeordnet.
+
+{% aside type="note" %}
+nullish liest dein Wallet nur. Es hält nie Schlüssel und kann keine Zahlungen auslösen.
+{% /aside %}
+
+## Wallet hinzufügen
+
+1. Öffne **Bank** und wähle **Bankkonto erstellen**.
+2. Wähle **ZCHF** als **Währung**. Statt der IBAN-Felder erscheinen die Wallet-Felder.
+3. Gib die **Wallet-Adresse** (`0x…`) ein und wähle die **Blockchain**: Ethereum, Optimism, Gnosis, Polygon, Base oder Arbitrum.
+4. Wähle das **Buchhaltungskonto**, auf dem das Wallet geführt wird, ein eigenes Aktivkonto.
+5. Lass **Automatisch synchronisieren und exakte Zahlungen zu 1 ZCHF = 1 CHF verbuchen** aktiviert, oder deaktiviere es, um jede Buchung selbst zu bestätigen.
+
+Dieselbe Adresse auf einer anderen Blockchain ist ein anderes Wallet: Füge es pro Blockchain einmal hinzu.
+
+## Synchronisieren
+
+Auf der Seite des Wallets importiert **Wallet synchronisieren** alle ein- und ausgehenden ZCHF-Überweisungen seit dem 1. Januar des laufenden Jahres, danach nur noch Neues. Mit der automatischen Synchronisation passiert das zusätzlich alle 15 Minuten.
+
+- Überweisungen der letzten 30 Minuten warten auf die nächste Synchronisation, bis die Blockchain sie bestätigt hat.
+- Eine Überweisung wird nie doppelt importiert.
+- Wenn die Überweisungen nicht zum Saldo des Wallets passen, wird nichts importiert und du erhältst eine Fehlermeldung. Versuch es später nochmals.
+- Überweisungen ohne Betrag, eine verbreitete Betrugsmasche, werden weggelassen.
+- Die Adresse und jede Transaktion verlinken auf den Explorer der Blockchain.
+
+## In ZCHF bezahlt werden
+
+Wenn du eine Rechnung **Drucken** willst, wähle neben dem Bankkonto ein **Frankencoin-Wallet**. Eine offene Rechnung in CHF oder ZCHF zeigt dann einen Frankencoin-Block mit dem noch offenen Betrag, Adresse, Blockchain, Referenz, einem QR-Code und einem Link. Beide öffnen `app.frankencoin.com` mit allen Angaben, deine Kundin oder dein Kunde muss nur noch bestätigen.
+
+Die Schweizer QR-Rechnung wird daneben gedruckt. So wählt die Kundschaft, wie sie bezahlt. Beide verlangen den noch offenen Betrag, und eine bezahlte Rechnung zeigt keines von beiden.
+
+Die Referenz besteht aus denselben 20 Ziffern wie die QR-Referenz der Rechnung. Wer ohne Link oder QR-Code bezahlt, muss sie der Überweisung mitgeben. Ohne sie kann nullish nicht erkennen, welche Rechnung bezahlt wird.
+
+{% aside type="caution" %}
+Eine Rechnung in CHF verlangt denselben Betrag in ZCHF, 1 zu 1. Rechnungen in anderen Währungen erhalten keinen Frankencoin-Block.
+{% /aside %}
+
+## Abgleich
+
+Mit **Automatisch synchronisieren und exakte Zahlungen zu 1 ZCHF = 1 CHF verbuchen** verbucht nullish von selbst:
+
+- eine Überweisung mit der Referenz einer offenen Rechnung und genau dem Betrag, der noch offen ist. Die Rechnung gilt dann als bezahlt.
+- eine Überweisung zwischen zwei deiner Wallets auf derselben Blockchain, sobald beide sie importiert haben und bei beiden die Einstellung aktiv ist: eine Buchung zwischen ihren Buchhaltungskonten, ohne Ertrag oder Aufwand. Teilen sich beide ein Buchhaltungskonto, gibt es nichts zu verbuchen und beide Bewegungen werden beiseitegelegt.
+
+Alles andere wartet unter **Abgleichen** auf dich, wie bei einem [Bankkonto](/de/banking/reconciliation/): eine Teilzahlung, eine Überzahlung, eine zweite Zahlung derselben Rechnung, eine Überweisung ohne Referenz oder eine mit Datum ausserhalb deiner offenen Perioden.
+
+- Bei einer ZCHF-Bewegung ist der **Wechselkurs** mit 1 vorbelegt, wenn deine Buchhaltung in CHF geführt wird. Ändere ihn, wenn du die Zahlung anders bewertest.
+- Das Buchhaltungskonto des Wallets erhält die ZCHF, die Rechnung wird in CHF ausgeglichen.
+- Du suchst eine Zahlung? Filtere die Bewegungen nach **Referenz**.
+
+{% aside type="note" %}
+Die Synchronisation alle 15 Minuten verbucht im Namen der Person, die die Einstellung aktiviert hat, mit deren Berechtigungen. Wenn du selbst **Wallet synchronisieren** wählst, sind es deine Buchungen. Voraussetzung ist CHF als Währung deiner Buchhaltung.
+{% /aside %}
+
+## Frankencoin Savings
+
+Um zu verfolgen, was ein Wallet in Frankencoin Savings hält, füge ein zweites Bankkonto mit derselben Adresse und Blockchain hinzu und aktiviere **Frankencoin Savings dieses Wallets (Einzahlungen, Auszahlungen und Zinsen)**. Gib ihm ein eigenes Buchhaltungskonto.
+
+- Einzahlungen und Zinsen sind Eingänge, Auszahlungen sind Ausgänge.
+- Eine Einzahlung oder Auszahlung erscheint im Wallet und in den Savings. Mit dem automatischen Abgleich wird daraus eine Buchung zwischen den beiden Buchhaltungskonten.
+- Zinsen stehen unter **Auf ein Konto zu verbuchen**: Verbuche sie auf deinem Konto für Finanzertrag. Sie erscheinen, wenn sie auf der Blockchain gutgeschrieben werden, also bei einer Einzahlung oder Auszahlung, nicht täglich.
+- Zinsen werden nach Abzug der Referral-Gebühr importiert, falls deine Savings eine haben: Der Betrag ist das, was dir gutgeschrieben wurde.
+- Die Savings werden ab der ersten Einzahlung gezählt. Der Anfangssaldo enthält daher frühere Jahre.
+
+## Gut zu wissen
+
+- Daten sind in UTC: Eine Überweisung um Mitternacht kann auf den Tag davor oder danach fallen.
+- Eine Überweisung über mehrere Blockchains wird auf jeder Seite importiert, aber nicht zugeordnet.
+- Netzwerkgebühren werden nicht importiert, sie werden in einer anderen Währung bezahlt.
+- Lohnabrechnungen lassen sich noch nicht mit ZCHF abgleichen.
+- Self-Hosting? Die Synchronisation braucht eine [Einstellung](/de/developers/self-hosting/#frankencoin-zchf).

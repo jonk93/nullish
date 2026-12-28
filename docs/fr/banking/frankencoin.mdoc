@@ -1,0 +1,80 @@
+---
+title: Frankencoin (ZCHF)
+description: Fais-toi payer en Frankencoin. Ton portefeuille est synchronisé et les paiements sont comptabilisés comme pour un compte bancaire.
+head:
+  - tag: title
+    content: "Frankencoin (ZCHF) : portefeuilles, paiements et épargne | nullish"
+---
+
+Frankencoin (ZCHF) est un stablecoin qui suit le franc suisse. Dans nullish, un portefeuille ZCHF fonctionne comme un compte bancaire : ses transferts arrivent comme des mouvements, et un paiement qui porte la référence d'une facture lui est associé.
+
+{% aside type="note" %}
+nullish ne fait que lire ton portefeuille. Il ne détient jamais de clés et ne peut pas envoyer de paiements.
+{% /aside %}
+
+## Ajouter un portefeuille
+
+1. Ouvre **Banque** et choisis **Créer un compte bancaire**.
+2. Choisis **ZCHF** comme **Devise**. Les champs IBAN laissent place aux champs du portefeuille.
+3. Saisis l'**Adresse du portefeuille** (`0x…`) et choisis la **Blockchain** : Ethereum, Optimism, Gnosis, Polygon, Base ou Arbitrum.
+4. Choisis le **Compte comptable** sur lequel le portefeuille est tenu, un compte d'actif qui lui est propre.
+5. Laisse **Synchroniser automatiquement et comptabiliser les paiements exacts à 1 ZCHF = 1 CHF** coché, ou décoche-le pour confirmer chaque écriture toi-même.
+
+La même adresse sur une autre blockchain est un autre portefeuille : ajoute-le une fois par blockchain.
+
+## Synchroniser
+
+Sur la page du portefeuille, **Synchroniser le portefeuille** importe tous les transferts ZCHF entrants et sortants depuis le 1er janvier de l'année en cours, puis seulement les nouveaux. Avec la synchronisation automatique, cela se fait aussi toutes les 15 minutes.
+
+- Les transferts des 30 dernières minutes attendent la synchronisation suivante, le temps que la blockchain les confirme.
+- Un transfert n'est jamais importé deux fois.
+- Si les transferts ne correspondent pas au solde du portefeuille, rien n'est importé et tu reçois une erreur. Réessaie plus tard.
+- Les transferts sans montant, une arnaque courante, sont écartés.
+- L'adresse et chaque transaction renvoient vers l'explorateur de la blockchain.
+
+## Être payé en ZCHF
+
+Quand tu veux **Imprimer** une facture, choisis un **Portefeuille Frankencoin** à côté du compte bancaire. Une facture ouverte en CHF ou en ZCHF affiche alors un bloc Frankencoin avec le montant encore dû, l'adresse, la blockchain, la référence, un code QR et un lien. Les deux ouvrent `app.frankencoin.com` avec tout rempli, ton client n'a plus qu'à confirmer.
+
+La QR-facture suisse est imprimée à côté : ton client choisit comment payer. Les deux demandent le montant encore dû, et une facture payée n'affiche ni l'un ni l'autre.
+
+La référence reprend les mêmes 20 chiffres que la référence QR de la facture. Un client qui paie sans le lien ni le code QR doit l'ajouter au transfert. Sans elle, nullish ne peut pas savoir quelle facture est payée.
+
+{% aside type="caution" %}
+Une facture en CHF demande le même montant en ZCHF, 1 pour 1. Les factures dans d'autres devises n'ont pas de bloc Frankencoin.
+{% /aside %}
+
+## Rapprochement
+
+Avec **Synchroniser automatiquement et comptabiliser les paiements exacts à 1 ZCHF = 1 CHF**, nullish comptabilise de lui-même :
+
+- un transfert avec la référence d'une facture ouverte et exactement le montant qui reste dû. La facture devient payée.
+- un transfert entre deux de tes portefeuilles sur la même blockchain, dès que les deux l'ont importé et que le réglage est actif sur les deux : une écriture entre leurs comptes comptables, sans produit ni charge. S'ils partagent un compte comptable, il n'y a rien à comptabiliser et les deux mouvements sont mis de côté.
+
+Tout le reste t'attend sous **Rapprocher**, comme pour un [compte bancaire](/fr/banking/reconciliation/) : un paiement partiel, un trop-perçu, un deuxième paiement de la même facture, un transfert sans référence ou daté hors de tes périodes ouvertes.
+
+- Pour un mouvement en ZCHF, le **Taux de change** est prérempli à 1 quand ta comptabilité est en CHF. Modifie-le si tu évalues le paiement autrement.
+- Le compte comptable du portefeuille reçoit les ZCHF, la facture est soldée en CHF.
+- Tu cherches un paiement ? Filtre les mouvements par **Référence**.
+
+{% aside type="note" %}
+La synchronisation toutes les 15 minutes comptabilise au nom de la personne qui a coché le réglage, avec ses droits. Quand tu choisis toi-même **Synchroniser le portefeuille**, les écritures sont les tiennes. Il faut le CHF comme devise de ta comptabilité.
+{% /aside %}
+
+## Frankencoin Savings
+
+Pour suivre ce qu'un portefeuille détient dans Frankencoin Savings, ajoute un deuxième compte bancaire avec la même adresse et la même blockchain, et coche **Frankencoin Savings de ce portefeuille (dépôts, retraits et intérêts)**. Donne-lui son propre compte comptable.
+
+- Les dépôts et les intérêts sont des entrées, les retraits des sorties.
+- Un dépôt ou un retrait apparaît dans le portefeuille et dans l'épargne. Avec le rapprochement automatique, les deux deviennent une seule écriture entre les deux comptes comptables.
+- Les intérêts figurent sous **À comptabiliser sur un compte** : comptabilise-les sur ton compte de produits financiers. Ils apparaissent quand ils sont crédités sur la blockchain, c'est-à-dire lors d'un dépôt ou d'un retrait, pas chaque jour.
+- Les intérêts sont importés après déduction des frais de parrainage, si ton épargne en a : le montant est celui qui t'a été crédité.
+- L'épargne est comptée depuis le premier dépôt : le solde d'ouverture inclut donc les années précédentes.
+
+## Bon à savoir
+
+- Les dates sont en UTC : un transfert vers minuit peut tomber la veille ou le lendemain.
+- Un transfert entre blockchains est importé de chaque côté, mais pas associé.
+- Les frais de réseau ne sont pas importés, ils sont payés dans une autre devise.
+- Les fiches de salaire ne peuvent pas encore être rapprochées avec des ZCHF.
+- Auto-hébergement ? La synchronisation demande un [réglage](/fr/developers/self-hosting/#frankencoin-zchf).

@@ -1,0 +1,80 @@
+---
+title: Frankencoin (ZCHF)
+description: Fatti pagare in Frankencoin. Il tuo portafoglio viene sincronizzato e i pagamenti sono registrati come per un conto bancario.
+head:
+  - tag: title
+    content: "Frankencoin (ZCHF): portafogli, pagamenti e risparmi | nullish"
+---
+
+Frankencoin (ZCHF) è una stablecoin che segue il franco svizzero. In nullish un portafoglio ZCHF funziona come un conto bancario: i suoi trasferimenti arrivano come movimenti, e un pagamento con il riferimento di una fattura viene abbinato a quella fattura.
+
+{% aside type="note" %}
+nullish si limita a leggere il tuo portafoglio. Non custodisce mai chiavi e non può inviare pagamenti.
+{% /aside %}
+
+## Aggiungere un portafoglio
+
+1. Apri **Banca** e scegli **Crea conto bancario**.
+2. Scegli **ZCHF** come **Valuta**. Al posto dei campi IBAN compaiono quelli del portafoglio.
+3. Inserisci l'**Indirizzo del portafoglio** (`0x…`) e scegli la **Blockchain**: Ethereum, Optimism, Gnosis, Polygon, Base o Arbitrum.
+4. Scegli il **Conto contabile** su cui è tenuto il portafoglio, un conto dell'attivo tutto suo.
+5. Lascia selezionato **Sincronizza automaticamente e registra i pagamenti esatti a 1 ZCHF = 1 CHF**, oppure deselezionalo per confermare tu ogni registrazione.
+
+Lo stesso indirizzo su un'altra blockchain è un altro portafoglio: aggiungilo una volta per blockchain.
+
+## Sincronizzare
+
+Nella pagina del portafoglio, **Sincronizza il portafoglio** importa tutti i trasferimenti ZCHF in entrata e in uscita dal 1° gennaio dell'anno in corso, poi solo quelli nuovi. Con la sincronizzazione automatica questo avviene anche ogni 15 minuti.
+
+- I trasferimenti degli ultimi 30 minuti aspettano la sincronizzazione successiva, finché la blockchain li ha confermati.
+- Un trasferimento non viene mai importato due volte.
+- Se i trasferimenti non corrispondono al saldo del portafoglio, non viene importato nulla e ricevi un errore. Riprova più tardi.
+- I trasferimenti senza importo, una truffa diffusa, vengono scartati.
+- L'indirizzo e ogni transazione rimandano all'explorer della blockchain.
+
+## Farsi pagare in ZCHF
+
+Quando vuoi usare **Stampa** per una fattura, scegli un **Portafoglio Frankencoin** accanto al conto bancario. Una fattura aperta in CHF o in ZCHF mostra allora un blocco Frankencoin con l'importo ancora dovuto, indirizzo, blockchain, riferimento, un codice QR e un link. Entrambi aprono `app.frankencoin.com` con tutto compilato, al cliente basta confermare.
+
+La QR-fattura svizzera viene stampata accanto: è il cliente a scegliere come pagare. Entrambe chiedono l'importo ancora dovuto, e una fattura pagata non mostra né l'una né l'altro.
+
+Il riferimento ha le stesse 20 cifre del riferimento QR della fattura. Chi paga senza il link o il codice QR deve aggiungerlo al trasferimento. Senza, nullish non può capire quale fattura viene pagata.
+
+{% aside type="caution" %}
+Una fattura in CHF chiede lo stesso importo in ZCHF, 1 a 1. Le fatture in altre valute non hanno il blocco Frankencoin.
+{% /aside %}
+
+## Riconciliazione
+
+Con **Sincronizza automaticamente e registra i pagamenti esatti a 1 ZCHF = 1 CHF**, nullish registra da solo:
+
+- un trasferimento con il riferimento di una fattura aperta ed esattamente l'importo ancora dovuto. La fattura risulta pagata.
+- un trasferimento tra due tuoi portafogli sulla stessa blockchain, appena entrambi l'hanno importato ed entrambi hanno l'impostazione attiva: una registrazione tra i loro conti contabili, senza ricavi né costi. Se condividono il conto contabile non c'è nulla da registrare e i due movimenti vengono messi da parte.
+
+Tutto il resto ti aspetta sotto **Riconcilia**, come per un [conto bancario](/it/banking/reconciliation/): un pagamento parziale, un pagamento in eccesso, un secondo pagamento della stessa fattura, un trasferimento senza riferimento o con data fuori dai tuoi periodi aperti.
+
+- Per un movimento in ZCHF il **Tasso di cambio** è precompilato a 1 quando la tua contabilità è in CHF. Cambialo se valuti il pagamento in altro modo.
+- Il conto contabile del portafoglio riceve gli ZCHF, la fattura viene saldata in CHF.
+- Cerchi un pagamento? Filtra i movimenti per **Riferimento**.
+
+{% aside type="note" %}
+La sincronizzazione ogni 15 minuti registra a nome della persona che ha attivato l'impostazione, con i suoi permessi. Quando scegli tu **Sincronizza il portafoglio**, le registrazioni sono tue. Serve il CHF come valuta della tua contabilità.
+{% /aside %}
+
+## Frankencoin Savings
+
+Per seguire quanto un portafoglio detiene in Frankencoin Savings, aggiungi un secondo conto bancario con lo stesso indirizzo e la stessa blockchain e seleziona **Frankencoin Savings di questo portafoglio (depositi, prelievi e interessi)**. Assegnagli un conto contabile tutto suo.
+
+- Depositi e interessi sono entrate, i prelievi uscite.
+- Un deposito o un prelievo compare nel portafoglio e nei risparmi. Con la riconciliazione automatica diventano un'unica registrazione tra i due conti contabili.
+- Gli interessi sono elencati sotto **Da contabilizzare su un conto**: registrali sul tuo conto dei ricavi finanziari. Compaiono quando vengono accreditati sulla blockchain, cioè con un deposito o un prelievo, non ogni giorno.
+- Gli interessi vengono importati al netto della commissione di referral, se i tuoi risparmi ne hanno una: l'importo è quello che ti è stato accreditato.
+- I risparmi sono contati dal primo deposito: il saldo iniziale comprende quindi gli anni precedenti.
+
+## Buono a sapersi
+
+- Le date sono in UTC: un trasferimento verso mezzanotte può cadere il giorno prima o dopo.
+- Un trasferimento tra blockchain viene importato da entrambe le parti, ma non abbinato.
+- Le commissioni di rete non vengono importate, si pagano in un'altra valuta.
+- Le buste paga non possono ancora essere riconciliate con ZCHF.
+- Self-hosting? La sincronizzazione richiede un'[impostazione](/it/developers/self-hosting/#frankencoin-zchf).

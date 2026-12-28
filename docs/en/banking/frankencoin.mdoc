@@ -1,0 +1,80 @@
+---
+title: Frankencoin (ZCHF)
+description: Get paid in Frankencoin, with your wallet synced and payments booked like a bank account.
+head:
+  - tag: title
+    content: "Frankencoin (ZCHF): wallets, payments and savings | nullish"
+---
+
+Frankencoin (ZCHF) is a stablecoin that follows the Swiss franc. In nullish, a ZCHF wallet works like a bank account: its transfers arrive as movements, and a payment that carries the reference of an invoice is matched with it.
+
+{% aside type="note" %}
+nullish only reads your wallet. It never holds keys and cannot send payments.
+{% /aside %}
+
+## Add a wallet
+
+1. Open **Banking** and choose **Create bank account**.
+2. Pick **ZCHF** as the **Currency**. The IBAN fields give way to the wallet fields.
+3. Enter the **Wallet address** (`0x…`) and pick the **Chain**: Ethereum, Optimism, Gnosis, Polygon, Base or Arbitrum.
+4. Pick the **Ledger account** the wallet is booked on, an asset account of its own.
+5. Leave **Sync automatically and book exact payments at 1 ZCHF = 1 CHF** ticked, or untick it to confirm every booking yourself.
+
+The same address on another chain is another wallet: add it once per chain.
+
+## Sync
+
+On the page of the wallet, **Sync wallet** imports every ZCHF transfer in and out since 1 January of the current year, then only what is new. With the automatic sync, this also happens every 15 minutes.
+
+- Transfers of the last 30 minutes wait for the next sync, until the chain has settled.
+- A transfer is never imported twice.
+- If the transfers do not add up to the balance of the wallet, nothing is imported and you get an error. Try again later.
+- Transfers of nothing, a common scam, are left out.
+- The address and every transaction link to the explorer of the chain.
+
+## Get paid in ZCHF
+
+When you **Print** an invoice, pick a **Frankencoin wallet** next to the bank account. An open invoice in CHF or ZCHF then shows a Frankencoin block with the amount still due, the address, the chain, the reference, a QR code and a link. Both open `app.frankencoin.com` with everything filled in, your client only has to confirm.
+
+The Swiss QR-bill is printed next to it, so your client chooses how to pay. Both ask for what remains due, and a paid invoice shows neither.
+
+The reference is the same 20 digits as in the QR reference of the invoice. A client who pays without the link or the QR code has to add it to the transfer. Without it, nullish cannot tell which invoice is paid.
+
+{% aside type="caution" %}
+An invoice in CHF asks for the same amount in ZCHF, 1 for 1. Invoices in other currencies get no Frankencoin block.
+{% /aside %}
+
+## Reconciliation
+
+With **Sync automatically and book exact payments at 1 ZCHF = 1 CHF**, nullish books by itself:
+
+- a transfer with the reference of an open invoice and exactly the amount that remains due. The invoice becomes paid.
+- a transfer between two of your wallets on the same chain, once both have imported it and both have the setting on: one entry between their ledger accounts, without income or expense. If both share a ledger account, there is nothing to book and both movements are set aside.
+
+Everything else waits for you under **Reconcile**, as for a [bank account](/en/banking/reconciliation/): a partial payment, an overpayment, a second payment of the same invoice, a transfer without a reference, or one dated outside your open periods.
+
+- For a ZCHF movement, the **Exchange rate** is prefilled with 1 when your books are in CHF. Change it if you value the payment differently.
+- The ledger account of the wallet receives the ZCHF, the invoice is settled in CHF.
+- Looking for a payment? Filter the movements by **Reference**.
+
+{% aside type="note" %}
+The sync every 15 minutes books in the name of the person who ticked the setting, with their permissions. When you choose **Sync wallet** yourself, the bookings are yours. It requires CHF as the currency of your books.
+{% /aside %}
+
+## Frankencoin Savings
+
+To follow what a wallet holds in Frankencoin Savings, add a second bank account with the same address and chain, and tick **Frankencoin Savings of this wallet (deposits, withdrawals and interest)**. Give it a ledger account of its own.
+
+- Deposits and interest are money in, withdrawals money out.
+- A deposit or a withdrawal shows in the wallet and in the savings. With the automatic reconciliation, both become one entry between the two ledger accounts.
+- Interest is listed under **To book on an account**: book it on your financial income account. It appears when it is collected on the chain, which happens with a deposit or a withdrawal, not every day.
+- Interest is imported after the referral fee, if your savings have one: the amount is what was credited to you.
+- The savings are counted from the first deposit, so the opening balance includes earlier years.
+
+## Good to know
+
+- Dates are in UTC: a transfer around midnight can fall on the day before or after.
+- A transfer across chains is imported on each side, but not matched.
+- Network fees are not imported, they are paid in another currency.
+- Payslips cannot be reconciled with ZCHF yet.
+- Self-hosting? The sync needs a [setting](/en/developers/self-hosting/#frankencoin-zchf).

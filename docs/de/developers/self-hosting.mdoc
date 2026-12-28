@@ -286,3 +286,37 @@ docker compose exec server ./cli organization delete --dry-run
 ```
 
 Organisationen, die als gelöscht markiert sind, werden erst endgültig gelöscht, wenn du `organization delete` ausführst.
+
+## Frankencoin (ZCHF)
+
+Die Synchronisation von [Frankencoin-Wallets](/de/banking/frankencoin/) ist standardmässig aus. Um sie einzuschalten, gib nullish einen Frankencoin-Indexer an:
+
+```sh title=".env"
+NULLISH_FRANKENCOIN_INDEXER_URL=https://ponder.frankencoin.com/graphql
+```
+
+Gib die Variable an den Server weiter:
+
+```yaml title="docker-compose.yml"
+server:
+  environment:
+    NULLISH_FRANKENCOIN_INDEXER_URL: ${NULLISH_FRANKENCOIN_INDEXER_URL}
+```
+
+| Variable                          | Erforderlich                   | Beschreibung                                                 |
+| --------------------------------- | ------------------------------ | ------------------------------------------------------------ |
+| `NULLISH_FRANKENCOIN_INDEXER_URL` | für die Wallet-Synchronisation | GraphQL-Endpunkt eines Frankencoin-Indexers, http oder https |
+
+Frankencoin Savings brauchen zusätzlich einen Node der Blockchain, um die Referral-Gebühr zu lesen, die von den Zinsen abgezogen wird. Gib pro Blockchain, auf der du Savings hältst, einen an, mit ihrer ID: 1 für Ethereum, 10 für Optimism, 100 für Gnosis, 137 für Polygon, 8453 für Base und 42161 für Arbitrum.
+
+```sh title=".env"
+NULLISH_FRANKENCOIN_RPC_URL_1=https://dein-ethereum-node.example
+```
+
+| Variable                                 | Erforderlich       | Beschreibung                                                     |
+| ---------------------------------------- | ------------------ | ---------------------------------------------------------------- |
+| `NULLISH_FRANKENCOIN_RPC_URL_<Chain-ID>` | für Savings-Zinsen | JSON-RPC-Endpunkt eines Nodes dieser Blockchain, http oder https |
+
+Ohne diese Variable bricht die Synchronisation von Savings mit gutgeschriebenen Zinsen mit einem Fehler ab und importiert nichts. Nur das erste Savings-Modul auf Ethereum, das keine Referral-Gebühr kennt, funktioniert ohne Node.
+
+Mit dem Indexer werden die Adressen deiner Wallets an diesen Indexer gesendet, und Wallets mit automatischer Synchronisation werden alle 15 Minuten gelesen. Ohne die Variable verlässt nichts deinen Server, und **Wallet synchronisieren** meldet, dass die Funktion nicht eingeschaltet ist. Um von niemandem abzuhängen, betreibe [deinen eigenen Indexer](https://github.com/Frankencoin-ZCHF/ponder).
