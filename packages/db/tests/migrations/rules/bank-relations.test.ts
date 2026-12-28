@@ -8,6 +8,7 @@ import { envDbUrl } from "@usenullish/nullish-env";
 import {
   accounts,
   bankRelations,
+  bankStatements,
   billingSettings,
   billingSettingsRow,
   causeMessage,
@@ -37,6 +38,133 @@ describe("bank relations", () => {
   beforeEach(async () => {
     organizationId = await createOrganization(db);
     assetAccountId = await leafAccountId(db, organizationId, AccountType.ASSET);
+  });
+
+  describe("wallet", () => {
+    const walletAddress = "0x963ec454423cd543db08bc38fc7b3036b425b301";
+
+    const insert = (values: Partial<typeof bankRelations.$inferInsert>) =>
+      db
+        .insert(bankRelations)
+        .values({
+          organizationId,
+          name: "Wallet",
+          currency: "ZCHF",
+          accountId: assetAccountId,
+          ...values,
+        })
+        .returning();
+
+    test("accepts a wallet without IBAN", async () => {
+      const [row] = await insert({ walletAddress, walletChainId: 1 });
+
+      expect(row).toMatchObject({ iban: null, walletAddress, walletChainId: 1 });
+    });
+
+    test("resets an empty sync and preserves the identity of an imported wallet", async () => {
+      const [wallet] = await insert({
+        walletAddress,
+        walletChainId: 1,
+        walletStartOn: "2026-01-01",
+      });
+      assertNonNullish(wallet);
+      const update = (values: Partial<typeof bankRelations.$inferInsert>) =>
+        db.update(bankRelations).set(values).where(eq(bankRelations.id, wallet.id)).returning();
+      expect((await update({ walletChainId: 10 }))[0]?.walletStartOn).toBeNull();
+
+      await db.insert(bankStatements).values({
+        organizationId,
+        bankRelationId: wallet.id,
+        bankMessageId: crypto.randomUUID(),
+        bankStatementId: crypto.randomUUID(),
+        startOn: new Date("2026-01-01"),
+        endOn: new Date("2026-01-31"),
+        openingBalance: 0n,
+        closingBalance: 100n,
+        currency: "ZCHF",
+      });
+
+      for (const change of [
+        { walletChainId: 1 },
+        { walletSavings: true },
+        { walletAddress: "0x1234567890123456789012345678901234567890" },
+        {
+          currency: "CHF",
+          walletAddress: null,
+          walletChainId: null,
+          iban: "CH9300762011623852957",
+        },
+      ]) {
+        const error = await update(change).catch((e: unknown) => e);
+        expect(causeMessage(error)).toContain("already has statements");
+      }
+      expect((await update({ name: "Treasury" }))[0]?.name).toBe("Treasury");
+    });
+
+    test("accepts the same address on another chain only", async () => {
+      await insert({ walletAddress, walletChainId: 1 });
+      await insert({ walletAddress, walletChainId: 8453 });
+
+      const error = await insert({ walletAddress, walletChainId: 1 }).catch((e: unknown) => e);
+
+      expect(causeMessage(error)).toContain("bank_relations_org_wallet_uidx");
+    });
+
+    test("accepts the savings of a wallet next to the wallet, once", async () => {
+      await insert({ walletAddress, walletChainId: 1 });
+      await insert({ walletAddress, walletChainId: 1, walletSavings: true });
+
+      const error = await insert({ walletAddress, walletChainId: 1, walletSavings: true }).catch(
+        (e: unknown) => e,
+      );
+
+      expect(causeMessage(error)).toContain("bank_relations_org_wallet_uidx");
+    });
+
+    test("rejects savings without wallet", async () => {
+      const error = await insert({
+        iban: "CH9300762011623852957",
+        currency: "CHF",
+        walletSavings: true,
+      }).catch((e: unknown) => e);
+
+      expect(causeMessage(error)).toContain("bank_relations_wallet_savings_requires_wallet");
+    });
+
+    test.each([
+      ["neither an IBAN nor a wallet", { currency: "CHF" }, "bank_relations_iban_or_wallet"],
+      [
+        "an IBAN and a wallet",
+        { iban: "CH9300762011623852957", walletAddress, walletChainId: 1 },
+        "bank_relations_iban_or_wallet",
+      ],
+      [
+        "a wallet in CHF",
+        { walletAddress, walletChainId: 1, currency: "CHF" },
+        "bank_relations_wallet_currency",
+      ],
+      ["an IBAN in ZCHF", { iban: "CH9300762011623852957" }, "bank_relations_wallet_currency"],
+      [
+        "the zero address",
+        { walletAddress: "0x0000000000000000000000000000000000000000", walletChainId: 1 },
+        "bank_relations_wallet_nonzero",
+      ],
+      ["a wallet without chain", { walletAddress }, "bank_relations_wallet_chain"],
+      [
+        "an address that is not in lowercase",
+        { walletAddress: walletAddress.toUpperCase(), walletChainId: 1 },
+        "bank_relations_wallet_address_format",
+      ],
+      [
+        "a wallet with an invoice IBAN",
+        { walletAddress, walletChainId: 1, invoiceIban: "CH4431999123000889012" },
+        "bank_relations_invoice_iban_requires_iban",
+      ],
+    ])("rejects %s", async (_, values, constraint) => {
+      const error = await insert(values).catch((e: unknown) => e);
+
+      expect(causeMessage(error)).toContain(constraint);
+    });
   });
 
   describe("check_bank_relation_ledger_account", () => {

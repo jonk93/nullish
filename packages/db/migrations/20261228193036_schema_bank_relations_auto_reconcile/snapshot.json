@@ -1,0 +1,124 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "008133d0-5b42-415f-8e9e-051068e30286",
+  "prevIds": ["12c967df-0561-4fde-bf63-6879c5403946"],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "core", "bank_relations", "auto_reconcile"],
+      "writes": [
+        "s|col|core.bank_relations.auto_reconcile",
+        "n|col|core.bank_relations.auto_reconcile",
+        "e|col|core.bank_relations.auto_reconcile"
+      ],
+      "reads": ["n|tbl|core.bank_relations", "n|sch|core"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "core", "bank_relations", "auto_reconcile_by"],
+      "writes": [
+        "s|col|core.bank_relations.auto_reconcile_by",
+        "n|col|core.bank_relations.auto_reconcile_by",
+        "e|col|core.bank_relations.auto_reconcile_by"
+      ],
+      "reads": ["n|tbl|core.bank_relations", "n|sch|core"]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "core", "bank_relations"],
+      "writes": [
+        "s|fk|core.bank_relations.bank_relations_auto_reconcile_by_users_id_fkey",
+        "n|fk|core.bank_relations.bank_relations_auto_reconcile_by_users_id_fkey",
+        "e|fk|core.bank_relations.bank_relations_auto_reconcile_by_users_id_fkey",
+        "n|con|core.bank_relations.bank_relations_auto_reconcile_by_users_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|core.bank_relations",
+        "n|sch|core",
+        "n|tbl|auth.users",
+        "n|sch|auth",
+        "n|col|core.bank_relations.auto_reconcile_by",
+        "n|col|auth.users.id",
+        "e|uniqueness|auth.users.id"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": ["table", "core", "bank_relations"],
+      "writes": [
+        "s|ck|core.bank_relations.bank_relations_auto_reconcile_requires_wallet",
+        "n|ck|core.bank_relations.bank_relations_auto_reconcile_requires_wallet",
+        "e|ck|core.bank_relations.bank_relations_auto_reconcile_requires_wallet",
+        "n|con|core.bank_relations.bank_relations_auto_reconcile_requires_wallet"
+      ],
+      "reads": [
+        "n|tbl|core.bank_relations",
+        "n|sch|core",
+        "n|col|core.bank_relations.auto_reconcile",
+        "n|col|core.bank_relations.wallet_address"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "core",
+        "table": "bank_relations",
+        "name": "auto_reconcile",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "core",
+        "table": "bank_relations",
+        "name": "auto_reconcile_by",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "core",
+        "table": "bank_relations",
+        "name": "bank_relations_auto_reconcile_by_users_id_fkey",
+        "nameExplicit": false,
+        "columns": ["auto_reconcile_by"],
+        "schemaTo": "auth",
+        "tableTo": "users",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "core",
+        "table": "bank_relations",
+        "name": "bank_relations_auto_reconcile_requires_wallet",
+        "value": "NOT \"auto_reconcile\" OR \"wallet_address\" IS NOT NULL",
+        "entityType": "checks"
+      }
+    }
+  ]
+}

@@ -1,0 +1,114 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "5b0e08c2-7213-422f-b474-2d44f17d40d4",
+  "prevIds": ["d66ea60b-88aa-476e-b38b-33c04aa90fdb"],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "core", "bank_relations", "wallet_start_on"],
+      "writes": [
+        "s|col|core.bank_relations.wallet_start_on",
+        "n|col|core.bank_relations.wallet_start_on",
+        "e|col|core.bank_relations.wallet_start_on"
+      ],
+      "reads": ["n|tbl|core.bank_relations", "n|sch|core"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "banking", "movements", "wallet_event"],
+      "writes": [
+        "s|col|banking.movements.wallet_event",
+        "n|col|banking.movements.wallet_event",
+        "e|col|banking.movements.wallet_event"
+      ],
+      "reads": ["n|tbl|banking.movements", "n|sch|banking"]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": ["table", "core", "bank_relations"],
+      "writes": [
+        "s|ck|core.bank_relations.bank_relations_wallet_currency",
+        "n|ck|core.bank_relations.bank_relations_wallet_currency",
+        "e|ck|core.bank_relations.bank_relations_wallet_currency",
+        "n|con|core.bank_relations.bank_relations_wallet_currency"
+      ],
+      "reads": [
+        "n|tbl|core.bank_relations",
+        "n|sch|core",
+        "n|col|core.bank_relations.wallet_address",
+        "n|col|core.bank_relations.currency"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": ["table", "core", "bank_relations"],
+      "writes": [
+        "s|ck|core.bank_relations.bank_relations_wallet_nonzero",
+        "n|ck|core.bank_relations.bank_relations_wallet_nonzero",
+        "e|ck|core.bank_relations.bank_relations_wallet_nonzero",
+        "n|con|core.bank_relations.bank_relations_wallet_nonzero"
+      ],
+      "reads": [
+        "n|tbl|core.bank_relations",
+        "n|sch|core",
+        "n|col|core.bank_relations.wallet_address"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "core",
+        "table": "bank_relations",
+        "name": "wallet_start_on",
+        "type": "date",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "banking",
+        "table": "movements",
+        "name": "wallet_event",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "core",
+        "table": "bank_relations",
+        "name": "bank_relations_wallet_currency",
+        "value": "(\"wallet_address\" IS NOT NULL) = (\"currency\" = 'ZCHF')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "core",
+        "table": "bank_relations",
+        "name": "bank_relations_wallet_nonzero",
+        "value": "\"wallet_address\" <> '0x0000000000000000000000000000000000000000'",
+        "entityType": "checks"
+      }
+    }
+  ]
+}

@@ -48,7 +48,11 @@ export const BankRelationsTable = ({
           bankRelationSummaries.map(({ bankRelation, movements: { unreconciled }, balance }) => (
             <TableRow key={bankRelation.id}>
               <TableCell className="whitespace-normal">{bankRelation.name}</TableCell>
-              <TableCell className="tabular-nums">{formatIban(bankRelation.iban)}</TableCell>
+              <TableCell className="tabular-nums">
+                {isNullish(bankRelation.iban)
+                  ? bankRelation.walletAddress
+                  : formatIban(bankRelation.iban)}
+              </TableCell>
               <TableCell>{bankRelation.currency}</TableCell>
               <TableCell className="text-right tabular-nums">
                 {isNullish(balance) ? (

@@ -48,7 +48,8 @@ interface QrBill {
   svg: string;
 }
 
-// A QR-bill can only be issued in CHF or EUR. For any other currency there is none.
+// A QR-bill can only be issued in CHF or EUR and to an IBAN. For any other currency or a wallet there is
+// none.
 export const buildQrBill = ({
   language,
   invoice,
@@ -70,6 +71,12 @@ export const buildQrBill = ({
     return null;
   }
 
+  const { iban, invoiceIban } = bankRelation;
+
+  if (isNullish(iban)) {
+    return null;
+  }
+
   const creditor = toCreditor(organization);
 
   if (isNullish(creditor)) {
@@ -87,8 +94,7 @@ export const buildQrBill = ({
   const buildQrReference =
     currency.code === "EUR" ? buildQrBillReferenceEUR : buildQrBillReferenceCHF;
 
-  const account =
-    currency.code === "EUR" ? bankRelation.iban : (bankRelation.invoiceIban ?? bankRelation.iban);
+  const account = currency.code === "EUR" ? iban : (invoiceIban ?? iban);
 
   const data: Data = {
     creditor: { ...creditor, account },

@@ -46,7 +46,7 @@ export const buildQrBillReferenceCHF = ({
   iban,
   paymentReference,
 }: {
-  iban: BankRelation["iban"];
+  iban: NonNullable<BankRelation["iban"]>;
   paymentReference: string;
 }): string =>
   isQRIBAN(iban)
@@ -62,7 +62,7 @@ export const buildQrBillReferenceEUR = ({
   iban,
   paymentReference,
 }: {
-  iban: BankRelation["iban"];
+  iban: NonNullable<BankRelation["iban"]>;
   paymentReference: string;
 }): string => {
   if (isQRIBAN(iban)) {

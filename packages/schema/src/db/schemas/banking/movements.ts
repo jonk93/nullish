@@ -25,6 +25,7 @@ export const MovementsSchema = BankingSchema.table(
     // The bank's own reference ("Account servicer") for the movement, when the bank gives one:
     // Stmt/Ntry/NtryDtls/TxDtls/Refs/AcctSvcrRef, else Stmt/Ntry/AcctSvcrRef.
     bankReference: pg.text(),
+    walletEvent: pg.text({ enum: ["transfer", "Saved", "Withdrawn", "InterestCollected"] }),
     // Recognizes a movement already imported, e.g. from an overlapping statement, as some movements
     // carry no bank reference: the SHA-256 of the parsed movement and of its occurrence among the
     // identical movements of its statement.
@@ -75,6 +76,10 @@ export const MovementsSchema = BankingSchema.table(
     pg
       .uniqueIndex("movements_bank_relation_dedupe_hash_uidx")
       .on(table.bankRelationId, table.dedupeHash),
+    pg
+      .index("movements_wallet_transaction_idx")
+      .on(table.bankRelationId, table.bankReference)
+      .where(sql`${table.walletEvent} IS NOT NULL`),
     pg.index("movements_bank_relation_status_idx").on(table.bankRelationId, table.status),
     pg.index("movements_bank_relation_booked_on_idx").on(table.bankRelationId, table.bookedOn),
     pg.check("movements_amount_not_zero", sql`${table.amount} <> 0`),

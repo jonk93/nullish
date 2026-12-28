@@ -1,0 +1,121 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "d66ea60b-88aa-476e-b38b-33c04aa90fdb",
+  "prevIds": ["fbbd7b03-4dcf-4b82-82aa-85e04d16c04f"],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "core", "bank_relations", "wallet_savings"],
+      "writes": [
+        "s|col|core.bank_relations.wallet_savings",
+        "n|col|core.bank_relations.wallet_savings",
+        "e|col|core.bank_relations.wallet_savings"
+      ],
+      "reads": ["n|tbl|core.bank_relations", "n|sch|core"]
+    },
+    {
+      "statementType": "recreate_index",
+      "statementTarget": ["index", "core", "bank_relations", "bank_relations_org_wallet_uidx"],
+      "writes": [
+        "s|idx|core.bank_relations_org_wallet_uidx",
+        "n|idx|core.bank_relations_org_wallet_uidx",
+        "e|idx|core.bank_relations_org_wallet_uidx",
+        "n|rel|core.bank_relations_org_wallet_uidx"
+      ],
+      "reads": [
+        "n|tbl|core.bank_relations",
+        "n|sch|core",
+        "n|col|core.bank_relations.organization_id",
+        "n|col|core.bank_relations.wallet_chain_id",
+        "n|col|core.bank_relations.wallet_address",
+        "n|col|core.bank_relations.wallet_savings"
+      ],
+      "sharedWrites": [
+        "e|uniqueness|core.bank_relations.organization_id.wallet_address.wallet_chain_id"
+      ],
+      "sqlHash": "45775db813118750"
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": ["table", "core", "bank_relations"],
+      "writes": [
+        "s|ck|core.bank_relations.bank_relations_wallet_savings_requires_wallet",
+        "n|ck|core.bank_relations.bank_relations_wallet_savings_requires_wallet",
+        "e|ck|core.bank_relations.bank_relations_wallet_savings_requires_wallet",
+        "n|con|core.bank_relations.bank_relations_wallet_savings_requires_wallet"
+      ],
+      "reads": [
+        "n|tbl|core.bank_relations",
+        "n|sch|core",
+        "n|col|core.bank_relations.wallet_savings",
+        "n|col|core.bank_relations.wallet_address"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "core",
+        "table": "bank_relations",
+        "name": "wallet_savings",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "core",
+        "table": "bank_relations",
+        "name": "bank_relations_wallet_savings_requires_wallet",
+        "value": "NOT \"wallet_savings\" OR \"wallet_address\" IS NOT NULL",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "indexes\u0000[\"core\",\"bank_relations_org_wallet_uidx\"]",
+      "set": {
+        "columns": [
+          {
+            "value": "organization_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "wallet_chain_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "wallet_address",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "wallet_savings",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ]
+      }
+    }
+  ]
+}

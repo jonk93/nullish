@@ -7,10 +7,15 @@ import {
   UPDATE_REQUIRED_FIELDS,
 } from "../../../primitives";
 import { IbanSchema } from "../_iban";
+import { WalletAddressSchema, WalletChainIdSchema } from "../_wallet";
+
+export { EvmAddressSchema, TxHashSchema } from "../_wallet";
 
 const refineBankRelations = {
-  iban: IbanSchema,
+  iban: IbanSchema.nullable(),
   invoiceIban: IbanSchema.nullable(),
+  walletAddress: WalletAddressSchema.nullable(),
+  walletChainId: WalletChainIdSchema.nullable(),
 };
 
 export const SelectBankRelationsSchema = createSelectSchema(
@@ -24,8 +29,10 @@ export const InsertBankRelationsSchema = createInsertSchema(
   .omit({
     ...ORGANIZATION_ID_OMIT_FIELD,
     ...INSERT_OMIT_FIELDS,
+    autoReconcileBy: true,
+    walletStartOn: true,
   })
-  .partial({ invoiceIban: true });
+  .partial({ iban: true, invoiceIban: true, walletAddress: true, walletChainId: true });
 export const UpdateBankRelationsSchema = createUpdateSchema(
   BankRelationsSchema,
   refineBankRelations,
@@ -33,6 +40,8 @@ export const UpdateBankRelationsSchema = createUpdateSchema(
   .omit({
     ...ORGANIZATION_ID_OMIT_FIELD,
     ...UPDATE_OMIT_FIELDS,
+    autoReconcileBy: true,
+    walletStartOn: true,
   })
   .partial()
   .required(UPDATE_REQUIRED_FIELDS);

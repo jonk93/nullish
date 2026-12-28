@@ -31,7 +31,9 @@ export const BankRelationFields = ({
   const accountId = useId();
 
   const [name, setName] = useState(bankRelation?.name ?? "");
-  const [iban, setIban] = useState(isNullish(bankRelation) ? "" : formatIban(bankRelation.iban));
+  const [iban, setIban] = useState(
+    isNullish(bankRelation?.iban) ? "" : formatIban(bankRelation.iban),
+  );
   const [invoiceIban, setInvoiceIban] = useState(
     isNullish(bankRelation?.invoiceIban) ? "" : formatIban(bankRelation.invoiceIban),
   );

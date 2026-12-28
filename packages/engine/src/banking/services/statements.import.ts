@@ -458,7 +458,7 @@ export class ImportStatementsService extends ServiceContext {
   }) {
     if (iban !== bankRelation.iban) {
       throw new StatementBankRelationMismatchError(
-        `Statement ${bankStatementId} is for the account ${iban}, not for this bank account (${bankRelation.iban})`,
+        `Statement ${bankStatementId} is for the account ${iban}, not for this bank account (${bankRelation.iban ?? bankRelation.walletAddress})`,
       );
     }
 

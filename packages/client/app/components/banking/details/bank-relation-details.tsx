@@ -33,7 +33,10 @@ export const BankRelationDetails = ({
   const account = accounts?.find(({ id }) => id === bankRelation.accountId);
 
   const rows = [
-    { label: i18n.bank_relations.label.iban, value: formatIban(bankRelation.iban) },
+    {
+      label: i18n.bank_relations.label.iban,
+      value: isNullish(bankRelation.iban) ? null : formatIban(bankRelation.iban),
+    },
     {
       label: i18n.bank_relations.label.qr_iban,
       value: isNullish(bankRelation.invoiceIban) ? null : formatIban(bankRelation.invoiceIban),

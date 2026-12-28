@@ -39,6 +39,7 @@ describe("seed_default_currencies", () => {
     ["BNB", 18],
     ["XMR", 12],
     ["NEAR", 24],
+    ["ZCHF", 18],
   ])("seeds %s with %i decimals", async (code, decimals) => {
     const [row] = await db
       .select({ decimals: currencies.decimals })
@@ -86,6 +87,7 @@ describe("seed_default_currencies", () => {
       "XLM",
       "XMR",
       "XRP",
+      "ZCHF",
     ]);
   });
 });

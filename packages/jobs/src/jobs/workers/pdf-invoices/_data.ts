@@ -88,7 +88,7 @@ export const buildInvoiceTemplateData = ({
         email: organization.email,
         phone: organization.phone,
         website: organization.website,
-        iban: isNullish(bankRelation) ? null : formatIban(bankRelation.iban),
+        iban: isNullish(bankRelation?.iban) ? null : formatIban(bankRelation.iban),
         vatNumber: vatSettings?.vatNumber ?? null,
       },
       client: {

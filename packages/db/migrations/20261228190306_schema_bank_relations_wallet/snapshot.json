@@ -1,0 +1,234 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "2641690c-f5bb-4157-9261-456c15a0968b",
+  "prevIds": ["ebdaafc0-388e-4063-a7b6-13d365c53671"],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "core", "bank_relations", "wallet_address"],
+      "writes": [
+        "s|col|core.bank_relations.wallet_address",
+        "n|col|core.bank_relations.wallet_address",
+        "e|col|core.bank_relations.wallet_address"
+      ],
+      "reads": ["n|tbl|core.bank_relations", "n|sch|core"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "core", "bank_relations", "wallet_chain_id"],
+      "writes": [
+        "s|col|core.bank_relations.wallet_chain_id",
+        "n|col|core.bank_relations.wallet_chain_id",
+        "e|col|core.bank_relations.wallet_chain_id"
+      ],
+      "reads": ["n|tbl|core.bank_relations", "n|sch|core"]
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": ["column", "core", "bank_relations", "iban"],
+      "writes": ["s|colprop|core.bank_relations.iban.notNull"],
+      "reads": ["n|tbl|core.bank_relations", "n|sch|core", "n|col|core.bank_relations.iban"],
+      "sqlHash": "5e5717fb6ffe2dd2"
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "core", "bank_relations", "bank_relations_org_wallet_uidx"],
+      "writes": [
+        "s|idx|core.bank_relations_org_wallet_uidx",
+        "n|idx|core.bank_relations_org_wallet_uidx",
+        "e|idx|core.bank_relations_org_wallet_uidx",
+        "n|rel|core.bank_relations_org_wallet_uidx"
+      ],
+      "reads": [
+        "n|tbl|core.bank_relations",
+        "n|sch|core",
+        "n|col|core.bank_relations.organization_id",
+        "n|col|core.bank_relations.wallet_chain_id",
+        "n|col|core.bank_relations.wallet_address"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": ["table", "core", "bank_relations"],
+      "writes": [
+        "s|ck|core.bank_relations.bank_relations_wallet_address_format",
+        "n|ck|core.bank_relations.bank_relations_wallet_address_format",
+        "e|ck|core.bank_relations.bank_relations_wallet_address_format",
+        "n|con|core.bank_relations.bank_relations_wallet_address_format"
+      ],
+      "reads": [
+        "n|tbl|core.bank_relations",
+        "n|sch|core",
+        "n|col|core.bank_relations.wallet_address"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": ["table", "core", "bank_relations"],
+      "writes": [
+        "s|ck|core.bank_relations.bank_relations_iban_or_wallet",
+        "n|ck|core.bank_relations.bank_relations_iban_or_wallet",
+        "e|ck|core.bank_relations.bank_relations_iban_or_wallet",
+        "n|con|core.bank_relations.bank_relations_iban_or_wallet"
+      ],
+      "reads": [
+        "n|tbl|core.bank_relations",
+        "n|sch|core",
+        "n|col|core.bank_relations.iban",
+        "n|col|core.bank_relations.wallet_address"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": ["table", "core", "bank_relations"],
+      "writes": [
+        "s|ck|core.bank_relations.bank_relations_wallet_chain",
+        "n|ck|core.bank_relations.bank_relations_wallet_chain",
+        "e|ck|core.bank_relations.bank_relations_wallet_chain",
+        "n|con|core.bank_relations.bank_relations_wallet_chain"
+      ],
+      "reads": [
+        "n|tbl|core.bank_relations",
+        "n|sch|core",
+        "n|col|core.bank_relations.wallet_address",
+        "n|col|core.bank_relations.wallet_chain_id"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": ["table", "core", "bank_relations"],
+      "writes": [
+        "s|ck|core.bank_relations.bank_relations_invoice_iban_requires_iban",
+        "n|ck|core.bank_relations.bank_relations_invoice_iban_requires_iban",
+        "e|ck|core.bank_relations.bank_relations_invoice_iban_requires_iban",
+        "n|con|core.bank_relations.bank_relations_invoice_iban_requires_iban"
+      ],
+      "reads": [
+        "n|tbl|core.bank_relations",
+        "n|sch|core",
+        "n|col|core.bank_relations.invoice_iban",
+        "n|col|core.bank_relations.iban"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "core",
+        "table": "bank_relations",
+        "name": "wallet_address",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "core",
+        "table": "bank_relations",
+        "name": "wallet_chain_id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "core",
+        "table": "bank_relations",
+        "name": "bank_relations_org_wallet_uidx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "organization_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "wallet_chain_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "wallet_address",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "core",
+        "table": "bank_relations",
+        "name": "bank_relations_wallet_address_format",
+        "value": "\"wallet_address\" ~ '^0x[0-9a-f]{40}$'",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "core",
+        "table": "bank_relations",
+        "name": "bank_relations_iban_or_wallet",
+        "value": "num_nonnulls(\"iban\", \"wallet_address\") = 1",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "core",
+        "table": "bank_relations",
+        "name": "bank_relations_wallet_chain",
+        "value": "num_nonnulls(\"wallet_address\", \"wallet_chain_id\") <> 1",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "core",
+        "table": "bank_relations",
+        "name": "bank_relations_invoice_iban_requires_iban",
+        "value": "\"invoice_iban\" IS NULL OR \"iban\" IS NOT NULL",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"core\",\"bank_relations\",\"iban\"]",
+      "set": {
+        "notNull": false
+      }
+    }
+  ]
+}

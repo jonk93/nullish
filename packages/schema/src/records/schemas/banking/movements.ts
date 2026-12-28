@@ -3,14 +3,27 @@ import { MovementsSchema } from "../../../db/schemas/banking/movements";
 import { INSERT_OMIT_FIELDS, UPDATE_REQUIRED_FIELDS } from "../../../primitives";
 import { BankMovementStatus } from "../../../db";
 import * as z from "zod";
+import { refineCurrencyValue } from "../../../db/_refine";
 
 // Drizzle does not correctly infer the enum
 const refineMovementEnums = {
   status: z.enum(BankMovementStatus),
 };
 
-export const SelectMovementsSchema = createSelectSchema(MovementsSchema, refineMovementEnums);
-export const InsertMovementsSchema = createInsertSchema(MovementsSchema, refineMovementEnums).omit({
+// Drizzle limits the amounts to 8 bytes, i.e. roughly 9.2 units of a currency with 18 decimals
+const refineMovements = {
+  ...refineMovementEnums,
+  amount: refineCurrencyValue,
+  foreignAmount: refineCurrencyValue.nullable(),
+  bankFeesAmount: refineCurrencyValue.nullable(),
+};
+
+export const SelectMovementsSchema = createSelectSchema(MovementsSchema, refineMovements);
+export const InsertMovementsSchema = createInsertSchema(MovementsSchema, {
+  ...refineMovements,
+  foreignAmount: refineMovements.foreignAmount.optional(),
+  bankFeesAmount: refineMovements.bankFeesAmount.optional(),
+}).omit({
   ...INSERT_OMIT_FIELDS,
   status: true,
 });
