@@ -4,6 +4,8 @@ import {
   DeleteOrganizationService,
 } from "@usenullish/nullish-admin/organizations";
 import { formatDate, isArrayAtLeastOne } from "@usenullish/nullish-common";
+import { MOVEMENT_DOCUMENTS_STORAGE_PATH } from "@usenullish/nullish-schema/db";
+import { createStorage } from "@usenullish/nullish-storage/create";
 import { withDbContext } from "../../db";
 import { hasArgs } from "../../utils/args";
 import { lime } from "../../utils/colors";
@@ -64,8 +66,15 @@ export const organizationDelete = async (args?: string[]) => {
       cancel();
     }
 
+    const storage = createStorage();
     for (const { id } of organizationsToDelete) {
       await deleteOrganization({ dbContext, organizationId: id });
+
+      // Only remove files after the permanent deletion has committed.
+      const path = [MOVEMENT_DOCUMENTS_STORAGE_PATH, id].join("/");
+      await storage.delete({ path, modifiedBefore: new Date() }).catch(() => {
+        log.warn("The organization was deleted, but its receipts need manual removal from " + path);
+      });
     }
 
     await refreshAccountBalances({ dbContext });
