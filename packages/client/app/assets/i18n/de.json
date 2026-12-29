@@ -1037,7 +1037,9 @@
       "book_payment": "Zahlung verbuchen",
       "ignore": "Ignorieren",
       "not_this_invoice": "Nicht diese Rechnung",
-      "not_this_payslip": "Nicht diese Lohnabrechnung"
+      "not_this_payslip": "Nicht diese Lohnabrechnung",
+      "add_receipt": "Beleg hinzufügen",
+      "retry_receipts": "Belege erneut laden"
     },
     "state": {
       "booking": "Wird verbucht…",
@@ -1065,7 +1067,11 @@
       "value_on": "Valuta",
       "bank_reference": "Bankreferenz",
       "sender": "Auftraggeber",
-      "recipient": "Begünstigter"
+      "recipient": "Begünstigter",
+      "receipts": "Belege",
+      "receipt": "Beleg",
+      "receipts_with": "Mit Beleg",
+      "receipts_without": "Ohne Beleg"
     },
     "text": {
       "title": "Bewegungen",
@@ -1078,7 +1084,10 @@
       "ignore_title": "Diese Bewegung ignorieren?",
       "ignore_description": "Eine ignorierte Bewegung verbucht nichts und kann danach nicht mehr abgeglichen werden. Diese Aktion ist unwiderruflich.",
       "nothing_to_reconcile": "Nichts abzugleichen.",
-      "details": "Bewegungsdetails"
+      "details": "Bewegungsdetails",
+      "receipt_missing": "Kein Beleg",
+      "delete_receipt": "Beleg «{name}» löschen?",
+      "delete_receipt_description": "Der Beleg wird dauerhaft gelöscht. Die Transaktion bleibt erhalten."
     },
     "status": {
       "unreconciled": "Abzugleichen",
@@ -1089,7 +1098,10 @@
       "book_success": "Die Bewegung ist verbucht.",
       "book_error": "Die Bewegung konnte nicht verbucht werden.",
       "ignore_success": "Die Bewegung ist ignoriert.",
-      "ignore_error": "Die Bewegung konnte nicht ignoriert werden."
+      "ignore_error": "Die Bewegung konnte nicht ignoriert werden.",
+      "receipt_error": "Der Beleg konnte nicht gespeichert oder entfernt werden.",
+      "receipt_not_accepted": "Nur PDF, JPEG, PNG, WebP oder HEIC bis 5 MB.",
+      "receipt_deleted": "Beleg gelöscht."
     }
   },
   "reports": {

@@ -1,6 +1,6 @@
 import type { Route } from "./+types/orgs.$org-id.banking.$id";
 import { Navigate, useSearchParams } from "react-router";
-import { isNullish } from "@usenullish/nullish-common";
+import { isNullish, nonNullish } from "@usenullish/nullish-common";
 import { BankRelationsServer } from "~/context/server/bank-relations.server";
 import { BankMovementsServer } from "~/context/server/bank-movements.server";
 import { Pagination } from "~/components/core/pagination";
@@ -51,7 +51,10 @@ const BankMovementsPage = ({ loaderData }: Route.ComponentProps) => {
 
         <MovementsFilters />
 
-        <MovementsTable bankMovements={bankMovements} />
+        <MovementsTable
+          bankMovements={bankMovements}
+          receipts={nonNullish(bankRelation.cardLast4)}
+        />
 
         <Pagination count={bankMovements.length} />
       </div>

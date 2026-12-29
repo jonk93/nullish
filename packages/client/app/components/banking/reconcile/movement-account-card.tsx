@@ -3,6 +3,8 @@ import type { Api } from "@usenullish/nullish-schema/server";
 import { toLocalDateString } from "@usenullish/nullish-common";
 import { type FormState, INIT_FORM_STATE } from "~/context/form/form";
 import { buildUseReconcileMovementWithAccountAction } from "~/context/form/reconcile-movement.form";
+import { MovementDocuments } from "~/components/banking/documents/movement-documents";
+import type { MovementReceipts } from "~/components/banking/documents/movement-documents.hooks";
 import { MovementDetails } from "~/components/banking/reconcile/movement-details";
 import { MovementExchangeRateField } from "~/components/banking/reconcile/movement-exchange-rate-field";
 import { IgnoreMovement } from "~/components/banking/reconcile/ignore-movement";
@@ -27,12 +29,14 @@ type VatRate = Api["VatRates"]["Client"]["VatRate"];
 export const MovementAccountCard = ({
   movement,
   bankRelation,
+  receipts,
   vatRates,
   vatMethods,
   periods,
   onDone,
 }: {
   movement: BankMovement;
+  receipts?: MovementReceipts;
   bankRelation: Api["BankRelations"]["Client"]["BankRelation"];
   vatRates: VatRate[];
   vatMethods: Api["VatMethods"]["Client"]["VatMethod"][];
@@ -142,6 +146,12 @@ export const MovementAccountCard = ({
           </div>
         </CardContent>
       </form>
+
+      {receipts && (
+        <CardContent>
+          <MovementDocuments movementId={movement.id} receipts={receipts} />
+        </CardContent>
+      )}
 
       <IgnoreMovement
         bankMovementId={movement.id}

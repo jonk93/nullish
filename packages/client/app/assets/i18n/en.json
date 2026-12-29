@@ -1037,7 +1037,9 @@
       "book_payment": "Book payment",
       "ignore": "Ignore",
       "not_this_invoice": "Not this invoice",
-      "not_this_payslip": "Not this payslip"
+      "not_this_payslip": "Not this payslip",
+      "add_receipt": "Add a receipt",
+      "retry_receipts": "Retry loading receipts"
     },
     "state": {
       "booking": "Booking…",
@@ -1065,7 +1067,11 @@
       "value_on": "Value date",
       "bank_reference": "Bank reference",
       "sender": "Sender",
-      "recipient": "Recipient"
+      "recipient": "Recipient",
+      "receipts": "Receipts",
+      "receipt": "Receipt",
+      "receipts_with": "With receipt",
+      "receipts_without": "Without receipt"
     },
     "text": {
       "title": "Movements",
@@ -1078,7 +1084,10 @@
       "ignore_title": "Ignore this movement?",
       "ignore_description": "An ignored movement books nothing and cannot be reconciled afterwards. This action is irreversible.",
       "nothing_to_reconcile": "Nothing to reconcile.",
-      "details": "Movement details"
+      "details": "Movement details",
+      "receipt_missing": "No receipt",
+      "delete_receipt": "Delete the receipt “{name}”?",
+      "delete_receipt_description": "This permanently deletes the receipt and leaves the transaction unchanged."
     },
     "status": {
       "unreconciled": "To reconcile",
@@ -1089,7 +1098,10 @@
       "book_success": "The movement is booked.",
       "book_error": "The movement could not be booked.",
       "ignore_success": "The movement is ignored.",
-      "ignore_error": "The movement could not be ignored."
+      "ignore_error": "The movement could not be ignored.",
+      "receipt_error": "The receipt could not be saved or removed.",
+      "receipt_not_accepted": "Only PDF, JPEG, PNG, WebP or HEIC up to 5 MB.",
+      "receipt_deleted": "Receipt deleted."
     }
   },
   "reports": {

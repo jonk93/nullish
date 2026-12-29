@@ -1037,7 +1037,9 @@
       "book_payment": "Comptabiliser",
       "ignore": "Ignorer",
       "not_this_invoice": "Pas cette facture",
-      "not_this_payslip": "Pas ce décompte"
+      "not_this_payslip": "Pas ce décompte",
+      "add_receipt": "Ajouter un justificatif",
+      "retry_receipts": "Recharger les justificatifs"
     },
     "state": {
       "booking": "Comptabilisation…",
@@ -1065,7 +1067,11 @@
       "value_on": "Date de valeur",
       "bank_reference": "Référence bancaire",
       "sender": "Donneur d'ordre",
-      "recipient": "Bénéficiaire"
+      "recipient": "Bénéficiaire",
+      "receipts": "Justificatifs",
+      "receipt": "Justificatif",
+      "receipts_with": "Avec justificatif",
+      "receipts_without": "Sans justificatif"
     },
     "text": {
       "title": "Mouvements",
@@ -1078,7 +1084,10 @@
       "ignore_title": "Ignorer ce mouvement ?",
       "ignore_description": "Un mouvement ignoré ne comptabilise rien et ne pourra plus être rapproché. Cette action est irréversible.",
       "nothing_to_reconcile": "Rien à rapprocher.",
-      "details": "Détails du mouvement"
+      "details": "Détails du mouvement",
+      "receipt_missing": "Aucun justificatif",
+      "delete_receipt": "Supprimer le justificatif « {name} » ?",
+      "delete_receipt_description": "Le justificatif sera supprimé définitivement. La transaction restera inchangée."
     },
     "status": {
       "unreconciled": "À rapprocher",
@@ -1089,7 +1098,10 @@
       "book_success": "Le mouvement est comptabilisé.",
       "book_error": "Le mouvement n'a pas pu être comptabilisé.",
       "ignore_success": "Le mouvement est ignoré.",
-      "ignore_error": "Le mouvement n'a pas pu être ignoré."
+      "ignore_error": "Le mouvement n'a pas pu être ignoré.",
+      "receipt_error": "Le justificatif n'a pas pu être enregistré ou supprimé.",
+      "receipt_not_accepted": "Uniquement PDF, JPEG, PNG, WebP ou HEIC jusqu'à 5 Mo.",
+      "receipt_deleted": "Justificatif supprimé."
     }
   },
   "reports": {

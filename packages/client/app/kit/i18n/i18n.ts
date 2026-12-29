@@ -938,6 +938,8 @@ const I18nBank_movementsSchema = z.strictObject({
     ignore: z.string(),
     not_this_invoice: z.string(),
     not_this_payslip: z.string(),
+    add_receipt: z.string(),
+    retry_receipts: z.string(),
   }),
   state: z.strictObject({ booking: z.string(), ignoring: z.string() }),
   label: z.strictObject({
@@ -963,6 +965,10 @@ const I18nBank_movementsSchema = z.strictObject({
     bank_reference: z.string(),
     sender: z.string(),
     recipient: z.string(),
+    receipts: z.string(),
+    receipt: z.string(),
+    receipts_with: z.string(),
+    receipts_without: z.string(),
   }),
   text: z.strictObject({
     title: z.string(),
@@ -976,6 +982,9 @@ const I18nBank_movementsSchema = z.strictObject({
     ignore_description: z.string(),
     nothing_to_reconcile: z.string(),
     details: z.string(),
+    receipt_missing: z.string(),
+    delete_receipt: z.string(),
+    delete_receipt_description: z.string(),
   }),
   status: z.strictObject({ unreconciled: z.string(), reconciled: z.string(), ignored: z.string() }),
   toast: z.strictObject({
@@ -983,6 +992,9 @@ const I18nBank_movementsSchema = z.strictObject({
     book_error: z.string(),
     ignore_success: z.string(),
     ignore_error: z.string(),
+    receipt_error: z.string(),
+    receipt_not_accepted: z.string(),
+    receipt_deleted: z.string(),
   }),
 });
 

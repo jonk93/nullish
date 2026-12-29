@@ -18,6 +18,14 @@ export const MovementsFilters = () => {
       <FilterDate name="bookedOnFrom" label={i18n.bank_movements.label.booked_from} />
       <FilterText name="reference" label={i18n.bank_movements.label.reference} />
       <FilterDate name="bookedOnTo" label={i18n.bank_movements.label.booked_to} />
+      <FilterSelect
+        name="documents"
+        label={i18n.bank_movements.label.receipt}
+        options={[
+          { value: "with", label: i18n.bank_movements.label.receipts_with },
+          { value: "without", label: i18n.bank_movements.label.receipts_without },
+        ]}
+      />
     </ListFilters>
   );
 };

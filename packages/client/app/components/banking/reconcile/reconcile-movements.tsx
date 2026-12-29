@@ -1,7 +1,8 @@
 import { startTransition, useEffect, useState, ViewTransition } from "react";
 import { useNavigate, useRevalidator, useSearchParams } from "react-router";
 import type { Api } from "@usenullish/nullish-schema/server";
-import { isNullish } from "@usenullish/nullish-common";
+import { isNullish, nonNullish } from "@usenullish/nullish-common";
+import { useMovementDocuments } from "~/components/banking/documents/movement-documents.hooks";
 import { useOrganization } from "~/context/contexts/organization.context";
 import { useListQueryParams } from "~/context/hooks/list-query.hooks";
 import { MovementInvoiceCard } from "~/components/banking/reconcile/movement-invoice-card";
@@ -49,6 +50,10 @@ export const ReconcileMovements = ({
   const [doneIds, setDoneIds] = useState<Set<BankMovementId>>(new Set());
   const [rejectedIds, setRejectedIds] = useState<Set<BankMovementId>>(new Set());
 
+  const card = nonNullish(bankRelation.cardLast4);
+  const receipts = useMovementDocuments({
+    movementIds: card ? bankMovementSummaries.map(({ movement }) => movement.id) : [],
+  });
   const remaining = bankMovementSummaries.filter(({ movement }) => !doneIds.has(movement.id));
 
   const withSuggestedInvoice = remaining.filter(
@@ -152,6 +157,7 @@ export const ReconcileMovements = ({
             <ViewTransition key={movement.id} name={`movement-${movement.id}`}>
               <MovementAccountCard
                 movement={movement}
+                receipts={card ? receipts : undefined}
                 bankRelation={bankRelation}
                 vatRates={vatRates}
                 vatMethods={vatMethods}

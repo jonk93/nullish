@@ -4,6 +4,8 @@ import { Amount } from "~/components/core/amount";
 import { MovementStatusBadge } from "~/components/banking/movements/movement-status-badge";
 import { useFormatDate } from "~/kit/format/date.hooks";
 import { useI18n } from "~/kit/i18n/i18n.context";
+import { useMovementDocuments } from "~/components/banking/documents/movement-documents.hooks";
+import { MovementDocuments } from "~/components/banking/documents/movement-documents";
 import { WalletExplorerLink } from "~/components/banking/wallet-explorer-link";
 
 export const MovementDetails = ({
@@ -15,6 +17,7 @@ export const MovementDetails = ({
 }) => {
   const { i18n } = useI18n();
   const formatDate = useFormatDate();
+  const receipts = useMovementDocuments({ movementIds: [movement.id] });
 
   const rows = [
     {
@@ -85,6 +88,8 @@ export const MovementDetails = ({
             </div>
           ))}
       </dl>
+
+      <MovementDocuments key={movement.id} movementId={movement.id} receipts={receipts} />
     </div>
   );
 };
