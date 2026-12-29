@@ -39,6 +39,9 @@ interface Services {
       Result: z.infer<typeof ServicesSchema.BankingSchema.ImportCardTransactionsResultSchema>;
       Transaction: z.infer<typeof ServicesSchema.BankingSchema.CardTransactionSchema>;
     };
+    AttachMovementDocument: {
+      Args: z.infer<typeof ServicesSchema.BankingSchema.AttachMovementDocumentArgsSchema>;
+    };
     SyncWallet: {
       Args: z.infer<typeof ServicesSchema.BankingSchema.SyncWalletArgsSchema>;
       Result: z.infer<typeof ServicesSchema.BankingSchema.SyncWalletResultSchema>;

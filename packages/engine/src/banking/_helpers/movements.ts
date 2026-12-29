@@ -18,7 +18,9 @@ import {
   isNotNull,
   lte,
   max,
+  not,
   or,
+  sql,
   sum,
   type SQL,
 } from "drizzle-orm";
@@ -69,8 +71,11 @@ export const buildMovementsWhere = ({
   bookedOnFrom,
   bookedOnTo,
   reference,
+  documents,
 }: FilterMovements): Option<SQL> => {
   const movements = DbSchema.Banking.Movements.MovementsSchema;
+  const movementDocuments = DbSchema.Banking.MovementDocuments.MovementDocumentsSchema;
+  const hasDocument = sql`EXISTS (SELECT 1 FROM ${movementDocuments} WHERE ${movementDocuments.movementId} = ${movements.id})`;
 
   return and(
     nonNullish(status) ? eq(movements.status, status) : undefined,
@@ -79,6 +84,8 @@ export const buildMovementsWhere = ({
     notEmptyString(reference)
       ? ilikeContains({ column: movements.creditorReference, value: reference })
       : undefined,
+    documents === "with" ? hasDocument : undefined,
+    documents === "without" ? not(hasDocument) : undefined,
   );
 };
 

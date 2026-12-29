@@ -2,6 +2,7 @@ import * as z from "zod";
 import { RecordsSchema } from "../../records";
 import { refineExchangeRate } from "../../db/_refine";
 import { CURRENCY_VALUE_PRECISION } from "../../db/constants/currencies";
+import { MOVEMENT_DOCUMENT_MAX_SIZE } from "../../db/constants/movement-documents";
 import {
   CARD_IMPORT_MAX_CSV_LENGTH,
   CARD_IMPORT_MAX_TRANSACTIONS,
@@ -106,6 +107,20 @@ export const ImportCardTransactionsResultSchema = z.strictObject({
   // The sum of the new transactions, and what the card owes (negative) after them.
   total: SelectMovementsShape.amount,
   closingBalance: SelectMovementsShape.amount,
+});
+
+const SelectMovementDocumentsShape =
+  RecordsSchema.Banking.MovementDocumentsSchema.SelectMovementDocumentsSchema.shape;
+
+export const AttachMovementDocumentArgsSchema = z.strictObject({
+  fileName: SelectMovementDocumentsShape.fileName,
+  contentType: SelectMovementDocumentsShape.contentType,
+  content: z
+    .string()
+    .min(1)
+    .max(4 * Math.ceil(MOVEMENT_DOCUMENT_MAX_SIZE / 3), "A receipt is at most 5 MB")
+    .pipe(z.base64())
+    .describe("The file, encoded in base64"),
 });
 
 export const PreviewStatementsArgsSchema = ImportStatementsArgsSchema;

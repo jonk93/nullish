@@ -38,6 +38,10 @@ export const FilterMovementsSchema = z.strictObject({
     .describe(
       "Part of the reference given with the payment, e.g. the payment reference of an invoice",
     ),
+  documents: z
+    .enum(["with", "without"])
+    .optional()
+    .describe("Only the movements with, or without, a receipt attached"),
 });
 
 // Only the status of a movement changes once imported
