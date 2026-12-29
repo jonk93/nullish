@@ -34,6 +34,11 @@ interface Services {
     MovementDedupe: z.input<typeof ServicesSchema.CamtSchema.CamtMovementDedupeSchema>;
   };
   Banking: {
+    ImportCardTransactions: {
+      Args: z.input<typeof ServicesSchema.BankingSchema.ImportCardTransactionsArgsSchema>;
+      Result: z.infer<typeof ServicesSchema.BankingSchema.ImportCardTransactionsResultSchema>;
+      Transaction: z.infer<typeof ServicesSchema.BankingSchema.CardTransactionSchema>;
+    };
     SyncWallet: {
       Args: z.infer<typeof ServicesSchema.BankingSchema.SyncWalletArgsSchema>;
       Result: z.infer<typeof ServicesSchema.BankingSchema.SyncWalletResultSchema>;

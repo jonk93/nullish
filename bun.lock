@@ -140,7 +140,11 @@
         "@usenullish/nullish-queries": "workspace:*",
         "@usenullish/nullish-schema": "workspace:*",
         "@usenullish/nullish-storage": "workspace:*",
+        "papaparse": "^5.7.0",
         "zod": "^4.6",
+      },
+      "devDependencies": {
+        "@types/papaparse": "^5.5.2",
       },
     },
     "packages/env": {
