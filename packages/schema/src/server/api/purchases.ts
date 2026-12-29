@@ -1,5 +1,5 @@
 import * as z from "zod";
-import { BigIntCodec } from "@usenullish/nullish-common";
+import { BigIntCodec, DateCodec } from "@usenullish/nullish-common";
 import { RecordsSchema } from "../../records";
 import { ServicesSchema } from "../../services";
 import { withAuditFieldsCodecs } from "./_audit";
@@ -8,12 +8,6 @@ import { JournalFileSchema } from "./journal+files";
 
 const Records = RecordsSchema.Billing.PurchasesSchema;
 const Services = ServicesSchema.PurchasesSchema;
-
-// A document date is a calendar day, represented in memory by midnight UTC.
-const DateCodec = z.codec(z.strictObject({ __date__: z.iso.date() }), z.date(), {
-  decode: ({ __date__ }) => new Date(__date__),
-  encode: (day) => ({ __date__: day.toISOString().slice(0, 10) }),
-});
 
 const Amount = BigIntCodec.describe("In the smallest unit of the currency, VAT included");
 
