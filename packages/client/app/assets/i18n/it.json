@@ -665,6 +665,7 @@
       "debtor": "Debitori",
       "creditor": "Creditori",
       "customer_credit_balance": "Saldi creditori clienti",
+      "expense_clearing": "Spese pagate in attesa del loro pagamento",
       "default_income": "Ricavi predefiniti",
       "default_expense": "Costi predefiniti",
       "income_reduction": "Diminuzioni dei ricavi",

@@ -13,6 +13,7 @@ import * as ClientsSchema from "./schemas/billing/clients";
 import * as ClientBillingSchema from "./schemas/billing/client-billing";
 import * as InvoicesSchema from "./schemas/billing/invoices";
 import * as InvoiceJournalSchema from "./schemas/billing/invoice-journal";
+import * as PurchasesSchema from "./schemas/billing/purchases";
 import * as StatementsSchema from "./schemas/banking/statements";
 import * as MovementsSchema from "./schemas/banking/movements";
 import * as MovementJournalSchema from "./schemas/banking/movement-journal";
@@ -96,6 +97,7 @@ const DbSchema = {
     ClientBilling: ClientBillingSchema,
     Invoices: InvoicesSchema,
     InvoiceJournal: InvoiceJournalSchema,
+    Purchases: PurchasesSchema,
   },
   Banking: {
     Statements: StatementsSchema,

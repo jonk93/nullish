@@ -33,6 +33,14 @@ interface Services {
     Movement: z.infer<typeof ServicesSchema.CamtSchema.CamtMovementSchema>;
     MovementDedupe: z.input<typeof ServicesSchema.CamtSchema.CamtMovementDedupeSchema>;
   };
+  Purchases: {
+    Create: { Args: z.input<typeof ServicesSchema.PurchasesSchema.CreatePurchaseArgsSchema> };
+    File: { Args: z.infer<typeof ServicesSchema.PurchasesSchema.PurchaseFileArgsSchema> };
+    List: { Args: z.infer<typeof ServicesSchema.PurchasesSchema.ListPurchasesArgsSchema> };
+    Summary: z.infer<typeof ServicesSchema.PurchasesSchema.PurchaseSummarySchema>;
+    Settle: { Args: z.infer<typeof ServicesSchema.PurchasesSchema.SettlePurchasesArgsSchema> };
+    Match: z.infer<typeof ServicesSchema.PurchasesSchema.PurchaseMatchSchema>;
+  };
   Banking: {
     ImportCardTransactions: {
       Args: z.input<typeof ServicesSchema.BankingSchema.ImportCardTransactionsArgsSchema>;

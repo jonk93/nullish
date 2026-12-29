@@ -4,6 +4,7 @@ import * as BankingSchema from "./schemas/banking";
 import * as MigrationSchema from "./schemas/migration";
 import * as ExportsSchema from "./schemas/exports";
 import * as PayrollSchema from "./schemas/payroll";
+import * as PurchasesSchema from "./schemas/purchases";
 
 const ServicesSchema = {
   InvoicesSchema,
@@ -12,6 +13,7 @@ const ServicesSchema = {
   MigrationSchema,
   ExportsSchema,
   PayrollSchema,
+  PurchasesSchema,
 };
 
 export { ServicesSchema };

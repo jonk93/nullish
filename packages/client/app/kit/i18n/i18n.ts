@@ -597,6 +597,7 @@ const I18nSystem_accountsSchema = z.strictObject({
     debtor: z.string(),
     creditor: z.string(),
     customer_credit_balance: z.string(),
+    expense_clearing: z.string(),
     default_income: z.string(),
     default_expense: z.string(),
     income_reduction: z.string(),

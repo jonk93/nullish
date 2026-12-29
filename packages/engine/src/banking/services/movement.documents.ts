@@ -49,6 +49,30 @@ const matchesContentType: Record<MovementDocumentContentType, (header: string) =
 
 const sha256 = (bytes: Uint8Array) => new BunCryptoHasher("sha256").update(bytes).digest("hex");
 
+// Decodes a file sent in base64 and checks its size and that it is what it says it is.
+export const readVerifiedFile = ({
+  contentType,
+  content,
+}: Pick<AttachMovementDocumentArgs, "contentType" | "content">): {
+  bytes: Uint8Array;
+  size: number;
+  sha256: string;
+} => {
+  const bytes = Uint8Array.fromBase64(content);
+
+  if (bytes.length > MOVEMENT_DOCUMENT_MAX_SIZE) {
+    throw new MovementDocumentTooLargeError(
+      `A receipt is at most ${MOVEMENT_DOCUMENT_MAX_SIZE / 1024 / 1024} MB`,
+    );
+  }
+
+  if (!matchesContentType[contentType](String.fromCharCode(...bytes.subarray(0, 12)))) {
+    throw new MovementDocumentContentError(`The file does not match ${contentType}`);
+  }
+
+  return { bytes, size: bytes.length, sha256: sha256(bytes) };
+};
+
 export const movementDocumentStorageKey = ({
   organizationId,
   movementId,

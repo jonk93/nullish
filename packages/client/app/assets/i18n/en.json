@@ -665,6 +665,7 @@
       "debtor": "Debtors",
       "creditor": "Creditors",
       "customer_credit_balance": "Customer credit balance",
+      "expense_clearing": "Paid expenses awaiting their payment",
       "default_income": "Default income",
       "default_expense": "Default expense",
       "income_reduction": "Revenue reductions",

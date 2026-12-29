@@ -7,6 +7,9 @@ export enum SystemAccountPurpose {
   DEBTOR = "debtor", // 1100 (DEBTOR)
   CREDITOR = "creditor", // 2300 (CREDITOR)
   CUSTOMER_CREDIT_BALANCE = "customer_credit_balance", // 2030 (CUSTOMER_CREDIT_BALANCE)
+  // Expenses already paid, e.g. by card, until their movement is imported and matched. Apart from
+  // CREDITOR, so that what is owed to suppliers is not mixed with payments still on their way.
+  EXPENSE_CLEARING = "expense_clearing",
 
   // --- Operational Revenues & Expenses ---
   DEFAULT_INCOME = "default_income", // 3400 (DEFAULT_INCOME)

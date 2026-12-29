@@ -30,3 +30,4 @@ export * from "./constants/notifications";
 export * from "./constants/wallets";
 export * from "./constants/movement-documents";
 export * from "./constants/cards";
+export * from "./constants/purchases";

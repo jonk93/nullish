@@ -28,6 +28,7 @@ export * from "./billing/clients";
 export * from "./billing/client-billing";
 export * from "./billing/invoices";
 export * from "./billing/invoice-journal";
+export * from "./billing/purchases";
 
 export * from "./banking/_schema";
 export * from "./banking/statements";

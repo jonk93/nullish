@@ -665,6 +665,7 @@
       "debtor": "Débiteurs",
       "creditor": "Créanciers",
       "customer_credit_balance": "Soldes créditeurs clients",
+      "expense_clearing": "Dépenses payées en attente de leur paiement",
       "default_income": "Produits par défaut",
       "default_expense": "Charges par défaut",
       "income_reduction": "Déductions sur ventes",

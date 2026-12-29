@@ -665,6 +665,7 @@
       "debtor": "Debitoren",
       "creditor": "Kreditoren",
       "customer_credit_balance": "Kundenguthaben",
+      "expense_clearing": "Bezahlte Ausgaben ohne Zahlungszuordnung",
       "default_income": "Standard-Ertrag",
       "default_expense": "Standard-Aufwand",
       "income_reduction": "Erlösminderungen",

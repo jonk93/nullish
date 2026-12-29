@@ -189,6 +189,16 @@ interface Records {
         typeof RecordsSchema.Billing.InvoiceJournalSchema.InsertInvoiceJournalEntriesSchema
       >;
     };
+    Purchases: {
+      Select: z.infer<typeof RecordsSchema.Billing.PurchasesSchema.SelectPurchasesSchema>;
+      Insert: z.infer<typeof RecordsSchema.Billing.PurchasesSchema.InsertPurchasesSchema>;
+    };
+    PurchaseSettlements: {
+      Select: z.infer<typeof RecordsSchema.Billing.PurchasesSchema.SelectPurchaseSettlementsSchema>;
+    };
+    PurchaseFiles: {
+      Select: z.infer<typeof RecordsSchema.Billing.PurchasesSchema.SelectPurchaseFilesSchema>;
+    };
   };
   Banking: {
     Statements: {
