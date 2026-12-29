@@ -8,7 +8,7 @@ import {
 } from "@usenullish/nullish-schema/db";
 import { type Records, RecordsSchema } from "@usenullish/nullish-schema/records";
 import { type Services, toBaseAmount } from "@usenullish/nullish-schema/services";
-import { and, asc, count, desc, eq, gt, inArray, lt } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, gte, inArray, lt } from "drizzle-orm";
 import { EngineError } from "../../errors";
 import { walletCounterparties } from "../../banking/_helpers/wallet-movements";
 import { getAccountingSetting } from "../../core/_helpers/accounting-settings";
@@ -78,6 +78,8 @@ const PAID_DAYS_AFTER = 10;
 const DUE_DAYS_AFTER = 60;
 // Between two currencies the bank applies its own rate and fee: about the same is close enough.
 const ABOUT_PERCENT = 3n;
+// How far before its date the payment of a purchase is looked for, e.g. a deposit.
+const MOVEMENTS_DAYS_BEFORE = 90;
 
 const normalize = (text: string): string => text.toLowerCase().replace(/[^a-z0-9]/g, "");
 
@@ -361,7 +363,15 @@ export const matchMovementsOfPurchase = async ({
       tx,
       table: movementsTable,
       schema: RecordsSchema.Banking.MovementsSchema.SelectMovementsSchema,
-      where: outflows(organizationId),
+      // A book with years of unreconciled history is not read in full for one purchase. No cap
+      // on their number: the right payment can be older than hundreds of later ones.
+      where: and(
+        outflows(organizationId),
+        gte(
+          movementsTable.bookedOn,
+          new Date(purchase.issuedOn.getTime() - MOVEMENTS_DAYS_BEFORE * DAY),
+        ),
+      ),
       orderBy: [desc(movementsTable.bookedOn), asc(movementsTable.id)],
     }),
   ]);

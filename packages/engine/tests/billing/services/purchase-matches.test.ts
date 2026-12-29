@@ -195,6 +195,12 @@ describe("matching purchases to outgoing payments", () => {
     });
   });
 
+  test("a movement booked long before the document is not proposed", async () => {
+    const purchaseId = await enter();
+    await db.insert(movements).values(payment({ bookedOn: new Date("2025-06-01") }));
+    expect(await service.matchMovements({ purchaseId })).toMatchObject({ result: [] });
+  });
+
   test("pages by issue date and searches literal supplier, description and reference text", async () => {
     const first = await enter({
       supplier: "100% Coffee",
