@@ -62,7 +62,7 @@ import { McpToolsDocumentTemplates } from "./_document-templates";
 import { McpToolsTemplateContents } from "./_template-contents";
 import { McpToolsBankRelations } from "./_bank-relations";
 import { McpToolsBankMovements } from "./_bank-movements";
-import { McpToolsBankMovementDocuments } from "./_bank-movement-documents";
+import { McpToolsJournalFiles } from "./_journal-files";
 import { McpToolsPurchases } from "./_purchases";
 import type { Storage } from "@usenullish/nullish-storage";
 import { McpToolsBankRelationSummaries } from "./_bank-relation-summaries";
@@ -163,7 +163,7 @@ export class McpHandler {
       McpToolsTemplateContents.create({ server, args, readOnly }),
       McpToolsBankRelations.create({ server, args, readOnly }),
       McpToolsBankMovements.create({ server, args, readOnly }),
-      McpToolsBankMovementDocuments.create({ server, args: { ...args, storage }, readOnly }),
+      McpToolsJournalFiles.create({ server, args: { ...args, storage }, readOnly }),
       McpToolsPurchases.create({ server, args: { ...args, storage }, readOnly }),
       McpToolsBankRelationSummaries.create({ server, args, readOnly }),
       McpToolsCurrencies.create({ server, args, readOnly }),

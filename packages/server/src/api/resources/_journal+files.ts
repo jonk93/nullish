@@ -1,11 +1,11 @@
 import { Resource, type ResourceArgs, ResourceProvider } from "./_factories/resource";
 import { encodeWithCodecs } from "@usenullish/nullish-common";
 import {
-  ListMovementDocumentsService,
-  MovementDocumentNotFoundError,
-  MovementDocumentsService,
-} from "@usenullish/nullish-engine/banking";
-import { MOVEMENT_DOCUMENT_EXTENSIONS } from "@usenullish/nullish-schema/db";
+  JournalFileNotFoundError,
+  JournalFilesService,
+  ListJournalFilesService,
+} from "@usenullish/nullish-engine/ledger";
+import { ATTACHMENT_EXTENSIONS } from "@usenullish/nullish-schema/db";
 import { ApiSchema, CommonSchema, ErrorCode } from "@usenullish/nullish-schema/server";
 import { bodyLimit } from "hono/body-limit";
 import * as z from "zod";
@@ -19,8 +19,8 @@ import { withRest } from "../guards/rest";
 import { withPermission } from "../guards/permission";
 
 const route = {
-  path: "/banking/movements/{parentId}/documents",
-  spec: { tag: "Bank movements" },
+  path: "/accounting/journal/{parentId}/files",
+  spec: { tag: "Journal" },
 } as const;
 
 const params = { schema: CommonSchema.Params.RouteParentIdParamsSchema };
@@ -30,21 +30,21 @@ const listRoute = defineGetRoute({
   ...route,
   request: { params },
   response: {
-    body: { schema: ApiSchema.BankMovementsDocuments.GetBankMovementDocumentsResponseSchema },
-    description: "The receipts attached to the bank movement",
+    body: { schema: ApiSchema.JournalFiles.GetJournalFilesResponseSchema },
+    description: "The files attached to the journal entry",
   },
 });
 
 const listManyRoute = defineGetRoute({
-  path: "/banking/movement-documents",
+  path: "/accounting/journal-files",
   spec: route.spec,
   request: {
     params: { schema: z.strictObject({}) },
-    query: { schema: ApiSchema.BankMovementsDocuments.GetBankMovementsDocumentsQuerySchema },
+    query: { schema: ApiSchema.JournalFiles.GetJournalEntriesFilesQuerySchema },
   },
   response: {
-    body: { schema: ApiSchema.BankMovementsDocuments.GetBankMovementDocumentsResponseSchema },
-    description: "The receipts attached to several bank movements",
+    body: { schema: ApiSchema.JournalFiles.GetJournalFilesResponseSchema },
+    description: "The files attached to several journal entries",
   },
 });
 
@@ -52,18 +52,18 @@ const attachRoute = defineActionWithRequestBodyRoute({
   ...route,
   request: {
     params,
-    body: { schema: ApiSchema.BankMovementsDocuments.AttachBankMovementDocumentRequestSchema },
+    body: { schema: ApiSchema.JournalFiles.AttachJournalFileRequestSchema },
   },
   response: {
-    body: { schema: ApiSchema.BankMovementsDocuments.BankMovementDocumentResponseSchema },
-    description: "The receipt attached to the bank movement",
+    body: { schema: ApiSchema.JournalFiles.JournalFileResponseSchema },
+    description: "The file attached to the journal entry",
   },
 });
 
 const deleteRoute = defineDeleteRoute({
   ...route,
   request: { params: childParams },
-  response: { description: "The receipt was removed from the bank movement" },
+  response: { description: "The file was removed from the journal entry" },
 });
 
 const downloadRoute = defineDownloadRoute({
@@ -71,7 +71,7 @@ const downloadRoute = defineDownloadRoute({
   path: `${route.path}/{id}/download`,
   request: { params: childParams },
   response: {
-    description: "The file of the receipt",
+    description: "The file itself",
     contentType: "application/octet-stream",
   },
 });
@@ -79,17 +79,17 @@ const downloadRoute = defineDownloadRoute({
 const service = ({
   context,
   caller,
-  movementId,
+  journalEntryId,
 }: {
   context: GuardContext;
   caller: ApiCaller;
-  movementId: string;
+  journalEntryId: string;
 }) =>
-  MovementDocumentsService.create({
+  JournalFilesService.create({
     db: context.var.db.connection,
     userId: caller.userId,
     storage: context.var.workers.storage,
-    movementId,
+    journalEntryId,
   });
 
 const failure = ({
@@ -101,8 +101,13 @@ const failure = ({
   err: unknown;
   fallback: string;
 }) => {
-  if (err instanceof MovementDocumentNotFoundError) {
-    return errorResponse({ context, error: err.message, code: ErrorCode.NOT_FOUND, status: 404 });
+  if (err instanceof JournalFileNotFoundError) {
+    return errorResponse({
+      context,
+      error: err.message,
+      code: ErrorCode.NOT_FOUND,
+      status: 404,
+    });
   }
   console.error(err);
   return errorResponse({ context, ...toApiError({ err, fallback }) });
@@ -113,14 +118,18 @@ const listResponse = ({
   result,
 }: {
   context: GuardContext;
-  result: Awaited<ReturnType<MovementDocumentsService["list"]>>;
+  result: Awaited<ReturnType<JournalFilesService["list"]>>;
 }) => {
   if (result.status === "error") {
-    return failure({ context, err: result.err, fallback: "Failed to list the receipts" });
+    return failure({
+      context,
+      err: result.err,
+      fallback: "Failed to list the files",
+    });
   }
   return context.json(
     encodeWithCodecs({
-      schema: ApiSchema.BankMovementsDocuments.GetBankMovementDocumentsResponseSchema,
+      schema: ApiSchema.JournalFiles.GetJournalFilesResponseSchema,
       value: { data: result.result },
     }),
     200,
@@ -131,7 +140,7 @@ const listResponse = ({
 const MAX_BODY_SIZE = 7 * 1024 * 1024;
 
 @ResourceProvider
-export class BankMovementsDocumentsHandlers extends Resource {
+export class JournalFilesHandlers extends Resource {
   private constructor(args: Omit<ResourceArgs, "paths">) {
     super({
       paths: [route.path, `${route.path}/{id}`, downloadRoute.path, listManyRoute.path],
@@ -139,7 +148,7 @@ export class BankMovementsDocumentsHandlers extends Resource {
     });
   }
 
-  static create(args: Omit<ResourceArgs, "paths">): BankMovementsDocumentsHandlers {
+  static create(args: Omit<ResourceArgs, "paths">): JournalFilesHandlers {
     return new this(args);
   }
 
@@ -151,7 +160,7 @@ export class BankMovementsDocumentsHandlers extends Resource {
         onError: (context) =>
           errorResponse({
             context,
-            error: "A receipt is at most 5 MB",
+            error: "A file is at most 5 MB",
             code: ErrorCode.VALIDATION,
             status: 413,
           }),
@@ -169,39 +178,42 @@ export class BankMovementsDocumentsHandlers extends Resource {
 
   #list = withRest<typeof listRoute>(
     withPermission<typeof listRoute>(async ({ context, caller }) => {
-      const { parentId: movementId } = params.schema.parse(context.req.param());
-      const result = await service({ context, caller, movementId }).list();
+      const { parentId: journalEntryId } = params.schema.parse(context.req.param());
+      const result = await service({ context, caller, journalEntryId }).list();
       return listResponse({ context, result });
     }),
   );
 
   #listMany = withRest<typeof listManyRoute>(
     withPermission<typeof listManyRoute>(async ({ context, caller }) => {
-      const { movementIds } =
-        ApiSchema.BankMovementsDocuments.GetBankMovementsDocumentsQuerySchema.parse(
-          context.req.query(),
-        );
-      const result = await ListMovementDocumentsService.create({
+      const { journalEntryIds } = ApiSchema.JournalFiles.GetJournalEntriesFilesQuerySchema.parse(
+        context.req.query(),
+      );
+      const result = await ListJournalFilesService.create({
         db: context.var.db.connection,
         userId: caller.userId,
-      }).list({ movementIds });
+      }).list({ journalEntryIds });
       return listResponse({ context, result });
     }),
   );
 
   #attach = withRest<typeof attachRoute>(
     withPermission<typeof attachRoute>(async ({ context, caller }) => {
-      const { parentId: movementId } = params.schema.parse(context.req.param());
-      const result = await service({ context, caller, movementId }).attach(
+      const { parentId: journalEntryId } = params.schema.parse(context.req.param());
+      const result = await service({ context, caller, journalEntryId }).attach(
         context.req.valid("json"),
       );
       if (result.status === "error") {
-        return failure({ context, err: result.err, fallback: "Failed to attach the receipt" });
+        return failure({
+          context,
+          err: result.err,
+          fallback: "Failed to attach the file",
+        });
       }
       return context.json(
         encodeWithCodecs({
-          schema: ApiSchema.BankMovementsDocuments.BankMovementDocumentResponseSchema,
-          value: { document: result.result },
+          schema: ApiSchema.JournalFiles.JournalFileResponseSchema,
+          value: { file: result.result },
         }),
         200,
       );
@@ -210,12 +222,18 @@ export class BankMovementsDocumentsHandlers extends Resource {
 
   #delete = withRest<typeof deleteRoute>(
     withPermission<typeof deleteRoute>(async ({ context, caller }) => {
-      const { parentId: movementId, id: documentId } = childParams.schema.parse(
+      const { parentId: journalEntryId, id: fileId } = childParams.schema.parse(
         context.req.param(),
       );
-      const result = await service({ context, caller, movementId }).remove({ documentId });
+      const result = await service({ context, caller, journalEntryId }).remove({
+        fileId,
+      });
       if (result.status === "error") {
-        return failure({ context, err: result.err, fallback: "Failed to remove the receipt" });
+        return failure({
+          context,
+          err: result.err,
+          fallback: "Failed to remove the file",
+        });
       }
       return context.body(null, 204);
     }),
@@ -223,19 +241,25 @@ export class BankMovementsDocumentsHandlers extends Resource {
 
   #download = withRest<typeof downloadRoute>(
     withPermission<typeof downloadRoute>(async ({ context, caller }) => {
-      const { parentId: movementId, id: documentId } = childParams.schema.parse(
+      const { parentId: journalEntryId, id: fileId } = childParams.schema.parse(
         context.req.param(),
       );
-      const result = await service({ context, caller, movementId }).read({ documentId });
+      const result = await service({ context, caller, journalEntryId }).read({
+        fileId,
+      });
       if (result.status === "error") {
-        return failure({ context, err: result.err, fallback: "Failed to read the receipt" });
+        return failure({
+          context,
+          err: result.err,
+          fallback: "Failed to read the file",
+        });
       }
 
       const {
         bytes,
-        document: { contentType, fileName },
+        file: { contentType, fileName },
       } = result.result;
-      const extension = MOVEMENT_DOCUMENT_EXTENSIONS[contentType];
+      const extension = ATTACHMENT_EXTENSIONS[contentType];
       const name = fileName.toLowerCase().endsWith(`.${extension}`)
         ? fileName
         : `${fileName}.${extension}`;

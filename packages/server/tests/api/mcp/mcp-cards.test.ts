@@ -2,8 +2,13 @@ import { afterAll, beforeAll, describe, expect, spyOn, test } from "bun:test";
 import { Hono } from "hono";
 import { type DbInstance, openDb } from "@usenullish/nullish-db";
 import type { TriggerJobs } from "@usenullish/nullish-schema/jobs";
-import { AccountType, DbSchema, type PostgresDbInstance } from "@usenullish/nullish-schema/db";
-import { eq } from "drizzle-orm";
+import {
+  AccountType,
+  DbSchema,
+  type PostgresDbInstance,
+  SystemAccountPurpose,
+} from "@usenullish/nullish-schema/db";
+import { and, eq } from "drizzle-orm";
 import { McpHandler } from "../../../src/api/mcp/mcp";
 import { TestStorage } from "../resources/_test-workers";
 import {
@@ -24,6 +29,7 @@ interface ToolCallResponse<T> {
 
 const periods = DbSchema.Ledger.Periods.PeriodsSchema;
 const postings = DbSchema.Ledger.Journal.PostingsSchema;
+const systemAccounts = DbSchema.Ledger.SystemAccounts.SystemAccountsSchema;
 
 const LIST_QUERY = { limit: 50, offset: 0, sort: "bookedOn", direction: "asc" };
 
@@ -108,7 +114,7 @@ describe("MCP: credit card expenses", () => {
     await instance.close();
   });
 
-  test("creates a card, imports its transactions, attaches a receipt and books the expense", async () => {
+  test("creates a card, imports its transactions, enters the invoice of one and settles it", async () => {
     // 1. The card, on a liability account.
     const created = await callTool<{ bankRelation: { id: string; cardLast4: string } }>(
       "create_bank_relation",
@@ -176,55 +182,100 @@ describe("MCP: credit card expenses", () => {
     ]);
     const hotelId = missing.result?.data[0]?.id ?? "";
 
-    // 4. The receipt of the hotel.
-    const attached = await callTool<{ document: { id: string; fileName: string; size: number } }>(
-      "attach_bank_movement_document",
-      {
-        movementId: hotelId,
-        values: { fileName: "hotel.pdf", contentType: "application/pdf", content: PDF },
+    // 4. The invoice of the hotel, in euros: entered as a purchase already paid, with its file.
+    const [creditor] = await db
+      .select({ accountId: systemAccounts.accountId })
+      .from(systemAccounts)
+      .where(
+        and(
+          eq(systemAccounts.organizationId, organizationId),
+          eq(systemAccounts.purpose, SystemAccountPurpose.CREDITOR),
+        ),
+      );
+    const clearingAccountId = creditor?.accountId ?? "";
+
+    const purchase = await callTool<{
+      purchase: { id: string; journalEntryId: string };
+      files: { id: string; fileName: string; size: number }[];
+    }>("create_purchase", {
+      organizationId,
+      values: {
+        supplier: "Hotel Example Berlin",
+        issuedOn: { __date__: "2026-11-02" },
+        paid: true,
+        amount: { __bigint__: "12000" },
+        currency: "EUR",
+        exchangeRate: 0.95,
+        expenseAccountId,
+        clearingAccountId,
+        file: {
+          fileName: "hotel.pdf",
+          contentType: "application/pdf",
+          content: PDF,
+        },
       },
+    });
+    expect(purchase.isError).toBe(false);
+    expect(purchase.result?.files).toMatchObject([{ fileName: "hotel.pdf", size: 22 }]);
+    const purchaseId = purchase.result?.purchase.id ?? "";
+
+    // 5. Its payment is the transaction of the card: the movement is booked against the purchase.
+    const candidates = await callTool<{ data: { movement: { id: string } }[] }>(
+      "list_movement_matches",
+      { organizationId, id: purchaseId },
     );
-    expect(attached.isError).toBe(false);
-    expect(attached.result?.document).toMatchObject({ fileName: "hotel.pdf", size: 22 });
+    expect(candidates.result?.data.map(({ movement }) => movement.id)).toEqual([hotelId]);
 
-    expect(
-      (await listMissing()).result?.data.map(({ counterpartyName }) => counterpartyName),
-    ).toEqual(["SBB Mobile"]);
-
-    const read = await callTool<{ content: string; document: { contentType: string } }>(
-      "get_bank_movement_document",
-      { movementId: hotelId, id: attached.result?.document.id },
-    );
-    expect(read.result?.content).toBe(PDF);
-    expect(read.result?.document.contentType).toBe("application/pdf");
-
-    // 5. The expense, booked between the expense account and the liability of the card.
     const reconciled = await callTool<{ bankMovement: { status: string } }>(
       "reconcile_bank_movement",
       {
         id: hotelId,
-        values: { type: "account", accountId: expenseAccountId, description: "Hotel Berlin" },
+        values: { type: "purchases", purchases: [{ purchaseId }] },
       },
     );
     expect(reconciled.isError).toBe(false);
     expect(reconciled.result?.bankMovement.status).toBe("reconciled");
 
+    expect(
+      (await listMissing()).result?.data.map(({ counterpartyName }) => counterpartyName),
+    ).toEqual(["SBB Mobile"]);
+
+    // The expense once, in euros, and what the card owes in francs.
     const booked = await db
-      .select({ accountId: postings.accountId, debit: postings.debit, credit: postings.credit })
+      .select({
+        accountId: postings.accountId,
+        debit: postings.debit,
+        credit: postings.credit,
+        currency: postings.currency,
+      })
       .from(postings)
       .where(eq(postings.organizationId, organizationId));
 
-    expect(booked.toSorted((a, b) => Number(b.debit - a.debit))).toEqual([
-      { accountId: expenseAccountId, debit: 11400n, credit: 0n },
-      { accountId: liabilityAccountId, debit: 0n, credit: 11400n },
-    ]);
+    const balance = (accountId: string, currency: string) =>
+      booked
+        .filter((posting) => posting.accountId === accountId && posting.currency === currency)
+        .reduce((sum, { debit, credit }) => sum + debit - credit, 0n);
 
-    // The receipt stays with the movement once it is booked.
-    const documents = await callTool<{ data: { fileName: string }[] }>(
-      "list_bank_movement_documents",
-      { movementId: hotelId },
+    expect(balance(expenseAccountId, "EUR")).toBe(12000n);
+    expect(balance(clearingAccountId, "EUR")).toBe(0n);
+    expect(balance(liabilityAccountId, "CHF")).toBe(-11400n);
+
+    // The invoice stays with the booking of the purchase.
+    const files = await callTool<{ data: { id: string; fileName: string }[] }>(
+      "list_journal_entry_files",
+      { journalEntryId: purchase.result?.purchase.journalEntryId },
     );
-    expect(documents.result?.data).toMatchObject([{ fileName: "hotel.pdf" }]);
+    expect(files.result?.data).toMatchObject([{ fileName: "hotel.pdf" }]);
+
+    const read = await callTool<{
+      content: string;
+      file: { contentType: string };
+    }>("get_journal_entry_file", {
+      journalEntryId: purchase.result?.purchase.journalEntryId,
+      id: files.result?.data[0]?.id,
+    });
+    expect(read.result?.content).toBe(PDF);
+    expect(read.result?.file.contentType).toBe("application/pdf");
   });
 
   test("refuses a card on an asset account", async () => {
@@ -251,8 +302,8 @@ describe("MCP: credit card expenses", () => {
   test("refuses a file which is not a receipt", async () => {
     const log = spyOn(console, "error").mockImplementation(() => {});
     try {
-      const attached = await callTool("attach_bank_movement_document", {
-        movementId: crypto.randomUUID(),
+      const attached = await callTool("attach_journal_entry_file", {
+        journalEntryId: crypto.randomUUID(),
         values: {
           fileName: "page.pdf",
           contentType: "application/pdf",

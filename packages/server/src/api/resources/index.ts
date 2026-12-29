@@ -90,7 +90,8 @@ import { BankRelationsHandlers } from "./_organizations+bank-relations";
 import { OrganizationContactsHandlers } from "./_organizations+contacts";
 import { BankRelationsSyncHandlers } from "./_bank-relations+sync";
 import { BankRelationsCardImportHandlers } from "./_bank-relations+card-import";
-import { BankMovementsDocumentsHandlers } from "./_bank-movements+documents";
+import { JournalFilesHandlers } from "./_journal+files";
+import { PurchasesHandlers } from "./_purchases";
 import { BankRelationsStatementsImportHandlers } from "./_bank-relations+statements+import";
 import { BankRelationsStatementsPreviewHandlers } from "./_bank-relations+statements+preview";
 import { BankRelationSummariesHandlers } from "./_organizations+bank-relation-summaries";
@@ -227,7 +228,8 @@ const RESOURCES = [
   BankRelationsHandlers,
   BankRelationsSyncHandlers,
   BankRelationsCardImportHandlers,
-  BankMovementsDocumentsHandlers,
+  JournalFilesHandlers,
+  PurchasesHandlers,
   BankRelationsStatementsImportHandlers,
   BankRelationsStatementsPreviewHandlers,
   BankRelationSummariesHandlers,

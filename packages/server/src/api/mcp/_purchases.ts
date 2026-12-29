@@ -1,13 +1,12 @@
 import type { DbStoreInitArgs } from "@usenullish/nullish-engine";
-import { PurchasesService, SettlePurchasesService } from "@usenullish/nullish-engine/billing";
-import { encodeWithCodecs, type Result } from "@usenullish/nullish-common";
-import { MOVEMENT_DOCUMENT_CONTENT_TYPES } from "@usenullish/nullish-schema/db";
-import { ApiSchema, encodeBankMovementResponse } from "@usenullish/nullish-schema/server";
+import { PurchasesService } from "@usenullish/nullish-engine/billing";
+import { encodeWithCodecs } from "@usenullish/nullish-common";
+import { ATTACHMENT_CONTENT_TYPES } from "@usenullish/nullish-schema/db";
+import { ApiSchema } from "@usenullish/nullish-schema/server";
 import type { Storage } from "@usenullish/nullish-storage";
 import * as z from "zod";
 import { toJsonSchema } from "../types/json-response";
 import {
-  DELETE_TOOL,
   DESTRUCTIVE_TOOL,
   READ_ONLY_TOOL,
   WRITE_TOOL,
@@ -24,7 +23,10 @@ const purchaseId = Api.PurchaseSchema.shape.id;
 const movementId = ApiSchema.BankMovements.BankMovementSchema.shape.id;
 
 const MODEL =
-  "A purchase is what the organization owes for something it bought: the invoice of a supplier, or an expense already paid (paid: true), e.g. a restaurant bill paid by card. Entering it books the expense once, on the date of the document, against a clearing account. It stays open until the bank, wallet or card movements which pay it settle it (settle_purchases), which books nothing on the expense again.";
+  "A purchase is what the organization owes for something it bought: the invoice of a supplier, or an expense already paid (paid: true), e.g. a restaurant bill paid by card. Entering it books the expense once, on the date of the document, against a clearing account. It stays open until the bank, wallet or card movements which pay it settle it (reconcile_bank_movement with type purchases), which books nothing on the expense again.";
+
+const REASONS =
+  "with the reasons: reference (the payment reference of the purchase is in the movement), amount (what remains due is what the movement paid; between two currencies, about the same at the exchange rate of the purchase), date and supplier. certain is true for the only one which matches by its exact amount together with the reference or the date";
 
 export class McpToolsPurchases extends McpTools<PurchasesArgs> {
   private constructor(args: McpToolsInitArgs<PurchasesArgs>) {
@@ -38,16 +40,14 @@ export class McpToolsPurchases extends McpTools<PurchasesArgs> {
   override registerReadOnlyTools() {
     this.#registerListPurchases();
     this.#registerGetPurchase();
-    this.#registerGetPurchaseFile();
-    this.#registerMatchPurchases();
+    this.#registerListPurchaseMatches();
+    this.#registerListMovementMatches();
   }
 
   override registerWriteTools() {
     this.#registerCreatePurchase();
+    this.#registerUpdatePurchase();
     this.#registerVoidPurchase();
-    this.#registerAttachPurchaseFile();
-    this.#registerDeletePurchaseFile();
-    this.#registerSettlePurchases();
   }
 
   #service(id: z.infer<typeof organizationId>): PurchasesService {
@@ -64,13 +64,15 @@ export class McpToolsPurchases extends McpTools<PurchasesArgs> {
       description: `${MODEL} Returns the purchases of an organization with what remains due, their files and the movements which paid them. With status open, the inbox: with paid true the expenses which wait for their card or bank movement, with paid false the invoices to pay, see dueOn.`,
       inputSchema: z.strictObject({
         organizationId,
-        filters: Api.ListPurchasesRequestSchema.optional(),
+        filters: Api.GetPurchasesFiltersSchema.optional(),
       }),
-      outputSchema: toJsonSchema(Api.ListPurchasesResponseSchema),
+      outputSchema: toJsonSchema(Api.GetPurchasesResponseSchema),
       fn: async ({ organizationId: id, filters }) => {
         const result = await this.#service(id).list(filters);
 
-        return this.mapResult(result, (purchases) => ({ data: purchases.map(this.#summary) }));
+        return this.mapResult(result, (purchases) => ({
+          data: purchases.map(this.#summary),
+        }));
       },
     });
   }
@@ -79,7 +81,8 @@ export class McpToolsPurchases extends McpTools<PurchasesArgs> {
     this.registerTool({
       title: "get_purchase",
       annotations: READ_ONLY_TOOL,
-      description: "Returns a purchase with what remains due, its files and its settlements.",
+      description:
+        "Returns a purchase with what remains due, its settlements and its files. The files are those of its journal entry (journalEntryId): read, add or remove one with get_journal_entry_file, attach_journal_entry_file and delete_journal_entry_file.",
       inputSchema: z.strictObject({ organizationId, id: purchaseId }),
       outputSchema: toJsonSchema(Api.PurchaseSummarySchema),
       fn: async ({ organizationId: orgId, id }) => {
@@ -94,11 +97,40 @@ export class McpToolsPurchases extends McpTools<PurchasesArgs> {
     this.registerTool({
       title: "create_purchase",
       annotations: WRITE_TOOL,
-      description: `${MODEL} Enters a purchase and books it: debit expenseAccountId with its vatRateId (see list_vat_rates), credit the clearing account. The amount includes VAT. Give the file of the invoice or the receipt with it, encoded in base64 (${MOVEMENT_DOCUMENT_CONTENT_TYPES.join(", ")}, 5 MB at most). With paid true, the clearing account is the system account expense_clearing, otherwise creditor, unless clearingAccountId is given. Give paymentReference (QR or creditor reference, IBAN, wallet address) when the document shows one: it finds the payment. A purchase in another currency than the base currency needs its exchangeRate. If the card or bank movement which paid it is already imported, settle it right away, see list_purchase_matches.`,
-      inputSchema: z.strictObject({ organizationId, values: Api.CreatePurchaseRequestSchema }),
+      description: `${MODEL} Enters a purchase and books it: debit expenseAccountId with its vatRateId (see list_vat_rates), credit the clearing account. The amount includes VAT. Give the file of the invoice or the receipt with it, encoded in base64 (${ATTACHMENT_CONTENT_TYPES.join(", ")}, 5 MB at most). With paid true, the clearing account is the system account expense_clearing, otherwise creditor, unless clearingAccountId is given. Give paymentReference (QR or creditor reference, IBAN, wallet address) when the document shows one: it finds the payment. A purchase in another currency than the base currency keeps its own currency and needs its exchangeRate on the date of the document. If the card or bank movement which paid it is already imported, settle it right away, see list_movement_matches.`,
+      inputSchema: z.strictObject({
+        organizationId,
+        values: Api.CreatePurchaseRequestSchema,
+      }),
       outputSchema: toJsonSchema(Api.PurchaseSummarySchema),
       fn: async ({ organizationId: id, values: { dueOn, ...values } }) => {
-        const result = await this.#service(id).create({ ...values, dueOn: dueOn ?? undefined });
+        const result = await this.#service(id).create({
+          ...values,
+          dueOn: dueOn ?? undefined,
+        });
+
+        return this.mapResult(result, this.#summary);
+      },
+    });
+  }
+
+  #registerUpdatePurchase() {
+    this.registerTool({
+      title: "update_purchase",
+      annotations: DESTRUCTIVE_TOOL,
+      description:
+        "Corrects a purchase, and its booking with it: the same journal entry is corrected, nothing is reversed. Give only what changes, e.g. the amount when the card was charged more than the receipt because of a tip, another expense account or VAT rate, the date, or paid to move it between the invoices to pay and the expenses already paid. Once a movement has paid a part of it, its currency, its exchange rate and its clearing account no longer change and its amount does not go below what was paid. A void purchase cannot be corrected.",
+      inputSchema: z.strictObject({
+        organizationId,
+        id: purchaseId,
+        values: Api.UpdatePurchaseRequestSchema,
+      }),
+      outputSchema: toJsonSchema(Api.PurchaseSummarySchema),
+      fn: async ({ organizationId: orgId, id, values }) => {
+        const result = await this.#service(orgId).update({
+          purchaseId: id,
+          values,
+        });
 
         return this.mapResult(result, this.#summary);
       },
@@ -110,135 +142,57 @@ export class McpToolsPurchases extends McpTools<PurchasesArgs> {
       title: "void_purchase",
       annotations: DESTRUCTIVE_TOOL,
       description:
-        "Voids an open purchase which no movement has paid yet and reverses its booking, e.g. when it was entered twice or with a wrong amount. To correct a purchase, void it and enter it again. It cannot be undone.",
+        "Voids a purchase which no movement has paid yet and reverses its booking, e.g. when it was entered twice. Its files are kept. To correct a purchase, use update_purchase instead. It cannot be undone.",
       inputSchema: z.strictObject({ organizationId, id: purchaseId }),
-      outputSchema: toJsonSchema(Api.PurchaseResponseSchema),
+      outputSchema: toJsonSchema(Api.PurchaseSummarySchema),
       fn: async ({ organizationId: orgId, id }) => {
         const result = await this.#service(orgId).void({ purchaseId: id });
 
-        return this.mapResult(result, (purchase) => ({
-          purchase: encodeWithCodecs({ schema: Api.PurchaseSchema, value: purchase }),
-        }));
+        return this.mapResult(result, this.#summary);
       },
     });
   }
 
-  #registerAttachPurchaseFile() {
-    this.registerTool({
-      title: "attach_purchase_file",
-      annotations: WRITE_TOOL,
-      description: `Adds a file to a purchase, e.g. a second page or the proof of payment, encoded in base64 (${MOVEMENT_DOCUMENT_CONTENT_TYPES.join(", ")}, 5 MB at most). The same file cannot be added twice.`,
-      inputSchema: z.strictObject({
-        organizationId,
-        purchaseId,
-        values: Api.PurchaseFileRequestSchema,
-      }),
-      outputSchema: toJsonSchema(Api.PurchaseFileResponseSchema),
-      fn: async ({ organizationId: orgId, purchaseId: id, values }) => {
-        const result = await this.#service(orgId).attachFile({ purchaseId: id, file: values });
-
-        return this.mapResult(result, (file) => ({
-          file: encodeWithCodecs({ schema: Api.PurchaseFileSchema, value: file }),
-        }));
-      },
-    });
-  }
-
-  #registerGetPurchaseFile() {
-    this.registerTool({
-      title: "get_purchase_file",
-      annotations: READ_ONLY_TOOL,
-      description: "Returns a file of a purchase with its content, encoded in base64.",
-      inputSchema: z.strictObject({
-        organizationId,
-        purchaseId,
-        id: Api.PurchaseFileSchema.shape.id,
-      }),
-      outputSchema: toJsonSchema(Api.PurchaseFileContentResponseSchema),
-      fn: async ({
-        organizationId: orgId,
-        purchaseId: parentId,
-        id,
-      }): Promise<Result<z.input<typeof Api.PurchaseFileContentResponseSchema>>> => {
-        const result = await this.#service(orgId).readFile({ purchaseId: parentId, fileId: id });
-
-        if (result.status === "error") {
-          return result;
-        }
-
-        const { file, stream } = result.result;
-        const bytes = new Uint8Array(await new Response(stream).arrayBuffer());
-
-        return {
-          status: "success",
-          result: {
-            file: encodeWithCodecs({ schema: Api.PurchaseFileSchema, value: file }),
-            content: bytes.toBase64(),
-          },
-        };
-      },
-    });
-  }
-
-  #registerDeletePurchaseFile() {
-    this.registerTool({
-      title: "delete_purchase_file",
-      annotations: DELETE_TOOL,
-      description: "Removes a file from a purchase and deletes it. It cannot be undone.",
-      inputSchema: z.strictObject({
-        organizationId,
-        purchaseId,
-        id: Api.PurchaseFileSchema.shape.id,
-      }),
-      outputSchema: toJsonSchema(Api.PurchaseFileResponseSchema),
-      fn: async ({ organizationId: orgId, purchaseId: parentId, id }) => {
-        const result = await this.#service(orgId).removeFile({ purchaseId: parentId, fileId: id });
-
-        return this.mapResult(result, (file) => ({
-          file: encodeWithCodecs({ schema: Api.PurchaseFileSchema, value: file }),
-        }));
-      },
-    });
-  }
-
-  #registerMatchPurchases() {
+  #registerListPurchaseMatches() {
     this.registerTool({
       title: "list_purchase_matches",
       annotations: READ_ONLY_TOOL,
-      description:
-        "Returns the open purchases an unreconciled bank, wallet or card movement could pay, the likeliest first, with the reasons: reference (the payment reference of the purchase is in the movement), amount (what remains due is what the movement paid), date and supplier. certain is true for the only purchase which matches by amount together with the reference or the date: settle it with settle_purchases. Otherwise ask the user, or settle nothing. Use it after importing the movements of a card, a wallet or a bank account, for each movement of money out.",
+      description: `Returns the open purchases an unreconciled bank, wallet or card movement could pay, the likeliest first, ${REASONS}: settle it with reconcile_bank_movement, type purchases. Otherwise ask the user, or settle nothing. A purchase proposed by supplier and date only was probably paid with a tip or a fee: see the difference in reconcile_bank_movement. Use it after importing the movements of a card, a wallet or a bank account, for each movement of money out.`,
       inputSchema: z.strictObject({ organizationId, movementId }),
-      outputSchema: toJsonSchema(Api.PurchaseMatchesResponseSchema),
+      outputSchema: toJsonSchema(Api.GetPurchaseMatchesResponseSchema),
       fn: async ({ organizationId: orgId, movementId: id }) => {
-        const result = await this.#service(orgId).match({ movementId: id });
+        const result = await this.#service(orgId).matchPurchases({
+          movementId: id,
+        });
 
         return this.mapResult(result, (matches) =>
-          encodeWithCodecs({ schema: Api.PurchaseMatchesResponseSchema, value: { data: matches } }),
+          encodeWithCodecs({
+            schema: Api.GetPurchaseMatchesResponseSchema,
+            value: { data: matches },
+          }),
         );
       },
     });
   }
 
-  #registerSettlePurchases() {
+  #registerListMovementMatches() {
     this.registerTool({
-      title: "settle_purchases",
-      annotations: DESTRUCTIVE_TOOL,
-      description:
-        "Settles one or several open purchases with the unreconciled movement which paid them, and reconciles the movement: it is booked between the ledger account of its bank relation and the clearing account of the purchases. The purchases must take the whole movement, in its currency: one movement can pay several invoices, and an invoice can be paid in parts with amount. A movement which paid more or less than a purchase, e.g. with a tip, is refused: void the purchase and enter it again with what was paid. An invoice to pay and an expense already paid cannot share a movement. A movement in another currency than the base currency needs its exchangeRate. It cannot be undone.",
-      inputSchema: z.strictObject({ movementId, values: Api.SettlePurchasesRequestSchema }),
-      outputSchema: toJsonSchema(
-        ApiSchema.BankMovementsReconcile.ReconcileBankMovementResponseSchema,
-      ),
-      fn: async ({ movementId: id, values }) => {
-        const { storage: _storage, ...args } = this._args;
+      title: "list_movement_matches",
+      annotations: READ_ONLY_TOOL,
+      description: `Returns the unreconciled bank, wallet or card movements which could pay an open purchase, the likeliest first, ${REASONS}: settle the purchase with it, with reconcile_bank_movement, type purchases. Use it right after entering a purchase, in case its payment is already imported.`,
+      inputSchema: z.strictObject({ organizationId, id: purchaseId }),
+      outputSchema: toJsonSchema(Api.GetMovementMatchesResponseSchema),
+      fn: async ({ organizationId: orgId, id }) => {
+        const result = await this.#service(orgId).matchMovements({
+          purchaseId: id,
+        });
 
-        const result = await SettlePurchasesService.create({ ...args, movementId: id }).settle(
-          values,
+        return this.mapResult(result, (matches) =>
+          encodeWithCodecs({
+            schema: Api.GetMovementMatchesResponseSchema,
+            value: { data: matches },
+          }),
         );
-
-        return this.mapResult(result, (bankMovement) => ({
-          bankMovement: encodeBankMovementResponse(bankMovement),
-        }));
       },
     });
   }
