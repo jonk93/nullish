@@ -1001,7 +1001,9 @@
       "preview_new": "{new} neu",
       "preview_new_since": "{new} neu seit {date}",
       "preview_existing": "{existing} bereits importiert",
-      "preview_already_imported": "Bereits importiert"
+      "preview_already_imported": "Bereits importiert",
+      "account_shared": "Dieses Konto ist bereits das Buchhaltungskonto von «{name}».",
+      "wallet_address_format": "0x gefolgt von 40 Zeichen (0–9, a–f)"
     },
     "toast": {
       "create_success": "Das Bankkonto wurde erstellt.",

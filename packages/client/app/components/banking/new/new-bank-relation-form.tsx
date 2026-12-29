@@ -1,3 +1,4 @@
+import type { Api } from "@usenullish/nullish-schema/server";
 import { Button } from "~/ui/components/button";
 import { Field, FieldGroup } from "~/ui/components/field";
 import { BankRelationFields } from "~/components/banking/form/bank-relation-fields";
@@ -9,9 +10,11 @@ import { testIds } from "~/kit/tests/test-ids.constants";
 export const NewBankRelationForm = ({
   onAction,
   pending,
+  bankRelations,
 }: {
   onAction: (payload: FormData) => void;
   pending: boolean;
+  bankRelations: Api["BankRelations"]["Client"]["GetBankRelationsResponse"]["data"];
 }) => {
   const { i18n } = useI18n();
 
@@ -20,7 +23,7 @@ export const NewBankRelationForm = ({
       <FieldGroup>
         <h1 className="text-xs font-medium">{i18n.bank_relations.text.create_title}</h1>
 
-        <BankRelationFields />
+        <BankRelationFields bankRelations={bankRelations} />
 
         <Field>
           <Button type="submit" disabled={pending} {...testId(testIds.bankRelations.create)}>

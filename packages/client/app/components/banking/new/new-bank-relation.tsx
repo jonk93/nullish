@@ -13,8 +13,10 @@ type CreatedBankRelation = Api["BankRelations"]["Client"]["CreateBankRelationRes
 
 export const NewBankRelation = ({
   organizationId,
+  bankRelations,
 }: {
   organizationId: Api["Organizations"]["Client"]["Organization"]["id"];
+  bankRelations: Api["BankRelations"]["Client"]["GetBankRelationsResponse"]["data"];
 }) => {
   const { i18n } = useI18n();
   const { notifySuccess } = useNotify();
@@ -51,5 +53,7 @@ export const NewBankRelation = ({
     );
   }
 
-  return <NewBankRelationForm onAction={onAction} pending={pending} />;
+  return (
+    <NewBankRelationForm onAction={onAction} pending={pending} bankRelations={bankRelations} />
+  );
 };

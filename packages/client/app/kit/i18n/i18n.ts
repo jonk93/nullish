@@ -883,6 +883,8 @@ const I18nBank_relationsSchema = z.strictObject({
     wallet_savings: z.string(),
   }),
   text: z.strictObject({
+    account_shared: z.string(),
+    wallet_address_format: z.string(),
     details: z.string(),
     create_title: z.string(),
     edit_title: z.string(),

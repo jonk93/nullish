@@ -1001,7 +1001,9 @@
       "preview_new": "{new} new",
       "preview_new_since": "{new} new since {date}",
       "preview_existing": "{existing} already imported",
-      "preview_already_imported": "Already imported"
+      "preview_already_imported": "Already imported",
+      "account_shared": "This account is already the ledger account of \"{name}\".",
+      "wallet_address_format": "0x followed by 40 characters (0–9, a–f)"
     },
     "toast": {
       "create_success": "The bank account is created.",

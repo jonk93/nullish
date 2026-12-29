@@ -1,3 +1,5 @@
+import type { Route } from "./+types/orgs.$org-id.banking.new";
+import { BankRelationsServer } from "~/context/server/bank-relations.server";
 import { useOrganization } from "~/context/contexts/organization.context";
 import { NewBankRelation } from "~/components/banking/new/new-bank-relation";
 import type { RouteHandle } from "~/kit/router/route-handle";
@@ -11,10 +13,18 @@ export const handle: RouteHandle = {
   },
 };
 
-const NewBankRelationPage = () => {
+export const loader = async (args: Route.LoaderArgs) => {
+  const bankRelations = await BankRelationsServer.create().listAllBankRelations(args);
+
+  return { bankRelations: bankRelations?.data ?? [] };
+};
+
+const NewBankRelationPage = ({ loaderData }: Route.ComponentProps) => {
   const { id: organizationId } = useOrganization();
 
-  return <NewBankRelation organizationId={organizationId} />;
+  return (
+    <NewBankRelation organizationId={organizationId} bankRelations={loaderData.bankRelations} />
+  );
 };
 
 // /orgs/:orgId/banking/new

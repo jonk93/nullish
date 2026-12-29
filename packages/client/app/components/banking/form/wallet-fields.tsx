@@ -49,6 +49,10 @@ export const WalletFields = ({
           defaultValue={bankRelation?.walletAddress ?? ""}
           placeholder="0x…"
           pattern="\s*0x[0-9a-fA-F]{40}\s*"
+          title={i18n.bank_relations.text.wallet_address_format}
+          autoComplete="off"
+          data-1p-ignore
+          data-lpignore="true"
           required
           {...testId(testIds.bankRelations.walletAddress)}
         />

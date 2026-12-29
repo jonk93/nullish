@@ -12,9 +12,11 @@ import { BankingPath } from "~/navigation";
 
 export const BankRelationEdit = ({
   bankRelation,
+  bankRelations,
   organizationId,
 }: {
   bankRelation: Api["BankRelations"]["Client"]["BankRelation"];
+  bankRelations: Api["BankRelations"]["Client"]["GetBankRelationsResponse"]["data"];
   organizationId: Api["Organizations"]["Client"]["Organization"]["id"];
 }) => {
   const { i18n } = useI18n();
@@ -49,5 +51,12 @@ export const BankRelationEdit = ({
     INIT_FORM_STATE,
   );
 
-  return <BankRelationEditForm onAction={onAction} pending={pending} bankRelation={bankRelation} />;
+  return (
+    <BankRelationEditForm
+      onAction={onAction}
+      pending={pending}
+      bankRelation={bankRelation}
+      bankRelations={bankRelations}
+    />
+  );
 };

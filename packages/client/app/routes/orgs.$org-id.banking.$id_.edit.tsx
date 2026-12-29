@@ -17,18 +17,30 @@ export const handle: RouteHandle = {
 };
 
 export const loader = async (args: Route.LoaderArgs) => {
-  return BankRelationsServer.create().getBankRelation(args);
+  const server = BankRelationsServer.create();
+  const [bankRelation, bankRelations] = await Promise.all([
+    server.getBankRelation(args),
+    server.listAllBankRelations(args),
+  ]);
+
+  return { bankRelation: bankRelation?.bankRelation, bankRelations: bankRelations?.data ?? [] };
 };
 
 const BankRelationPage = ({ loaderData }: Route.ComponentProps) => {
   const { id: organizationId } = useOrganization();
-  const { bankRelation } = loaderData ?? { bankRelation: undefined };
+  const { bankRelation, bankRelations } = loaderData;
 
   if (isNullish(bankRelation)) {
     return <Navigate to={`/orgs/${organizationId}`} replace />;
   }
 
-  return <BankRelationEdit organizationId={organizationId} bankRelation={bankRelation} />;
+  return (
+    <BankRelationEdit
+      organizationId={organizationId}
+      bankRelation={bankRelation}
+      bankRelations={bankRelations}
+    />
+  );
 };
 
 // /orgs/:orgId/banking/:id/edit

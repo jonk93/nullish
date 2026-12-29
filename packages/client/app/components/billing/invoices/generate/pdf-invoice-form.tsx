@@ -4,6 +4,7 @@ import {
   InvoiceStatus,
   isPaymentWallet,
   toWalletAmount,
+  WALLET_CURRENCY,
 } from "@usenullish/nullish-schema/db";
 import type { Api } from "@usenullish/nullish-schema/server";
 import { PdfTemplateFields } from "~/components/core/pdf-template-fields";
@@ -60,7 +61,14 @@ export const PdfInvoiceForm = ({
         />
 
         {wallets.length > 0 && (
-          <InvoicePaymentAccountField name="walletRelationId" relations={wallets} />
+          <InvoicePaymentAccountField
+            name="walletRelationId"
+            relations={wallets}
+            // An invoice in ZCHF is paid to a wallet: with a single one there is nothing to choose.
+            preselectedId={
+              currency === WALLET_CURRENCY && wallets.length === 1 ? wallets[0]?.id : undefined
+            }
+          />
         )}
 
         <Field>

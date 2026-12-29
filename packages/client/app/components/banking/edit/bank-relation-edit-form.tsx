@@ -9,10 +9,12 @@ export const BankRelationEditForm = ({
   onAction,
   pending,
   bankRelation,
+  bankRelations,
 }: {
   onAction: (payload: FormData) => void;
   pending: boolean;
   bankRelation: Api["BankRelations"]["Client"]["BankRelation"];
+  bankRelations: Api["BankRelations"]["Client"]["GetBankRelationsResponse"]["data"];
 }) => {
   const { i18n } = useI18n();
 
@@ -23,7 +25,7 @@ export const BankRelationEditForm = ({
       <FieldGroup>
         <h1 className="text-xs font-medium">{i18n.bank_relations.text.edit_title}</h1>
 
-        <BankRelationFields bankRelation={bankRelation} />
+        <BankRelationFields bankRelation={bankRelation} bankRelations={bankRelations} />
 
         <Field>
           <Button type="submit" disabled={pending}>

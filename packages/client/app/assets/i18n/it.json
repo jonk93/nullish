@@ -1001,7 +1001,9 @@
       "preview_new": "{new} nuovi",
       "preview_new_since": "{new} nuovi dal {date}",
       "preview_existing": "{existing} già importati",
-      "preview_already_imported": "Già importato"
+      "preview_already_imported": "Già importato",
+      "account_shared": "Questo conto è già il conto contabile di «{name}».",
+      "wallet_address_format": "0x seguito da 40 caratteri (0–9, a–f)"
     },
     "toast": {
       "create_success": "Il conto bancario è stato creato.",

@@ -19,8 +19,10 @@ import {
 export const InvoicePaymentAccountField = ({
   name,
   relations,
+  preselectedId,
   testId: tid,
 }: {
+  preselectedId?: Api["BankRelations"]["Client"]["BankRelation"]["id"];
   name: "bankRelationId" | "walletRelationId";
   relations: Api["BankRelations"]["Client"]["GetBankRelationsResponse"]["data"];
   testId?: TestId;
@@ -29,7 +31,7 @@ export const InvoicePaymentAccountField = ({
   const id = useId();
   const billing = useOptionalBillingSettings();
   const client = useOptionalInvoiceClientBillingSettings();
-  const defaultId = client?.bankRelationId ?? billing?.bankRelationId;
+  const defaultId = preselectedId ?? client?.bankRelationId ?? billing?.bankRelationId;
   const wallet = name === "walletRelationId";
   const label = wallet ? i18n.invoices.label.wallet_relation : i18n.invoices.label.bank_relation;
   const items = [
