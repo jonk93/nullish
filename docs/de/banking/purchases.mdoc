@@ -34,7 +34,8 @@ Die Rechnung oder der Beleg ist ein PDF oder ein Foto (JPEG, PNG, WebP, HEIC) bi
 Im **Abgleich** eines Bankkontos, eines Wallets oder einer Karte schlägt nullish vor, welchen Einkauf eine Bewegung bezahlt, nach Referenz, Betrag, Datum und Lieferant. Ein Einkauf zeigt auch die Bewegungen, die ihn bezahlen könnten. Nichts wird verbucht, bevor du bestätigst.
 
 - Eine Bewegung kann mehrere Rechnungen bezahlen, und eine Rechnung kann in Teilen bezahlt werden.
-- Zuerst die Transaktion importiert? **Beleg erfassen** auf der Bewegung legt den Einkauf daraus an und gleicht ihn gleich aus.
+- Zuerst die Transaktion importiert? **Beleg erfassen** auf der Bewegung legt den Einkauf daraus an. Ist **Mit dieser Bewegung bezahlen** angekreuzt, wird er in einem Schritt verbucht und ausgeglichen, dafür müssen Betrag und Währung übereinstimmen. Ohne die Option wird nur der Einkauf gespeichert, und du ordnest die Zahlung danach zu.
+- Mit **Einkäufe auswählen** auf einer Bewegung bestimmst du selbst, welche Einkäufe sie bezahlt, und siehst vor dem Verbuchen, was bei jedem offen bleibt.
 
 ## Differenzen
 
@@ -46,11 +47,11 @@ Bezahlt die Bewegung mehr oder weniger als der Einkauf, wählst du, was die Diff
 
 ## Andere Währungen
 
-Ein Einkauf behält die Währung seines Belegs, mit seinem Kurs. Er kann von einem Konto in einer anderen Währung bezahlt werden: ein Beleg in Euro, bezahlt mit einer Karte in Franken, zum Beispiel. Was die Zahlung mehr oder weniger wert ist als der Einkauf, wird als Kursgewinn oder -verlust verbucht.
+Ein Einkauf behält die Währung seines Belegs, mit seinem Kurs. Er kann von einem Konto in einer anderen Währung bezahlt werden: ein Beleg in Euro, bezahlt mit einer Karte in Franken, zum Beispiel. Du gibst an, wie viel vom Einkauf die Zahlung deckt, in der Währung des Einkaufs, auch wenn sie ihn ganz bezahlt. Was die Zahlung mehr oder weniger wert ist, wird als Kursgewinn oder -verlust verbucht und vor dem Bestätigen angezeigt.
 
 ## Korrigieren oder stornieren
 
-**Bearbeiten** korrigiert einen Einkauf und seine Buchung mit: Im Journal erscheint keine Stornobuchung. Sobald eine Bewegung einen Teil bezahlt hat, sind Währung und Art fix, und der Betrag kann nicht unter das Bezahlte sinken. Ein Einkauf, den noch keine Bewegung bezahlt hat, lässt sich stornieren: Die Buchung wird storniert, die Belege bleiben.
+**Bearbeiten** korrigiert einen Einkauf und seine Buchung mit: Im Journal erscheint keine Stornobuchung. Hat jemand den Einkauf inzwischen geändert, wird deine Änderung abgelehnt, und du beginnst mit dem aktuellen Stand neu. Sobald eine Bewegung einen Teil bezahlt hat, sind Währung und Art fix, und der Betrag kann nicht unter das Bezahlte sinken. Ein Einkauf, den noch keine Bewegung bezahlt hat, lässt sich stornieren: Die Buchung wird storniert, die Belege bleiben.
 
 ## Mit einem Assistenten
 

@@ -34,7 +34,8 @@ La facture ou le justificatif est un PDF ou une photo (JPEG, PNG, WebP, HEIC) de
 Dans le **rapprochement** d'un compte bancaire, d'un wallet ou d'une carte, nullish propose l'achat qu'un mouvement paie, par référence, montant, date et fournisseur. Un achat liste aussi les mouvements qui pourraient le payer. Rien n'est comptabilisé avant ta confirmation.
 
 - Un mouvement peut payer plusieurs factures, et une facture peut être payée en plusieurs fois.
-- La transaction d'abord ? **Saisir le justificatif** sur le mouvement crée l'achat à partir de celui-ci et le solde aussitôt.
+- La transaction d'abord ? **Saisir le justificatif** sur le mouvement crée l'achat à partir de celui-ci. Avec **Régler avec ce mouvement** coché, il est comptabilisé et soldé en une étape, ce qui demande le même montant et la même monnaie. Décoche l'option pour n'enregistrer que l'achat et attribuer le paiement ensuite.
+- **Choisir les achats** sur un mouvement te laisse désigner toi-même les achats qu'il paie et voir le solde restant de chacun avant de comptabiliser.
 
 ## Différences
 
@@ -46,11 +47,11 @@ Quand le mouvement paie plus ou moins que l'achat, tu choisis ce qu'est la diff�
 
 ## Autres monnaies
 
-Un achat garde la monnaie de son document, avec son cours. Il peut être payé depuis un compte dans une autre monnaie : un justificatif en euros payé avec une carte en francs, par exemple. Ce que le paiement vaut en plus ou en moins que l'achat est comptabilisé comme gain ou perte de change.
+Un achat garde la monnaie de son document, avec son cours. Il peut être payé depuis un compte dans une autre monnaie : un justificatif en euros payé avec une carte en francs, par exemple. Tu indiques quelle part de l'achat le paiement couvre, dans la monnaie de l'achat, même s'il le paie en entier. Ce que le paiement vaut en plus ou en moins est comptabilisé comme gain ou perte de change, affiché avant ta confirmation.
 
 ## Corriger ou annuler
 
-**Modifier** corrige un achat et son écriture avec lui : aucune extourne n'apparaît dans le journal. Dès qu'un mouvement a payé une partie, la monnaie et le type sont fixés et le montant ne peut pas descendre sous ce qui a été payé. Un achat qu'aucun mouvement n'a payé peut être annulé : son écriture est extournée, ses justificatifs restent.
+**Modifier** corrige un achat et son écriture avec lui : aucune extourne n'apparaît dans le journal. Si quelqu'un a modifié l'achat entre-temps, ta modification est refusée et tu repars de la version actuelle. Dès qu'un mouvement a payé une partie, la monnaie et le type sont fixés et le montant ne peut pas descendre sous ce qui a été payé. Un achat qu'aucun mouvement n'a payé peut être annulé : son écriture est extournée, ses justificatifs restent.
 
 ## Avec un assistant
 

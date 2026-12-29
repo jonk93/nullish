@@ -34,7 +34,8 @@ The invoice or the receipt is a PDF or a photo (JPEG, PNG, WebP, HEIC) of at mos
 On the **Reconcile** screen of a bank account, a wallet or a card, nullish proposes the purchase a movement pays, by reference, amount, date and supplier. A purchase also lists the movements which could pay it. Nothing is booked before you confirm.
 
 - One movement can pay several invoices, and an invoice can be paid in several parts.
-- Entered a transaction first? **Enter the receipt** on the movement creates the purchase from it and settles it right away.
+- Entered a transaction first? **Enter the receipt** on the movement creates the purchase from it. With **Settle with this movement** ticked, it is booked and settled in one step, which needs the same amount and currency. Clear the option to save the purchase alone and allocate the payment afterwards.
+- **Choose purchases** on a movement lets you pick the purchases it pays yourself and see the balance left on each before you book.
 
 ## Differences
 
@@ -46,11 +47,11 @@ When the movement pays more or less than the purchase, you choose what the diffe
 
 ## Other currencies
 
-A purchase keeps the currency of its document, with its exchange rate. It can be paid from an account in another currency: a receipt in euros paid with a card in francs, for example. What the payment is worth more or less than the purchase is booked as an exchange gain or loss.
+A purchase keeps the currency of its document, with its exchange rate. It can be paid from an account in another currency: a receipt in euros paid with a card in francs, for example. You state how much of the purchase the payment covers, in the currency of the purchase, also when it pays it in full. What the payment is worth more or less than that is booked as an exchange gain or loss, shown before you confirm.
 
 ## Correct or void
 
-**Edit** corrects a purchase and its booking with it: no reversal appears in the journal. Once a movement has paid a part, the currency and the kind are fixed and the amount cannot go below what was paid. A purchase which no movement has paid can be voided, which reverses its booking and keeps its files.
+**Edit** corrects a purchase and its booking with it: no reversal appears in the journal. If someone changed the purchase in the meantime, your edit is refused and you start again from the current version. Once a movement has paid a part, the currency and the kind are fixed and the amount cannot go below what was paid. A purchase which no movement has paid can be voided, which reverses its booking and keeps its files.
 
 ## With an assistant
 
