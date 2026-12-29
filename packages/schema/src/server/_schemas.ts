@@ -77,6 +77,8 @@ import * as DocumentTemplatesSchema from "./api/document-templates";
 import * as TemplateContentsSchema from "./api/document-templates+contents";
 import * as BankRelationsSchema from "./api/bank-relations";
 import * as BankRelationsSyncSchema from "./api/bank-relations+sync";
+import * as BankRelationsCardImportSchema from "./api/bank-relations+card-import";
+import * as BankMovementsDocumentsSchema from "./api/bank-movements+documents";
 import * as BankRelationsStatementsImportSchema from "./api/bank-relations+statements+import";
 import * as BankRelationsStatementsPreviewSchema from "./api/bank-relations+statements+preview";
 import * as BankRelationSummariesSchema from "./api/bank-relation-summaries";
@@ -202,6 +204,8 @@ const ApiSchema = {
   TemplateContents: TemplateContentsSchema,
   BankRelations: BankRelationsSchema,
   BankRelationsSync: BankRelationsSyncSchema,
+  BankRelationsCardImport: BankRelationsCardImportSchema,
+  BankMovementsDocuments: BankMovementsDocumentsSchema,
   BankRelationsStatementsImport: BankRelationsStatementsImportSchema,
   BankRelationsStatementsPreview: BankRelationsStatementsPreviewSchema,
   BankRelationSummaries: BankRelationSummariesSchema,

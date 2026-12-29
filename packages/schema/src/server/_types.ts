@@ -811,6 +811,12 @@ interface Api {
       SyncBankRelationResponse: z.infer<
         typeof ApiSchema.BankRelationsSync.SyncBankRelationResponseSchema
       >;
+      ImportCardTransactionsBody: z.infer<
+        typeof ApiSchema.BankRelationsCardImport.ImportCardTransactionsRequestSchema
+      >;
+      ImportCardTransactionsResponse: z.infer<
+        typeof ApiSchema.BankRelationsCardImport.ImportCardTransactionsResponseSchema
+      >;
       ImportStatementsBody: z.infer<
         typeof ApiSchema.BankRelationsStatementsImport.ImportStatementsRequestSchema
       >;
@@ -1257,6 +1263,18 @@ interface Api {
         typeof ApiSchema.BankMovements.GetBankMovementsFiltersQuerySchema
       >;
       BankMovement: z.infer<typeof ApiSchema.BankMovements.BankMovementSchema>;
+      BankMovementDocument: z.infer<
+        typeof ApiSchema.BankMovementsDocuments.BankMovementDocumentSchema
+      >;
+      GetBankMovementDocumentsResponse: z.infer<
+        typeof ApiSchema.BankMovementsDocuments.GetBankMovementDocumentsResponseSchema
+      >;
+      AttachBankMovementDocumentBody: z.infer<
+        typeof ApiSchema.BankMovementsDocuments.AttachBankMovementDocumentRequestSchema
+      >;
+      BankMovementDocumentResponse: z.infer<
+        typeof ApiSchema.BankMovementsDocuments.BankMovementDocumentResponseSchema
+      >;
       GetBankMovementsResponse: z.infer<
         typeof ApiSchema.BankMovements.GetBankMovementsResponseSchema
       >;
