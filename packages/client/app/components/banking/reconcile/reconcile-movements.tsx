@@ -158,21 +158,17 @@ export const ReconcileMovements = ({
         <section className="flex flex-col gap-4">
           <h2 className="text-xs font-medium">{i18n.bank_movements.text.matched_purchase_title}</h2>
 
-          {withSuggestedPurchases.map(({ movement, suggestion: { matches } }) => {
-            const [first, ...others] = matches;
-
-            return isNullish(first) ? null : (
-              <ViewTransition key={movement.id} name={`movement-${movement.id}`}>
-                <MovementPurchaseCard
-                  movement={movement}
-                  bankRelation={bankRelation}
-                  matches={[first, ...others]}
-                  onDone={markDone}
-                  onRejectSuggestion={rejectSuggestion}
-                />
-              </ViewTransition>
-            );
-          })}
+          {withSuggestedPurchases.map(({ movement, suggestion: { matches } }) => (
+            <ViewTransition key={movement.id} name={`movement-${movement.id}`}>
+              <MovementPurchaseCard
+                movement={movement}
+                bankRelation={bankRelation}
+                matches={matches}
+                onDone={markDone}
+                onRejectSuggestion={rejectSuggestion}
+              />
+            </ViewTransition>
+          ))}
         </section>
       )}
 

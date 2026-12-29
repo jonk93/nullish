@@ -4,6 +4,7 @@ import { readTextFormField } from "~/context/form/_contact-details.form";
 import { emptyStringToNull, isNullish, type Option } from "@usenullish/nullish-common";
 import * as z from "zod";
 import { BankMovementsService } from "~/lib/services/bank-movements.services";
+import type { PurchasePayment } from "~/context/form/_purchase-payment";
 
 type BankMovementId = Api["BankMovements"]["Client"]["BankMovement"]["id"];
 type InvoiceId = Api["Invoices"]["Client"]["Invoice"]["id"];
@@ -65,63 +66,34 @@ export const buildUseReconcileMovementWithPayslipAction = ({
   return useReconcileMovementWithPayslipAction;
 };
 
-type PurchaseId = Api["Purchases"]["Client"]["Purchase"]["id"];
-
-// What to do when the movement pays more or less than the purchase, in the same currency.
-export const PURCHASE_DIFFERENCES = ["correct", "account", "part"] as const;
-export type PurchaseDifference = (typeof PURCHASE_DIFFERENCES)[number];
-
-// The movement pays one purchase. `paid` is what the movement pays, `remaining` what the purchase
-// still asks for: when they differ in the same currency, the form says what the difference is.
-export const buildUseReconcileMovementWithPurchaseAction = ({
-  bankMovementId,
-  purchaseId,
-  paid,
-  version,
-  comparable,
-}: {
-  bankMovementId: BankMovementId;
-  purchaseId: PurchaseId;
-  paid: bigint;
-  version: number;
-  // Whether the movement and the purchase are in the same currency.
-  comparable: boolean;
-}): FormAction => {
-  const useReconcileMovementWithPurchaseAction: FormAction = async ({ formData }) => {
-    const difference = z
-      .enum(PURCHASE_DIFFERENCES)
-      .optional()
-      .parse(readTextFormField({ formData, key: "difference" }) ?? undefined);
+export const buildUseReconcileMovementWithPurchaseAction =
+  ({
+    bankMovementId,
+    payment,
+  }: {
+    bankMovementId: BankMovementId;
+    payment: PurchasePayment;
+  }): FormAction =>
+  async ({ formData }) => {
+    const differenceAccountId = payment?.difference
+      ? (readTextFormField({ formData, key: "differenceAccountId" }) ?? undefined)
+      : undefined;
+    if (isNullish(payment) || (payment.difference !== 0n && !differenceAccountId))
+      return { name: "error", err: new Error("Incomplete purchase allocation") };
 
     const result = await BankMovementsService.create().reconcile({
       bankMovementId,
       reconciliation: {
         type: "purchases",
-        purchases: [
-          {
-            purchaseId,
-            version,
-            correct: comparable && difference === "correct",
-            amount: comparable && difference === "part" ? paid : undefined,
-          },
-        ],
-        exchangeRate: readExchangeRate({ formData }),
-        differenceAccountId:
-          difference === "account"
-            ? (readTextFormField({ formData, key: "differenceAccountId" }) ?? undefined)
-            : undefined,
+        purchases: payment.purchases,
+        exchangeRate: payment.exchangeRate,
+        differenceAccountId,
       },
     });
 
-    if (result.status === "error") {
-      return { name: "error" as const, err: result.err };
-    }
-
-    return { name: "ready" as const, result: undefined };
+    if (result.status === "error") return { name: "error", err: result.err };
+    return { name: "ready", result: undefined };
   };
-
-  return useReconcileMovementWithPurchaseAction;
-};
 
 const FormReconcileMovementWithAccountSchema =
   ApiSchema.BankMovementsReconcile.ReconcileBankMovementWithAccountRequestSchema.extend({

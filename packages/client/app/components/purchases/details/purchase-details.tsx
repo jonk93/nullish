@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, useRevalidator } from "react-router";
 import { isNullish, nonNullish } from "@usenullish/nullish-common";
 import type { Api } from "@usenullish/nullish-schema/server";
-import { PurchaseStatus } from "@usenullish/nullish-schema/db";
+import { purchaseKind, PurchaseStatus } from "@usenullish/nullish-schema/db";
 import { Button } from "~/ui/components/button";
 import { DropdownMenuItem } from "~/ui/components/dropdown-menu";
 import { Amount } from "~/components/core/amount";
@@ -41,7 +41,7 @@ export const PurchaseDetails = ({
     { label: i18n.purchases.label.description, value: purchase.description },
     {
       label: i18n.purchases.label.kind,
-      value: purchase.paid ? i18n.purchases.label.kind_paid : i18n.purchases.label.kind_invoice,
+      value: i18n.purchases.label[`kind_${purchaseKind(purchase)}`],
     },
     { label: i18n.purchases.label.issued_on, value: formatDate(purchase.issuedOn) },
     {

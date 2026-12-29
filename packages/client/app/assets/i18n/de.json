@@ -1113,7 +1113,10 @@
       "void": "Stornieren",
       "settle": "Als Zahlung verbuchen",
       "open_journal": "Buchung anzeigen",
-      "open_void_journal": "Stornobuchung anzeigen"
+      "open_void_journal": "Stornobuchung anzeigen",
+      "choose": "Einkäufe auswählen",
+      "full": "Ganzen Betrag zuordnen",
+      "reselect": "Auswahl geändert. Erneut auswählen"
     },
     "state": {
       "creating": "Wird gespeichert…",
@@ -1140,7 +1143,11 @@
       "candidates": "Mögliche Zahlungen",
       "paid_more": "Mehr bezahlt:",
       "paid_less": "Weniger bezahlt:",
-      "difference_account": "Konto der Differenz"
+      "difference_account": "Konto der Differenz",
+      "apply_amount": "Zugeordneter Betrag",
+      "after_payment": "Offen nach Zahlung",
+      "search": "Einkäufe suchen",
+      "settle_now": "Mit dieser Bewegung bezahlen"
     },
     "text": {
       "title": "Einkäufe",
@@ -1157,7 +1164,8 @@
       "edit_settled_hint": "Eine Bewegung hat bereits einen Teil bezahlt: Währung und Art sind fix, und der Betrag kann nicht unter das Bezahlte sinken.",
       "void_title": "Diesen Einkauf stornieren?",
       "void_description": "Die Buchung wird storniert. Die Belege bleiben bei der ursprünglichen Buchung. Das lässt sich nicht rückgängig machen.",
-      "no_candidates": "Noch keine passende Bewegung. Sie erscheint hier, sobald sie importiert ist."
+      "no_candidates": "Noch keine passende Bewegung. Sie erscheint hier, sobald sie importiert ist.",
+      "settle_now_hint": "Betrag und Währung müssen übereinstimmen. Deaktiviere diese Option, um den Einkauf zu speichern und die Zahlung separat zuzuordnen."
     },
     "status": {
       "open": "Offen",
@@ -1182,7 +1190,6 @@
     "toast": {
       "create_success": "Einkauf gespeichert und verbucht.",
       "create_settled_success": "Einkauf gespeichert und seiner Bewegung zugeordnet.",
-      "settle_later": "Die Bewegung konnte nicht als Zahlung verbucht werden. Ordne sie im Einkauf zu.",
       "create_error": "Der Einkauf konnte nicht gespeichert werden.",
       "update_success": "Einkauf korrigiert.",
       "update_error": "Der Einkauf konnte nicht korrigiert werden.",

@@ -1113,7 +1113,10 @@
       "void": "Annuler l'achat",
       "settle": "Comptabiliser comme paiement",
       "open_journal": "Voir l'écriture",
-      "open_void_journal": "Voir l'extourne"
+      "open_void_journal": "Voir l'extourne",
+      "choose": "Choisir les achats",
+      "full": "Tout régler",
+      "reselect": "La sélection a changé. Choisis à nouveau"
     },
     "state": {
       "creating": "Enregistrement…",
@@ -1140,7 +1143,11 @@
       "candidates": "Paiements possibles",
       "paid_more": "Payé en plus :",
       "paid_less": "Payé en moins :",
-      "difference_account": "Compte de la différence"
+      "difference_account": "Compte de la différence",
+      "apply_amount": "Montant à affecter",
+      "after_payment": "Solde après paiement",
+      "search": "Rechercher un achat",
+      "settle_now": "Régler avec ce mouvement"
     },
     "text": {
       "title": "Achats",
@@ -1157,7 +1164,8 @@
       "edit_settled_hint": "Un mouvement a déjà payé une partie : la monnaie et le type sont fixés, et le montant ne peut pas descendre sous ce qui a été payé.",
       "void_title": "Annuler cet achat ?",
       "void_description": "Son écriture est extournée. Les justificatifs restent sur l'écriture d'origine. C'est irréversible.",
-      "no_candidates": "Pas encore de mouvement correspondant. Il apparaît ici dès qu'il est importé."
+      "no_candidates": "Pas encore de mouvement correspondant. Il apparaît ici dès qu'il est importé.",
+      "settle_now_hint": "Le montant et la devise doivent correspondre. Décoche cette option pour enregistrer l’achat et affecter le paiement séparément."
     },
     "status": {
       "open": "Ouvert",
@@ -1182,7 +1190,6 @@
     "toast": {
       "create_success": "Achat enregistré et comptabilisé.",
       "create_settled_success": "Achat enregistré et associé à son mouvement.",
-      "settle_later": "Le mouvement n'a pas pu être comptabilisé comme paiement. Associe-le depuis l'achat.",
       "create_error": "L'achat n'a pas pu être enregistré.",
       "update_success": "Achat corrigé.",
       "update_error": "L'achat n'a pas pu être corrigé.",

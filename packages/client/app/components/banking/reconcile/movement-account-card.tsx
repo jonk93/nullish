@@ -1,6 +1,7 @@
 import { useActionState, useId, useState } from "react";
 import type { Api } from "@usenullish/nullish-schema/server";
-import { toLocalDateString } from "@usenullish/nullish-common";
+import { canPayPurchase } from "~/lib/utils/purchase";
+import { MovementPurchaseCard } from "~/components/banking/reconcile/movement-purchase-card";
 import { type FormState, INIT_FORM_STATE } from "~/context/form/form";
 import { buildUseReconcileMovementWithAccountAction } from "~/context/form/reconcile-movement.form";
 import { Link } from "react-router";
@@ -70,7 +71,20 @@ export const MovementAccountCard = ({
 
   const [, onAction, pending] = useActionState<FormState, FormData>(bookAction, INIT_FORM_STATE);
 
-  const bookedOn = toLocalDateString(movement.bookedOn);
+  const [matching, setMatching] = useState(false);
+  const canMatch = canPayPurchase(movement, bankRelation);
+  if (matching && canMatch)
+    return (
+      <MovementPurchaseCard
+        movement={movement}
+        bankRelation={bankRelation}
+        matches={[]}
+        onDone={onDone}
+        onRejectSuggestion={() => setMatching(false)}
+      />
+    );
+
+  const bookedOn = movement.bookedOn.toISOString().slice(0, 10);
 
   const validRates = vatRates.filter((rate) =>
     isVatRateUsableOn({ rate, date: bookedOn, vatMethods, periods }),
@@ -94,20 +108,30 @@ export const MovementAccountCard = ({
                 {i18n.bank_movements.action.ignore}
               </Button>
 
-              {movement.amount < 0n && (
-                <Button
-                  variant="outline"
-                  nativeButton={false}
-                  render={
-                    <Link
-                      to={BillingPath.create({ organizationId: organization.id }).to({
-                        path: `/purchases/new?movementId=${movement.id}`,
-                      })}
-                    />
-                  }
-                >
-                  {i18n.bank_movements.action.enter_purchase}
-                </Button>
+              {canMatch && (
+                <>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={pending}
+                    onClick={() => setMatching(true)}
+                  >
+                    {i18n.purchases.action.choose}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    nativeButton={false}
+                    render={
+                      <Link
+                        to={BillingPath.create({ organizationId: organization.id }).to({
+                          path: `/purchases/new?movementId=${movement.id}`,
+                        })}
+                      />
+                    }
+                  >
+                    {i18n.bank_movements.action.enter_purchase}
+                  </Button>
+                </>
               )}
             </div>
           </div>

@@ -1,8 +1,19 @@
+import type { PurchaseDefaults } from "~/lib/utils/purchase";
 import { useId, useState } from "react";
-import { isNullish, nonNullish, toLocalDateString } from "@usenullish/nullish-common";
+import {
+  convertUlpsToString,
+  isNullish,
+  nonNullish,
+  toLocalDateString,
+} from "@usenullish/nullish-common";
 import type { Api } from "@usenullish/nullish-schema/server";
-import { ATTACHMENT_CONTENT_TYPES } from "@usenullish/nullish-schema/db";
+import {
+  ATTACHMENT_CONTENT_TYPES,
+  PurchaseKind,
+  purchaseKind,
+} from "@usenullish/nullish-schema/db";
 import { Field, FieldDescription, FieldLabel } from "~/ui/components/field";
+import { Checkbox } from "~/ui/components/checkbox";
 import { Input } from "~/ui/components/input";
 import {
   Select,
@@ -19,21 +30,11 @@ import { VatRateSelect } from "~/components/settings/vat/rates/select/vat-rate-s
 import { useOptionalAccountingSettings } from "~/context/contexts/accounting-settings.context";
 import { useCurrencyDecimals } from "~/kit/data/currencies.hooks";
 import { useI18n } from "~/kit/i18n/i18n.context";
-import { amountStep, amountToInput } from "~/kit/utils/amount.utils";
+import { amountStep } from "~/kit/utils/amount.utils";
 import { NO_SPIN_BUTTON_CLASS } from "~/kit/utils/input.utils";
 import { isVatRateUsableOn } from "~/kit/utils/vat-rates.utils";
 
 type Purchase = Api["Purchases"]["Client"]["Purchase"];
-
-// What a new purchase starts with, e.g. when it is entered from the movement which paid it.
-export interface PurchaseDefaults {
-  supplier?: string;
-  issuedOn?: Date;
-  paid?: boolean;
-  amount?: bigint;
-  currency?: string;
-  movementId?: string;
-}
 
 export const PurchaseFields = ({
   purchase,
@@ -65,15 +66,20 @@ export const PurchaseFields = ({
   const vatRateId = useId();
   const paymentReferenceId = useId();
   const fileId = useId();
+  const movementId = useId();
 
   const kinds = [
-    { value: "invoice", label: i18n.purchases.label.kind_invoice },
-    { value: "paid", label: i18n.purchases.label.kind_paid },
+    { value: PurchaseKind.INVOICE, label: i18n.purchases.label.kind_invoice },
+    { value: PurchaseKind.PAID_EXPENSE, label: i18n.purchases.label.kind_paid },
   ];
 
-  const [paid, setPaid] = useState(purchase?.paid ?? defaults.paid ?? false);
-  const [issuedOn, setIssuedOn] = useState(() =>
-    toLocalDateString(purchase?.issuedOn ?? defaults.issuedOn ?? new Date()),
+  const [kind, setKind] = useState(
+    purchase ? purchaseKind(purchase) : (defaults.kind ?? PurchaseKind.INVOICE),
+  );
+  const [issuedOn, setIssuedOn] = useState(
+    () =>
+      (purchase?.issuedOn ?? defaults.issuedOn)?.toISOString().slice(0, 10) ??
+      toLocalDateString(new Date()),
   );
 
   const initialCurrency =
@@ -88,10 +94,7 @@ export const PurchaseFields = ({
 
   return (
     <>
-      {nonNullish(defaults.movementId) && (
-        <input type="hidden" name="movementId" value={defaults.movementId} />
-      )}
-      <input type="hidden" name="kind" value={paid ? "paid" : "invoice"} />
+      <input type="hidden" name="kind" value={kind} />
 
       <Field>
         <FieldLabel htmlFor={supplierId}>{i18n.purchases.label.supplier}</FieldLabel>
@@ -118,8 +121,10 @@ export const PurchaseFields = ({
         <FieldLabel htmlFor={kindId}>{i18n.purchases.label.kind}</FieldLabel>
         <Select
           items={kinds}
-          value={paid ? "paid" : "invoice"}
-          onValueChange={(value) => setPaid(value === "paid")}
+          value={kind}
+          onValueChange={(value) => {
+            if (value) setKind(value);
+          }}
           disabled={settled}
         >
           <SelectTrigger id={kindId} className="w-full">
@@ -134,7 +139,9 @@ export const PurchaseFields = ({
           </SelectContent>
         </Select>
         <FieldDescription>
-          {paid ? i18n.purchases.text.kind_paid_hint : i18n.purchases.text.kind_invoice_hint}
+          {kind === PurchaseKind.PAID_EXPENSE
+            ? i18n.purchases.text.kind_paid_hint
+            : i18n.purchases.text.kind_invoice_hint}
         </FieldDescription>
       </Field>
 
@@ -150,13 +157,13 @@ export const PurchaseFields = ({
           />
         </Field>
 
-        {!paid && (
+        {kind === PurchaseKind.INVOICE && (
           <Field>
             <FieldLabel htmlFor={dueOnId}>{i18n.purchases.label.due_on}</FieldLabel>
             <InputDate
               id={dueOnId}
               name="dueOn"
-              defaultValue={isNullish(purchase?.dueOn) ? "" : toLocalDateString(purchase.dueOn)}
+              defaultValue={purchase?.dueOn?.toISOString().slice(0, 10) ?? ""}
             />
           </Field>
         )}
@@ -174,7 +181,7 @@ export const PurchaseFields = ({
           defaultValue={
             isNullish(initialAmount) || isNullish(decimals)
               ? ""
-              : amountToInput({ amount: initialAmount, decimals })
+              : convertUlpsToString({ ulps: initialAmount, decimals })
           }
           required
         />
@@ -237,6 +244,20 @@ export const PurchaseFields = ({
             required={false}
           />
           <FieldDescription>{i18n.files.toast.not_accepted}</FieldDescription>
+        </Field>
+      )}
+      {nonNullish(defaults.movementId) && (
+        <Field>
+          <FieldLabel htmlFor={movementId}>
+            <Checkbox
+              id={movementId}
+              name="movementId"
+              value={defaults.movementId}
+              defaultChecked
+            />
+            {i18n.purchases.label.settle_now}
+          </FieldLabel>
+          <FieldDescription>{i18n.purchases.text.settle_now_hint}</FieldDescription>
         </Field>
       )}
     </>

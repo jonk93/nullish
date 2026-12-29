@@ -1,5 +1,7 @@
 import { useState } from "react";
-import { useRevalidator } from "react-router";
+import { BankingPath } from "~/navigation";
+import { useOrganization } from "~/context/contexts/organization.context";
+import { Link, useRevalidator } from "react-router";
 import type { Api } from "@usenullish/nullish-schema/server";
 import { Amount } from "~/components/core/amount";
 import { WriteGuard } from "~/components/auth/guards/write-guard";
@@ -23,6 +25,7 @@ export const PurchasePayments = ({
 }) => {
   const { i18n } = useI18n();
   const formatDate = useFormatDate();
+  const banking = BankingPath.create({ organizationId: useOrganization().id });
   const { revalidate } = useRevalidator();
   const [selectedId, setSelectedId] = useState<string>();
 
@@ -33,9 +36,14 @@ export const PurchasePayments = ({
           <h2 className="font-medium">{i18n.purchases.label.payments}</h2>
 
           <ul className="flex flex-col gap-1">
-            {settlements.map(({ id, amount, createdAt }) => (
+            {settlements.map(({ id, amount, bookedOn, bankRelationId, movementId }) => (
               <li key={id} className="flex items-center gap-2 tabular-nums">
-                <span className="text-muted-foreground">{formatDate(createdAt)}</span>
+                <Link
+                  className="underline underline-offset-2"
+                  to={banking.to({ path: `/${bankRelationId}/movements/${movementId}` })}
+                >
+                  {formatDate(bookedOn)}
+                </Link>
                 <Amount amount={amount} currencyCode={purchase.currency} />
               </li>
             ))}
@@ -82,8 +90,7 @@ export const PurchasePayments = ({
                 {selectedId === movement.id && (
                   <SettlePurchaseForm
                     movement={movement}
-                    purchase={purchase}
-                    remaining={remaining}
+                    suggestions={[{ purchase, remaining, reasons: [] }]}
                     onDone={() => {
                       setSelectedId(undefined);
                       void revalidate();

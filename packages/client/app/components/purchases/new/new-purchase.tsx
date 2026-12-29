@@ -2,9 +2,10 @@ import { useActionState } from "react";
 import type { Api } from "@usenullish/nullish-schema/server";
 import { Navigate } from "react-router";
 import { type FormState, INIT_FORM_STATE } from "~/context/form/form";
-import { PurchaseFileNotAcceptedError } from "~/context/form/_purchase.form";
+import { JournalFileNotAcceptedError } from "~/context/form/_journal-file.form";
 import { buildUseNewPurchaseAction, type CreatedPurchase } from "~/context/form/new-purchase.form";
-import { type PurchaseDefaults, PurchaseFields } from "~/components/purchases/form/purchase-fields";
+import type { PurchaseDefaults } from "~/lib/utils/purchase";
+import { PurchaseFields } from "~/components/purchases/form/purchase-fields";
 import { Button } from "~/ui/components/button";
 import { Field, FieldGroup } from "~/ui/components/field";
 import { useI18n } from "~/kit/i18n/i18n.context";
@@ -35,22 +36,17 @@ export const NewPurchase = ({
     action: async (args) => {
       const state = await createAction(args);
 
-      if (state.name === "error" && state.err instanceof PurchaseFileNotAcceptedError) {
+      if (state.name === "error" && state.err instanceof JournalFileNotAcceptedError) {
         notifyError({ msg: i18n.files.toast.not_accepted });
         return INIT_FORM_STATE;
       }
 
       if (state.name === "ready") {
         notifySuccess({
-          msg:
-            state.result.settled === "done"
-              ? i18n.purchases.toast.create_settled_success
-              : i18n.purchases.toast.create_success,
+          msg: state.result.settled
+            ? i18n.purchases.toast.create_settled_success
+            : i18n.purchases.toast.create_success,
         });
-
-        if (state.result.settled === "failed") {
-          notifyError({ msg: i18n.purchases.toast.settle_later });
-        }
       }
 
       return state;
@@ -66,6 +62,7 @@ export const NewPurchase = ({
   if (state.name === "ready") {
     return (
       <Navigate
+        replace
         to={BillingPath.create({ organizationId }).to({
           path: `/purchases/${state.result.purchase.id}`,
         })}

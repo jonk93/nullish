@@ -11,15 +11,19 @@ import { useOptionalAccountingSettings } from "~/context/contexts/accounting-set
 import { useI18n } from "~/kit/i18n/i18n.context";
 import { NO_SPIN_BUTTON_CLASS } from "~/kit/utils/input.utils";
 
+export const walletExchangeRate = (currency: string, baseCurrency?: string) =>
+  currency === WALLET_CURRENCY && baseCurrency === WALLET_PARITY.baseCurrency
+    ? WALLET_PARITY.exchangeRate
+    : undefined;
+
 // Left empty for the user to state, except for ZCHF in an organization which keeps its books in CHF,
 // where WALLET_PARITY is suggested.
 export const MovementExchangeRateField = ({
   movement: { currency },
-  defaultValue,
+  rate,
 }: {
   movement: Api["BankMovements"]["Client"]["BankMovement"];
-  // A rate already known, e.g. the one of the purchase the movement pays in its own currency.
-  defaultValue?: number;
+  rate?: { value: string; onChange: (rate: string) => void };
 }) => {
   const { i18n } = useI18n();
   const accountingSettings = useOptionalAccountingSettings();
@@ -43,12 +47,9 @@ export const MovementExchangeRateField = ({
         step={10 ** -EXCHANGE_RATE_DECIMALS}
         min={10 ** -EXCHANGE_RATE_DECIMALS}
         className={NO_SPIN_BUTTON_CLASS}
-        defaultValue={
-          defaultValue ??
-          (currency === WALLET_CURRENCY && baseCurrency === WALLET_PARITY.baseCurrency
-            ? WALLET_PARITY.exchangeRate
-            : undefined)
-        }
+        value={rate?.value}
+        onChange={rate ? (event) => rate.onChange(event.target.value) : undefined}
+        defaultValue={rate ? undefined : walletExchangeRate(currency, baseCurrency)}
         required
       />
     </Field>

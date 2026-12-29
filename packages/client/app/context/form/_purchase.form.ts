@@ -1,24 +1,20 @@
-import {
-  createTokenSchema,
-  emptyStringToNull,
-  isNullish,
-  type Option,
-} from "@usenullish/nullish-common";
-import { ATTACHMENT_MAX_SIZE } from "@usenullish/nullish-schema/db";
-import { type Api, ApiSchema } from "@usenullish/nullish-schema/server";
+import { createTokenSchema, emptyStringToNull, type Option } from "@usenullish/nullish-common";
+import { readJournalFile } from "~/context/form/_journal-file.form";
+import type { Api } from "@usenullish/nullish-schema/server";
+import { PurchaseKind } from "@usenullish/nullish-schema/db";
 import * as z from "zod";
 import { readTextFormField } from "~/context/form/_contact-details.form";
 import { readDecimalsFormField } from "~/context/form/_decimals.form";
 
 type AttachBody = Api["JournalFiles"]["Client"]["AttachJournalFileBody"];
 
-export class PurchaseFileNotAcceptedError extends Error {}
+const documentDate = z.iso.date().pipe(z.coerce.date());
 
 const PurchaseFormFieldsSchema = z.strictObject({
   supplier: z.string(),
   description: z.string().nullable(),
-  issuedOn: z.coerce.date(),
-  dueOn: emptyStringToNull(z.coerce.date().nullable()),
+  issuedOn: documentDate,
+  dueOn: emptyStringToNull(documentDate.nullable()),
   paid: z.boolean(),
   amount: z.bigint(),
   currency: z.string(),
@@ -30,7 +26,7 @@ const PurchaseFormFieldsSchema = z.strictObject({
 
 // What the form of a purchase holds, whether it enters or corrects one.
 export const readPurchaseFormFields = ({ formData }: { formData: FormData }) => {
-  const paid = formData.get("kind") === "paid";
+  const kind = z.enum(PurchaseKind).parse(formData.get("kind"));
 
   const amount = createTokenSchema({
     decimals: readDecimalsFormField({ formData, key: "decimals" }),
@@ -41,8 +37,8 @@ export const readPurchaseFormFields = ({ formData }: { formData: FormData }) => 
     description: readTextFormField({ formData, key: "description" }),
     issuedOn: formData.get("issuedOn"),
     // An expense already paid is not due.
-    dueOn: paid ? null : formData.get("dueOn"),
-    paid,
+    dueOn: kind === PurchaseKind.INVOICE ? formData.get("dueOn") : null,
+    paid: kind === PurchaseKind.PAID_EXPENSE,
     amount,
     currency: formData.get("currency"),
     exchangeRate: formData.get("exchangeRate"),
@@ -60,26 +56,10 @@ export const readPurchaseFormFile = async ({
 }): Promise<Option<AttachBody>> => {
   const file = formData.get("file");
 
-  if (!(file instanceof File) || file.size === 0) {
-    return undefined;
-  }
-
-  const contentType =
-    ApiSchema.JournalFiles.AttachJournalFileRequestSchema.shape.contentType.safeParse(file.type);
-
-  if (!contentType.success || file.size > ATTACHMENT_MAX_SIZE) {
-    throw new PurchaseFileNotAcceptedError();
-  }
-
-  return {
-    fileName: file.name,
-    contentType: contentType.data,
-    content: new Uint8Array(await file.arrayBuffer()).toBase64(),
-  };
+  return file instanceof File && file.name !== "" ? readJournalFile(file) : undefined;
 };
 
 // The movement the purchase was entered from, which pays it.
 export const readPurchaseMovementId = ({ formData }: { formData: FormData }): Option<string> => {
-  const movementId = readTextFormField({ formData, key: "movementId" });
-  return isNullish(movementId) ? undefined : movementId;
+  return readTextFormField({ formData, key: "movementId" }) ?? undefined;
 };

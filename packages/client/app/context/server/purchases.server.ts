@@ -1,4 +1,4 @@
-import type { LoaderFunctionArgs } from "react-router";
+import { data, type LoaderFunctionArgs } from "react-router";
 import { ServerLoader } from "~/context/server/_server";
 import { PurchasesService } from "~/lib/services/purchases.services";
 import { type Api, ApiSchema } from "@usenullish/nullish-schema/server";
@@ -21,15 +21,19 @@ export class PurchasesServer extends ServerLoader {
   // What waits for a payment by default, the other purchases with ?status=.
   async listPurchases(args: LoaderFunctionArgs): Promise<Option<Client["GetPurchasesResponse"]>> {
     const { searchParams } = new URL(args.request.url);
-    const { data: status = PurchaseStatus.OPEN } =
-      ApiSchema.Purchases.GetPurchasesFiltersSchema.shape.status
-        .unwrap()
-        .safeParse(searchParams.get("status"));
+    const status = searchParams.get("status") ?? PurchaseStatus.OPEN;
+    const filters = ApiSchema.Purchases.GetPurchasesFiltersQuerySchema.safeParse({
+      status: status === "all" ? undefined : status,
+      search: searchParams.get("search")?.trim() || undefined,
+      limit: searchParams.get("limit") ?? undefined,
+      offset: searchParams.get("offset") ?? undefined,
+    });
+    if (!filters.success) throw data("Invalid filters", { status: 400 });
 
     return await this._loadNested({
       args,
       errorFallbackMsg: "Unexpected error while loading the purchases",
-      loaderWithOrgIdFn: (params) => this.#service.list({ ...params, filters: { status } }),
+      loaderWithOrgIdFn: (params) => this.#service.list({ ...params, filters: filters.data }),
     });
   }
 

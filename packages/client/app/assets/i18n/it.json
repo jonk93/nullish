@@ -1113,7 +1113,10 @@
       "void": "Annulla l'acquisto",
       "settle": "Registra come pagamento",
       "open_journal": "Mostra la registrazione",
-      "open_void_journal": "Mostra lo storno"
+      "open_void_journal": "Mostra lo storno",
+      "choose": "Scegli gli acquisti",
+      "full": "Salda l’intero importo",
+      "reselect": "La selezione è cambiata. Scegli di nuovo"
     },
     "state": {
       "creating": "Salvataggio…",
@@ -1140,7 +1143,11 @@
       "candidates": "Pagamenti possibili",
       "paid_more": "Pagato in più:",
       "paid_less": "Pagato in meno:",
-      "difference_account": "Conto della differenza"
+      "difference_account": "Conto della differenza",
+      "apply_amount": "Importo da attribuire",
+      "after_payment": "Saldo dopo il pagamento",
+      "search": "Cerca acquisti",
+      "settle_now": "Salda con questo movimento"
     },
     "text": {
       "title": "Acquisti",
@@ -1157,7 +1164,8 @@
       "edit_settled_hint": "Un movimento ha già pagato una parte: valuta e tipo sono fissi, e l'importo non può scendere sotto il pagato.",
       "void_title": "Annullare questo acquisto?",
       "void_description": "La sua registrazione viene stornata. I giustificativi restano sulla registrazione originale. Non si può annullare.",
-      "no_candidates": "Ancora nessun movimento corrispondente. Appare qui appena viene importato."
+      "no_candidates": "Ancora nessun movimento corrispondente. Appare qui appena viene importato.",
+      "settle_now_hint": "L’importo e la valuta devono corrispondere. Deseleziona questa opzione per salvare l’acquisto e attribuire il pagamento separatamente."
     },
     "status": {
       "open": "Aperto",
@@ -1182,7 +1190,6 @@
     "toast": {
       "create_success": "Acquisto salvato e registrato.",
       "create_settled_success": "Acquisto salvato e associato al suo movimento.",
-      "settle_later": "Non è stato possibile registrare il movimento come pagamento. Associalo dall'acquisto.",
       "create_error": "Non è stato possibile salvare l'acquisto.",
       "update_success": "Acquisto corretto.",
       "update_error": "Non è stato possibile correggere l'acquisto.",

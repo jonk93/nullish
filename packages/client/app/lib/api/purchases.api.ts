@@ -17,6 +17,34 @@ export class ApiPurchases extends AppApi {
     return new this({ apiUrl });
   }
 
+  searchOpen = async ({
+    organizationId,
+    search,
+    offset,
+    limit,
+    signal,
+  }: {
+    organizationId: string;
+    search: string;
+    offset: number;
+    limit: number;
+    signal: AbortSignal;
+  }) => {
+    const params = new URLSearchParams({
+      status: "open",
+      limit: String(limit),
+      offset: String(offset),
+    });
+    if (search.trim()) params.set("search", search.trim());
+    const response = await fetch(
+      `${this.apiUrl}/organizations/${organizationId}/billing/purchases?${params}`,
+      { credentials: "include", signal },
+    );
+    if (!response.ok)
+      return await this.throwError({ response, message: "Cannot search open purchases" });
+    return ApiSchema.Purchases.GetPurchasesResponseSchema.parse(await response.json());
+  };
+
   create = async ({
     orgId,
     body,

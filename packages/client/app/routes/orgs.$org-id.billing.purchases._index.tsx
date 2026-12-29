@@ -1,4 +1,6 @@
 import type { Route } from "./+types/orgs.$org-id.billing.purchases._index";
+import { PurchaseKind, purchaseKind, PurchaseStatus } from "@usenullish/nullish-schema/db";
+import { Pagination } from "~/components/core/pagination";
 import { PurchasesServer } from "~/context/server/purchases.server";
 import { PurchasesTable } from "~/components/purchases/list/purchases-table";
 import { PurchasesToolbar } from "~/components/purchases/list/purchases-toolbar";
@@ -9,8 +11,8 @@ export const loader = async (args: Route.LoaderArgs) => {
 
   return {
     purchases: await PurchasesServer.create().listPurchases(args),
-    // Without a status, what waits for a payment, in its two kinds.
-    inbox: !searchParams.has("status"),
+    // Open purchases are grouped by kind.
+    inbox: (searchParams.get("status") ?? PurchaseStatus.OPEN) === PurchaseStatus.OPEN,
   };
 };
 
@@ -26,16 +28,21 @@ const PurchasesPage = ({ loaderData }: Route.ComponentProps) => {
         <>
           <PurchasesTable
             title={i18n.purchases.text.inbox_paid_title}
-            purchases={purchases.filter(({ purchase }) => purchase.paid)}
+            purchases={purchases.filter(
+              ({ purchase }) => purchaseKind(purchase) === PurchaseKind.PAID_EXPENSE,
+            )}
           />
           <PurchasesTable
             title={i18n.purchases.text.inbox_invoices_title}
-            purchases={purchases.filter(({ purchase }) => !purchase.paid)}
+            purchases={purchases.filter(
+              ({ purchase }) => purchaseKind(purchase) === PurchaseKind.INVOICE,
+            )}
           />
         </>
       ) : (
         <PurchasesTable purchases={purchases} />
       )}
+      <Pagination count={purchases.length} defaultLimit={50} />
     </div>
   );
 };

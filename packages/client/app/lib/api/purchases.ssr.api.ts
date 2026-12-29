@@ -2,7 +2,7 @@ import { ApiSsr } from "~/lib/api/_api.ssr";
 import { type Api, ApiSchema } from "@usenullish/nullish-schema/server";
 import type { Cookie } from "~/lib/schemas/cookie";
 import { API_URL } from "~/env";
-import { assertNotEmptyString, nonNullish } from "@usenullish/nullish-common";
+import { assertNotEmptyString } from "@usenullish/nullish-common";
 import type { ApiOrganizationsGetByIdArgs } from "~/lib/api/_organizations";
 import type { ApiPurchasesGetByIdArgs } from "~/lib/api/_purchases";
 
@@ -17,14 +17,14 @@ export class ApiPurchasesSsr extends ApiSsr {
 
   list = async ({
     orgId,
-    filters: { status, paid } = {},
+    filters,
   }: ApiOrganizationsGetByIdArgs & {
     filters?: Api["Purchases"]["Client"]["GetPurchasesFilters"];
   }): Promise<Api["Purchases"]["Client"]["GetPurchasesResponse"]> => {
-    const params = new URLSearchParams({
-      ...(nonNullish(status) && { status }),
-      ...(nonNullish(paid) && { paid: `${paid}` }),
-    });
+    const params = new URLSearchParams();
+    for (const [name, value] of Object.entries(filters ?? {})) {
+      if (value !== undefined) params.set(name, String(value));
+    }
 
     const response = await fetch(
       `${this.apiUrl}/organizations/${orgId}/billing/purchases?${params}`,

@@ -1005,6 +1005,9 @@ const I18nPurchasesSchema = z.strictObject({
     settle: z.string(),
     open_journal: z.string(),
     open_void_journal: z.string(),
+    choose: z.string(),
+    full: z.string(),
+    reselect: z.string(),
   }),
   state: z.strictObject({ creating: z.string(), saving: z.string(), voiding: z.string() }),
   label: z.strictObject({
@@ -1028,6 +1031,10 @@ const I18nPurchasesSchema = z.strictObject({
     paid_more: z.string(),
     paid_less: z.string(),
     difference_account: z.string(),
+    apply_amount: z.string(),
+    after_payment: z.string(),
+    search: z.string(),
+    settle_now: z.string(),
   }),
   text: z.strictObject({
     title: z.string(),
@@ -1045,6 +1052,7 @@ const I18nPurchasesSchema = z.strictObject({
     void_title: z.string(),
     void_description: z.string(),
     no_candidates: z.string(),
+    settle_now_hint: z.string(),
   }),
   status: z.strictObject({ open: z.string(), settled: z.string(), void: z.string() }),
   reason: z.strictObject({
@@ -1065,7 +1073,6 @@ const I18nPurchasesSchema = z.strictObject({
   toast: z.strictObject({
     create_success: z.string(),
     create_settled_success: z.string(),
-    settle_later: z.string(),
     create_error: z.string(),
     update_success: z.string(),
     update_error: z.string(),

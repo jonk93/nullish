@@ -1113,7 +1113,10 @@
       "void": "Void",
       "settle": "Book as payment",
       "open_journal": "Show the booking",
-      "open_void_journal": "Show the reversal"
+      "open_void_journal": "Show the reversal",
+      "choose": "Choose purchases",
+      "full": "Apply full balance",
+      "reselect": "Selection changed. Choose again"
     },
     "state": {
       "creating": "Saving…",
@@ -1140,7 +1143,11 @@
       "candidates": "Possible payments",
       "paid_more": "Paid more:",
       "paid_less": "Paid less:",
-      "difference_account": "Account of the difference"
+      "difference_account": "Account of the difference",
+      "apply_amount": "Amount to apply",
+      "after_payment": "Balance after payment",
+      "search": "Search purchases",
+      "settle_now": "Settle with this movement"
     },
     "text": {
       "title": "Purchases",
@@ -1157,7 +1164,8 @@
       "edit_settled_hint": "A movement has already paid a part: the currency and the kind are fixed, and the amount can't go below what was paid.",
       "void_title": "Void this purchase?",
       "void_description": "Its booking is reversed. The files stay with the original booking. This can't be undone.",
-      "no_candidates": "No matching movement yet. It shows up here once it's imported."
+      "no_candidates": "No matching movement yet. It shows up here once it's imported.",
+      "settle_now_hint": "The amount and currency must match. Clear this option to save the purchase and allocate the payment separately."
     },
     "status": {
       "open": "Open",
@@ -1182,7 +1190,6 @@
     "toast": {
       "create_success": "Purchase saved and booked.",
       "create_settled_success": "Purchase saved and matched with its movement.",
-      "settle_later": "The movement couldn't be booked as its payment. Match it from the purchase.",
       "create_error": "The purchase couldn't be saved.",
       "update_success": "Purchase corrected.",
       "update_error": "The purchase couldn't be corrected.",
