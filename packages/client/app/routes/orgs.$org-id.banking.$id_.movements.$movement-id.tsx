@@ -1,6 +1,7 @@
 import type { Route } from "./+types/orgs.$org-id.banking.$id_.movements.$movement-id";
 import { isNullish } from "@usenullish/nullish-common";
 import { Navigate } from "react-router";
+import { BankRelationsServer } from "~/context/server/bank-relations.server";
 import { BankMovementsServer } from "~/context/server/bank-movements.server";
 import { MovementDetails } from "~/components/banking/movements/movement-details";
 import { useOrganization } from "~/context/contexts/organization.context";
@@ -16,13 +17,18 @@ export const handle: BreadcrumbHandle = {
 };
 
 export const loader = async (args: Route.LoaderArgs) => {
-  return await BankMovementsServer.create().getMovement(args);
+  const [movement, bankRelation] = await Promise.all([
+    BankMovementsServer.create().getMovement(args),
+    BankRelationsServer.create().getBankRelation(args),
+  ]);
+
+  return { movement, bankRelation };
 };
 
 const BankMovementPage = ({ loaderData, params }: Route.ComponentProps) => {
   const organization = useOrganization();
 
-  const bankMovement = loaderData?.bankMovement;
+  const bankMovement = loaderData.movement?.bankMovement;
 
   if (isNullish(bankMovement)) {
     return (
@@ -35,7 +41,12 @@ const BankMovementPage = ({ loaderData, params }: Route.ComponentProps) => {
     );
   }
 
-  return <MovementDetails movement={bankMovement} />;
+  return (
+    <MovementDetails
+      movement={bankMovement}
+      bankRelation={loaderData.bankRelation?.bankRelation ?? undefined}
+    />
+  );
 };
 
 // /orgs/:orgId/bank/:id/movements/:movementId

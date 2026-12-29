@@ -968,6 +968,8 @@
     },
     "label": {
       "iban": "IBAN",
+      "iban_or_wallet": "IBAN / Portefeuille",
+      "sync_start_on": "Importer à partir du",
       "qr_iban": "QR-IBAN",
       "account": "Compte comptable",
       "file": "Fichier",

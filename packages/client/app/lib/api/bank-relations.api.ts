@@ -81,9 +81,10 @@ export class ApiBankRelations extends AppApi {
 
   sync = async ({
     bankRelationId,
-  }: ApiBankRelationsWritableArgs): Promise<
-    Api["BankRelations"]["Client"]["SyncBankRelationResponse"]
-  > => {
+    startOn,
+  }: ApiBankRelationsWritableArgs & {
+    startOn?: Date;
+  }): Promise<Api["BankRelations"]["Client"]["SyncBankRelationResponse"]> => {
     const response = await fetch(`${this.apiUrl}/banking/relations/${bankRelationId}/sync`, {
       method: "POST",
       credentials: "include",
@@ -92,7 +93,7 @@ export class ApiBankRelations extends AppApi {
       },
       body: encodeJsonBody({
         schema: ApiSchema.BankRelationsSync.SyncBankRelationRequestSchema,
-        body: {},
+        body: { startOn },
       }),
     });
 

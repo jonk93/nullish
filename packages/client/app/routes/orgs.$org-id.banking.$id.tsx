@@ -1,5 +1,5 @@
 import type { Route } from "./+types/orgs.$org-id.banking.$id";
-import { Navigate } from "react-router";
+import { Navigate, useSearchParams } from "react-router";
 import { isNullish } from "@usenullish/nullish-common";
 import { BankRelationsServer } from "~/context/server/bank-relations.server";
 import { BankMovementsServer } from "~/context/server/bank-movements.server";
@@ -34,6 +34,9 @@ const BankMovementsPage = ({ loaderData }: Route.ComponentProps) => {
 
   const bankRelation = loaderData.bankRelation?.bankRelation;
   const bankMovements = loaderData.movements?.data ?? [];
+  const [searchParams] = useSearchParams();
+  // An unfiltered, empty list: nothing was imported yet, so the start of the import is still open.
+  const firstImport = bankMovements.length === 0 && searchParams.size === 0;
 
   if (isNullish(bankRelation)) {
     return <Navigate to={BankingPath.create({ organizationId: organization.id }).to()} replace />;
@@ -41,7 +44,7 @@ const BankMovementsPage = ({ loaderData }: Route.ComponentProps) => {
 
   return (
     <div className="flex flex-col gap-8">
-      <BankRelationDetails bankRelation={bankRelation} />
+      <BankRelationDetails bankRelation={bankRelation} firstImport={firstImport} />
 
       <div className="flex flex-col gap-4">
         <h2 className="text-xs font-medium">{i18n.bank_movements.text.title}</h2>

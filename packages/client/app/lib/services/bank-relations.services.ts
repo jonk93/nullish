@@ -107,11 +107,12 @@ export class BankRelationsService extends Service {
 
   sync = async ({
     bankRelationId,
-  }: ApiBankRelationsWritableArgs): Promise<
-    Result<Api["BankRelations"]["Client"]["SyncBankRelationResponse"]>
-  > => {
+    startOn,
+  }: ApiBankRelationsWritableArgs & {
+    startOn?: Date;
+  }): Promise<Result<Api["BankRelations"]["Client"]["SyncBankRelationResponse"]>> => {
     return await tryCatch(async () => {
-      return await ApiBankRelations.create().sync({ bankRelationId });
+      return await ApiBankRelations.create().sync({ bankRelationId, startOn });
     });
   };
 

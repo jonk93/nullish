@@ -7,6 +7,7 @@ import { type FormState, INIT_FORM_STATE } from "~/context/form/form";
 import { buildUseSyncBankRelationAction } from "~/context/form/sync-bank-relation.form";
 import { BankingPath } from "~/navigation";
 import { Button } from "~/ui/components/button";
+import { Input } from "~/ui/components/input";
 import { useI18n } from "~/kit/i18n/i18n.context";
 import { replacePlaceholders } from "~/kit/i18n/i18n.utils";
 import { useNotify } from "~/kit/notifications/notify.hook";
@@ -19,8 +20,11 @@ type SyncBankRelationResponse = Api["BankRelations"]["Client"]["SyncBankRelation
 
 export const SyncBankRelation = ({
   bankRelation,
+  firstImport = false,
 }: {
   bankRelation: Api["BankRelations"]["Client"]["BankRelation"];
+  // No statement yet: the user chooses from which date the transfers are imported.
+  firstImport?: boolean;
 }) => {
   const { i18n } = useI18n();
   const { notifySuccess } = useNotify();
@@ -73,7 +77,18 @@ export const SyncBankRelation = ({
   );
 
   return (
-    <form onSubmit={buildFormSubmit({ onAction })}>
+    <form onSubmit={buildFormSubmit({ onAction })} className="flex flex-wrap items-center gap-2">
+      {firstImport && (
+        <label className="flex items-center gap-2 text-xs text-muted-foreground">
+          {i18n.bank_relations.label.sync_start_on}
+          <Input
+            name="startOn"
+            type="date"
+            className="w-auto"
+            defaultValue={bankRelation.walletStartOn ?? undefined}
+          />
+        </label>
+      )}
       <Button type="submit" disabled={pending} {...testId(testIds.bankRelations.sync)}>
         <RefreshCw />
         {pending ? i18n.bank_relations.state.syncing : i18n.bank_relations.action.sync}

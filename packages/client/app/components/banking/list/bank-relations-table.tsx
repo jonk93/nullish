@@ -30,7 +30,7 @@ export const BankRelationsTable = ({
       <TableHeader>
         <TableRow>
           <SortableHeader field="name" label={i18n.core.label.name} />
-          <SortableHeader field="iban" label={i18n.bank_relations.label.iban} />
+          <SortableHeader field="iban" label={i18n.bank_relations.label.iban_or_wallet} />
           <SortableHeader field="currency" label={i18n.core.label.currency} />
           <TableHead className="text-right">{i18n.bank_relations.label.balance}</TableHead>
           <TableHead>{i18n.bank_relations.label.reconciliation}</TableHead>

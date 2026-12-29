@@ -867,6 +867,8 @@ const I18nBank_relationsSchema = z.strictObject({
   }),
   label: z.strictObject({
     iban: z.string(),
+    iban_or_wallet: z.string(),
+    sync_start_on: z.string(),
     qr_iban: z.string(),
     account: z.string(),
     file: z.string(),

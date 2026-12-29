@@ -4,11 +4,14 @@ import { Amount } from "~/components/core/amount";
 import { MovementStatusBadge } from "~/components/banking/movements/movement-status-badge";
 import { useFormatDate } from "~/kit/format/date.hooks";
 import { useI18n } from "~/kit/i18n/i18n.context";
+import { WalletExplorerLink } from "~/components/banking/wallet-explorer-link";
 
 export const MovementDetails = ({
   movement,
+  bankRelation,
 }: {
   movement: Api["BankMovements"]["Client"]["BankMovement"];
+  bankRelation?: Pick<Api["BankRelations"]["Client"]["BankRelation"], "walletChainId">;
 }) => {
   const { i18n } = useI18n();
   const formatDate = useFormatDate();
@@ -55,7 +58,12 @@ export const MovementDetails = ({
     { label: i18n.bank_movements.label.reference, value: movement.creditorReference },
     { label: i18n.bank_movements.label.communication, value: movement.communication },
     { label: i18n.bank_movements.label.description, value: movement.description },
-    { label: i18n.bank_movements.label.bank_reference, value: movement.bankReference },
+    {
+      label: i18n.bank_movements.label.bank_reference,
+      value: isNullish(movement.bankReference) ? null : (
+        <WalletExplorerLink bankRelation={bankRelation} type="tx" value={movement.bankReference} />
+      ),
+    },
   ];
 
   return (

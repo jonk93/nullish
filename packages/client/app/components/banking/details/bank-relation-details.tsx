@@ -23,8 +23,10 @@ import { testIds } from "~/kit/tests/test-ids.constants";
 
 export const BankRelationDetails = ({
   bankRelation,
+  firstImport = false,
 }: {
   bankRelation: Api["BankRelations"]["Client"]["BankRelation"];
+  firstImport?: boolean;
 }) => {
   const { i18n } = useI18n();
   const organization = useOrganization();
@@ -90,7 +92,7 @@ export const BankRelationDetails = ({
         <WriteGuard>
           <div className="flex flex-wrap gap-2">
             {nonNullish(bankRelation.walletAddress) ? (
-              <SyncBankRelation bankRelation={bankRelation} />
+              <SyncBankRelation bankRelation={bankRelation} firstImport={firstImport} />
             ) : (
               <Button onClick={() => setUploadOpen(true)} {...testId(testIds.bankRelations.upload)}>
                 <Upload />

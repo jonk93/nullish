@@ -9,8 +9,13 @@ export const buildUseSyncBankRelationAction = ({
 }: {
   bankRelationId: Api["BankRelations"]["Client"]["BankRelation"]["id"];
 }): FormAction<SyncBankRelationResponse> => {
-  const useSyncBankRelationAction: FormAction<SyncBankRelationResponse> = async () => {
-    const result = await BankRelationsService.create().sync({ bankRelationId });
+  const useSyncBankRelationAction: FormAction<SyncBankRelationResponse> = async ({ formData }) => {
+    // Only offered, and only applied by the server, until the wallet has its first statement.
+    const startOn = formData.get("startOn");
+    const result = await BankRelationsService.create().sync({
+      bankRelationId,
+      startOn: typeof startOn === "string" && startOn !== "" ? new Date(startOn) : undefined,
+    });
 
     if (result.status === "error") {
       return { name: "error" as const, err: result.err };

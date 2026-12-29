@@ -968,6 +968,8 @@
     },
     "label": {
       "iban": "IBAN",
+      "iban_or_wallet": "IBAN / Wallet",
+      "sync_start_on": "Import from",
       "qr_iban": "QR-IBAN",
       "account": "Ledger account",
       "file": "File",
