@@ -5,7 +5,6 @@ import {
   BankMovementStatus,
   DbMaterializedView,
   InvoiceStatus,
-  isSavingsModule,
   WALLET_CURRENCY,
   WALLET_PARITY,
 } from "@usenullish/nullish-schema/db";
@@ -22,6 +21,7 @@ import {
   listWalletTransactionMovements,
   updateMovement,
 } from "../_helpers/movements";
+import { walletCounterparties } from "../_helpers/wallet-movements";
 import { toPaymentReference } from "../_helpers/payment-reference";
 import { prepareAccountJournal } from "./_account.reconcile";
 
@@ -222,8 +222,10 @@ const classifyMovements = ({
   wallets: BankRelation[];
   movements: Movement[];
 }) => {
-  const byAddress = Map.groupBy(wallets, (relation) => relation.walletAddress);
-  const sibling = byAddress.get(wallet.walletAddress)?.find(({ id }) => id !== wallet.id);
+  const counterparty = walletCounterparties(wallets);
+  const sibling = wallets.find(
+    ({ walletAddress, id }) => walletAddress === wallet.walletAddress && id !== wallet.id,
+  );
   const internal: Internal[] = [];
   const incoming: Payment[] = [];
 
@@ -234,12 +236,14 @@ const classifyMovements = ({
     }
 
     // An internal transfer stays internal even if the other wallet has opted out or has yet to sync.
-    const savings = isSavingsModule({ chainId: wallet.walletChainId, address: counterpartyName });
+    const { savings, owned } = counterparty({
+      chainId: wallet.walletChainId,
+      address: counterpartyName,
+    });
     if (wallet.walletSavings && !savings) {
       continue;
     }
 
-    const owned = byAddress.get(counterpartyName);
     if (savings || nonNullish(owned)) {
       const other = savings ? sibling : owned?.find((relation) => !relation.walletSavings);
       if (nonNullish(other) && enabled(other)) {

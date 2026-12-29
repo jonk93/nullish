@@ -18,6 +18,7 @@ import { insertMovementJournalEntry } from "../../../banking/_helpers/movement-j
 import { getAccountingSetting } from "../../../core/_helpers/accounting-settings";
 import { getBankRelation } from "../../../core/_helpers/bank-relations";
 import { getSystemAccounts } from "../../../ledger/_helpers/accounts-system";
+import { assertPurchasePayment } from "../../_helpers/purchase-matches";
 import { getPurchase, summarizePurchases } from "../../_helpers/purchases";
 
 type Movement = Records["Banking"]["Movements"]["Select"];
@@ -58,11 +59,7 @@ export class ReconcilePurchasesService extends MovementService {
       const movement = await this._loadMovement({ tx });
       const { organizationId } = movement;
 
-      this._assertMovementUnreconciled({ movement });
-
-      if (movement.amount >= 0n) {
-        throw new PurchaseReconcileError("Only money which left the account pays a purchase");
-      }
+      await assertPurchasePayment({ tx, movement });
 
       if (new Set(parts.map(({ purchaseId }) => purchaseId)).size !== parts.length) {
         throw new PurchaseReconcileError("A purchase is listed twice");

@@ -225,9 +225,8 @@ export const getMovement = async ({
     lock,
   });
 
-  assertArrayExactlyOne(movements);
-
   const [movement] = movements;
+  if (!movement) throw new EngineError("Movement not found");
   return movement;
 };
 

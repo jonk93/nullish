@@ -24,7 +24,7 @@ import { getColumns } from "drizzle-orm";
 import type { DbCollectionStoreInitArgs, DbListArgs, DbListResult } from "../../store";
 import { getBankRelation } from "../../core/_helpers/bank-relations";
 import { loadInvoiceSummaries } from "../../billing/_helpers/invoice-summaries";
-import { matchPurchasesOfMovements } from "../../billing/_helpers/purchases";
+import { matchPurchasesOfMovements } from "../../billing/_helpers/purchase-matches";
 import { listInvoicesByPaymentReferences } from "../../billing/_helpers/invoices";
 import { listEmployeeBankRelationsByIbans } from "../../payroll/_helpers/bank-relations";
 import { listPayslipsByBankRelations } from "../../payroll/_helpers/payslips";

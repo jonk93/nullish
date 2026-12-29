@@ -41,14 +41,22 @@ export const UpdatePurchaseArgsSchema = PurchaseValuesSchema.partial();
 // A purchase with what its movements have paid of it, and the files of its booking.
 export const PurchaseSummarySchema = z.strictObject({
   purchase: SelectPurchasesSchema,
-  settled: Shape.amount,
-  remaining: Shape.amount,
+  settled: z.bigint().nonnegative(),
+  remaining: z.bigint().nonnegative(),
   files: z.array(SelectJournalEntryFilesSchema),
-  settlements: z.array(SelectPurchaseSettlementsSchema),
+  settlements: z.array(
+    SelectPurchaseSettlementsSchema.extend({
+      bookedOn: SelectMovementsSchema.shape.bookedOn,
+      bankRelationId: SelectMovementsSchema.shape.bankRelationId,
+    }),
+  ),
 });
 
 export const ListPurchasesArgsSchema = z.strictObject({
   status: Shape.status.optional(),
+  search: z.string().trim().min(1).max(200).optional(),
+  limit: z.int().min(1).max(100).optional().describe("Page size, 50 by default"),
+  offset: z.int().min(0).optional(),
   paid: z.boolean().optional(),
 });
 
@@ -60,7 +68,7 @@ export const PurchaseMatchSchema = z.strictObject({
   purchase: SelectPurchasesSchema,
   remaining: Shape.amount,
   reasons: MatchReasonsSchema,
-  // The only purchase which matches by its exact amount, with its reference or close to its date.
+  // A unique exact amount in both directions, supported by reference or date with no conflicting reference.
   certain: z.boolean(),
 });
 

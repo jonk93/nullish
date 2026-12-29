@@ -656,4 +656,29 @@ describe("purchases, journal files and card import", () => {
       log.mockRestore();
     }
   });
+  test("filters and pages the purchase list deterministically", async () => {
+    const first = await entered({ supplier: "Search page alpha", file: undefined });
+    const second = await entered({ supplier: "Search page beta", file: undefined });
+    const ids = [first.purchase.id, second.purchase.id].sort();
+    for (const [offset, id] of ids.entries()) {
+      const response = await request({
+        path: `/organizations/${organizationId}/billing/purchases?search=Search%20page&limit=1&offset=${offset}`,
+        cookie,
+      });
+      expect(response.status).toBe(200);
+      expect(
+        Api.GetPurchasesResponseSchema.parse(await response.json()).data.map(
+          (row) => row.purchase.id,
+        ),
+      ).toEqual([id]);
+    }
+    expect(
+      (
+        await request({
+          path: `/organizations/${organizationId}/billing/purchases?limit=101`,
+          cookie,
+        })
+      ).status,
+    ).toBe(400);
+  });
 });

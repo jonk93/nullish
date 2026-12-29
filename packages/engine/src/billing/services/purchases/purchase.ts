@@ -1,7 +1,6 @@
-import { type DbUserContextArgs, type Tx, selectMany } from "@usenullish/nullish-db";
+import { type DbUserContextArgs, type Tx } from "@usenullish/nullish-db";
 import { isNullish, nonNullish, type Result, tryCatch } from "@usenullish/nullish-common";
 import {
-  BankMovementStatus,
   DbSchema,
   EXCHANGE_RATE_ONE,
   PurchaseStatus,
@@ -11,7 +10,7 @@ import { type Records, RecordsSchema } from "@usenullish/nullish-schema/records"
 import { type Services, ServicesSchema } from "@usenullish/nullish-schema/services";
 import { insertJournal } from "@usenullish/nullish-queries";
 import type { Storage } from "@usenullish/nullish-storage";
-import { and, desc, eq, gte, lt } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { EngineError } from "../../../errors";
 import { ServiceContext } from "../../../_service/service";
 import { getMovement } from "../../../banking/_helpers/movements";
@@ -27,14 +26,14 @@ import { UpdateJournalService } from "../../../ledger/services/journal/journal.u
 import {
   getPurchase,
   listPurchases,
-  loadMatchContext,
-  matchPurchase,
-  matchPurchasesOfMovements,
   PurchaseNotFoundError,
-  rankMatches,
   summarizePurchases,
 } from "../../_helpers/purchases";
 
+import {
+  matchMovementsOfPurchase,
+  matchPurchasesOfMovements,
+} from "../../_helpers/purchase-matches";
 type Organization = Records["Core"]["Organizations"]["Select"];
 type Movement = Records["Banking"]["Movements"]["Select"];
 type Purchase = Records["Billing"]["Purchases"]["Select"];
@@ -54,13 +53,7 @@ export class PurchaseClearingAccountError extends EngineError {}
 export class PurchaseStatusError extends EngineError {}
 
 const { PurchasesSchema } = DbSchema.Billing.Purchases;
-const MovementsSchema = DbSchema.Banking.Movements.MovementsSchema;
 const Schemas = RecordsSchema.Billing.PurchasesSchema;
-
-const DAY = 24 * 60 * 60 * 1000;
-// How far before its date the payment of a purchase is looked for, and how many are compared.
-const MOVEMENTS_DAYS_BEFORE = 5;
-const MOVEMENTS_LIMIT = 500;
 
 type Booking = Pick<
   Purchase,
@@ -378,7 +371,7 @@ export class PurchasesService extends ServiceContext {
     );
   }
 
-  // The inbox: by default every purchase, with `status: "open"` what still waits for a payment.
+  // The inbox requests open purchases. "All" omits the status filter.
   list(args: Services["Purchases"]["List"]["Args"] = {}): Promise<Result<PurchaseSummary[]>> {
     return tryCatch(() =>
       this._withAuth(async (tx) => {
@@ -430,39 +423,7 @@ export class PurchasesService extends ServiceContext {
     return tryCatch(() =>
       this._withAuth(async (tx) => {
         const purchase = await this.#load({ tx, purchaseId });
-        const { organizationId } = purchase;
-
-        if (purchase.status !== PurchaseStatus.OPEN) {
-          return [];
-        }
-
-        const [context, { remaining }, movements] = await Promise.all([
-          loadMatchContext({ tx, organizationId }),
-          this.#summary({ tx, purchase }),
-          selectMany({
-            tx,
-            table: MovementsSchema,
-            schema: RecordsSchema.Banking.MovementsSchema.SelectMovementsSchema,
-            where: and(
-              eq(MovementsSchema.organizationId, organizationId),
-              eq(MovementsSchema.status, BankMovementStatus.UNRECONCILED),
-              lt(MovementsSchema.amount, 0n),
-              gte(
-                MovementsSchema.bookedOn,
-                new Date(purchase.issuedOn.getTime() - MOVEMENTS_DAYS_BEFORE * DAY),
-              ),
-            ),
-            orderBy: [desc(MovementsSchema.bookedOn)],
-            pagination: { limit: MOVEMENTS_LIMIT, offset: 0 },
-          }),
-        ]);
-
-        return rankMatches(
-          movements.map((movement) => ({
-            movement,
-            ...matchPurchase({ movement, purchase, remaining, context }),
-          })),
-        );
+        return matchMovementsOfPurchase({ tx, purchase });
       }),
     );
   }

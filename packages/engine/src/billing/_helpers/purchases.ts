@@ -1,21 +1,15 @@
 import { type Tx, selectMany } from "@usenullish/nullish-db";
-import { isNullish, nonNullish } from "@usenullish/nullish-common";
-import { BankMovementStatus, DbSchema, PurchaseStatus } from "@usenullish/nullish-schema/db";
+import { castCurrencyValue, DbSchema, PurchaseStatus } from "@usenullish/nullish-schema/db";
 import { type Records, RecordsSchema } from "@usenullish/nullish-schema/records";
-import type { Services } from "@usenullish/nullish-schema/services";
+import { type Services, ServicesSchema } from "@usenullish/nullish-schema/services";
 import type { LockStrength } from "drizzle-orm/pg-core";
-import { and, asc, desc, eq, inArray, or } from "drizzle-orm";
+import { and, asc, desc, eq, getColumns, gte, inArray, ne, or, sql } from "drizzle-orm";
 import { EngineError } from "../../errors";
-import { toBaseAmount } from "../../_utils/currency";
-import { getAccountingSetting } from "../../core/_helpers/accounting-settings";
+import { ilikeContains } from "../../_query/helpers";
 import { listJournalFiles } from "../../ledger/_helpers/journal-files";
 
 type Purchase = Records["Billing"]["Purchases"]["Select"];
-type PurchaseSettlement = Records["Billing"]["PurchaseSettlements"]["Select"];
-type Movement = Records["Banking"]["Movements"]["Select"];
 type PurchaseSummary = Services["Purchases"]["Summary"];
-type PurchaseMatch = Services["Purchases"]["Match"];
-type MatchReasons = PurchaseMatch["reasons"];
 
 export class PurchaseNotFoundError extends EngineError {}
 export class JournalEntryOfPurchaseError extends EngineError {}
@@ -52,12 +46,13 @@ export const listPurchases = ({
   organizationId,
   status,
   paid,
+  search,
+  limit = 50,
+  offset = 0,
 }: {
   tx: Tx;
   organizationId: Purchase["organizationId"];
-  status?: Purchase["status"];
-  paid?: Purchase["paid"];
-}): Promise<Purchase[]> =>
+} & Services["Purchases"]["List"]["Args"]): Promise<Purchase[]> =>
   selectMany({
     tx,
     table: PurchasesSchema,
@@ -66,8 +61,16 @@ export const listPurchases = ({
       eq(PurchasesSchema.organizationId, organizationId),
       status === undefined ? undefined : eq(PurchasesSchema.status, status),
       paid === undefined ? undefined : eq(PurchasesSchema.paid, paid),
+      search === undefined
+        ? undefined
+        : or(
+            ilikeContains({ column: PurchasesSchema.supplier, value: search }),
+            ilikeContains({ column: PurchasesSchema.description, value: search }),
+            ilikeContains({ column: PurchasesSchema.paymentReference, value: search }),
+          ),
     ),
     orderBy: [desc(PurchasesSchema.issuedOn), asc(PurchasesSchema.id)],
+    pagination: { limit, offset },
   });
 
 // The purchase a journal entry books or reverses, if any: such an entry follows its purchase.
@@ -104,25 +107,145 @@ export const assertJournalEntryNotOfPurchase = async (
   }
 };
 
-export const listPurchaseSettlements = ({
+const settledTotal = castCurrencyValue(sql`COALESCE(SUM(${PurchaseSettlementsSchema.amount}), 0)`);
+
+export const settledAmount = async ({
+  tx,
+  purchaseId,
+}: {
+  tx: Tx;
+  purchaseId: Purchase["id"];
+}): Promise<bigint> => {
+  const [row] = await tx
+    .select({ settled: settledTotal })
+    .from(PurchaseSettlementsSchema)
+    .where(eq(PurchaseSettlementsSchema.purchaseId, purchaseId));
+  return row?.settled ?? 0n;
+};
+
+const withBalance = ({ purchase, settled }: { purchase: Purchase; settled: bigint }) => ({
+  purchase,
+  settled,
+  remaining: purchase.status === PurchaseStatus.VOID ? 0n : purchase.amount - settled,
+});
+
+export const lockPurchases = async ({
+  tx,
+  organizationId,
+  purchaseIds,
+}: {
+  tx: Tx;
+  organizationId: Purchase["organizationId"];
+  purchaseIds: Purchase["id"][];
+}) => {
+  const purchases = await selectMany({
+    tx,
+    table: PurchasesSchema,
+    schema: Schemas.SelectPurchasesSchema,
+    where: and(
+      eq(PurchasesSchema.organizationId, organizationId),
+      inArray(PurchasesSchema.id, purchaseIds),
+    ),
+    orderBy: [asc(PurchasesSchema.id)],
+    lock: "update",
+  });
+
+  if (purchases.length !== purchaseIds.length) {
+    throw new PurchaseNotFoundError("Purchase not found");
+  }
+
+  // A concurrent payment can commit while we wait for the locks. Read its settlements in
+  // a subsequent statement so that it is already visible to this transaction.
+  const totals = await tx
+    .select({ id: PurchaseSettlementsSchema.purchaseId, settled: settledTotal })
+    .from(PurchaseSettlementsSchema)
+    .where(inArray(PurchaseSettlementsSchema.purchaseId, purchaseIds))
+    .groupBy(PurchaseSettlementsSchema.purchaseId);
+  const paid = new Map(totals.map(({ id, settled }) => [id, settled]));
+  return new Map(
+    purchases.map((purchase) => [
+      purchase.id,
+      withBalance({ purchase, settled: paid.get(purchase.id) ?? 0n }),
+    ]),
+  );
+};
+
+const openIn = (organizationId: Purchase["organizationId"]) =>
+  and(
+    eq(PurchasesSchema.organizationId, organizationId),
+    eq(PurchasesSchema.status, PurchaseStatus.OPEN),
+  );
+
+const settlementOfPurchase = eq(PurchaseSettlementsSchema.purchaseId, PurchasesSchema.id);
+
+export const isUniqueOpenBalance = async ({
+  tx,
+  purchase,
+  remaining,
+}: {
+  tx: Tx;
+  purchase: Purchase;
+  remaining: bigint;
+}) => {
+  const other = await tx
+    .select({ id: PurchasesSchema.id })
+    .from(PurchasesSchema)
+    .leftJoin(PurchaseSettlementsSchema, settlementOfPurchase)
+    .where(
+      and(
+        openIn(purchase.organizationId),
+        ne(PurchasesSchema.id, purchase.id),
+        eq(PurchasesSchema.currency, purchase.currency),
+        gte(PurchasesSchema.amount, remaining),
+      ),
+    )
+    .groupBy(PurchasesSchema.id)
+    .having(sql`${PurchasesSchema.amount} - ${settledTotal} = ${remaining.toString()}`)
+    .limit(1);
+  return other.length === 0;
+};
+
+export const openPurchaseBalances = async ({
+  tx,
+  organizationId,
+}: {
+  tx: Tx;
+  organizationId: Purchase["organizationId"];
+}) => {
+  const rows = await tx
+    .select({ purchase: PurchasesSchema, settled: settledTotal })
+    .from(PurchasesSchema)
+    .leftJoin(PurchaseSettlementsSchema, settlementOfPurchase)
+    .where(openIn(organizationId))
+    .groupBy(PurchasesSchema.id)
+    .orderBy(desc(PurchasesSchema.issuedOn), asc(PurchasesSchema.id));
+  return rows.map(({ purchase, settled }) =>
+    withBalance({ purchase: Schemas.SelectPurchasesSchema.parse(purchase), settled }),
+  );
+};
+
+const listPurchaseSettlements = async ({
   tx,
   purchaseIds,
 }: {
   tx: Tx;
   purchaseIds: Purchase["id"][];
-}): Promise<PurchaseSettlement[]> =>
-  purchaseIds.length === 0
-    ? Promise.resolve([])
-    : selectMany({
-        tx,
-        table: PurchaseSettlementsSchema,
-        schema: Schemas.SelectPurchaseSettlementsSchema,
-        where: inArray(PurchaseSettlementsSchema.purchaseId, purchaseIds),
-        orderBy: [asc(PurchaseSettlementsSchema.createdAt), asc(PurchaseSettlementsSchema.id)],
-      });
+}): Promise<PurchaseSummary["settlements"]> => {
+  const movements = DbSchema.Banking.Movements.MovementsSchema;
+  const rows = await tx
+    .select({
+      ...getColumns(PurchaseSettlementsSchema),
+      bookedOn: movements.bookedOn,
+      bankRelationId: movements.bankRelationId,
+    })
+    .from(PurchaseSettlementsSchema)
+    .innerJoin(movements, eq(movements.id, PurchaseSettlementsSchema.movementId))
+    .where(inArray(PurchaseSettlementsSchema.purchaseId, purchaseIds))
+    .orderBy(asc(movements.bookedOn), asc(PurchaseSettlementsSchema.id));
 
-// What remains due is never stored: it is the amount minus what the movements have paid. The
-// files of a purchase are those of the journal entry which books it.
+  return ServicesSchema.PurchasesSchema.PurchaseSummarySchema.shape.settlements.parse(rows);
+};
+
 export const summarizePurchases = async ({
   tx,
   purchases,
@@ -130,6 +253,8 @@ export const summarizePurchases = async ({
   tx: Tx;
   purchases: Purchase[];
 }): Promise<PurchaseSummary[]> => {
+  if (purchases.length === 0) return [];
+
   const [files, settlements] = await Promise.all([
     listJournalFiles({
       tx,
@@ -137,233 +262,16 @@ export const summarizePurchases = async ({
     }),
     listPurchaseSettlements({ tx, purchaseIds: purchases.map(({ id }) => id) }),
   ]);
+  const filesByEntry = Map.groupBy(files, (file) => file.journalEntryId);
+  const paymentsByPurchase = Map.groupBy(settlements, (payment) => payment.purchaseId);
 
   return purchases.map((purchase) => {
-    const own = settlements.filter(({ purchaseId }) => purchaseId === purchase.id);
+    const own = paymentsByPurchase.get(purchase.id) ?? [];
     const settled = own.reduce((sum, { amount }) => sum + amount, 0n);
-
     return {
-      purchase,
-      settled,
-      remaining: purchase.amount - settled,
-      files: files.filter(({ journalEntryId }) => journalEntryId === purchase.journalEntryId),
+      ...withBalance({ purchase, settled }),
+      files: filesByEntry.get(purchase.journalEntryId) ?? [],
       settlements: own,
     };
   });
-};
-
-const DAY = 24 * 60 * 60 * 1000;
-// A card books a purchase a few days later, and the day before in another time zone.
-const PAID_DAYS_BEFORE = 1;
-const PAID_DAYS_AFTER = 10;
-// An invoice is rarely paid long after it was due.
-const DUE_DAYS_AFTER = 60;
-// Between two currencies the bank applies its own rate and fee: about the same is close enough.
-const ABOUT_PERCENT = 3n;
-
-const normalize = (text: string): string => text.toLowerCase().replace(/[^a-z0-9]/g, "");
-
-// A card statement shortens and decorates the name of a merchant: one word in common, of at least
-// four letters, is enough to recognize it.
-const words = (text: string): string[] =>
-  text
-    .toLowerCase()
-    .split(/[^a-z0-9äöüéèàç]+/)
-    .filter((word) => word.length >= 4);
-
-export type MatchContext = {
-  baseCurrency: string;
-  // By currency code, the decimals of the base currency minus those of the currency.
-  decimalsShifts: ReadonlyMap<string, number>;
-};
-
-const sameAmount = ({
-  movement,
-  purchase,
-  remaining,
-  context: { baseCurrency, decimalsShifts },
-}: {
-  movement: Movement;
-  purchase: Purchase;
-  remaining: bigint;
-  context: MatchContext;
-}): "exact" | "about" | "no" => {
-  const paid = -movement.amount;
-
-  if (purchase.currency === movement.currency) {
-    return remaining === paid ? "exact" : "no";
-  }
-
-  const decimalsShift = decimalsShifts.get(purchase.currency);
-
-  // What a movement in a foreign currency is worth is only known once it is booked.
-  if (movement.currency !== baseCurrency || isNullish(decimalsShift)) {
-    return "no";
-  }
-
-  const expected = toBaseAmount({
-    amount: remaining,
-    exchangeRate: purchase.exchangeRate,
-    decimalsShift,
-  });
-  const difference = paid > expected ? paid - expected : expected - paid;
-
-  return difference * 100n <= expected * ABOUT_PERCENT ? "about" : "no";
-};
-
-// Why a movement could be the payment of a purchase, and whether its amount is the exact one.
-export const matchPurchase = ({
-  movement,
-  purchase,
-  remaining,
-  context,
-}: {
-  movement: Movement;
-  purchase: Purchase;
-  remaining: bigint;
-  context: MatchContext;
-}): { reasons: MatchReasons; exact: boolean } => {
-  const reasons: MatchReasons = [];
-
-  const reference = isNullish(purchase.paymentReference)
-    ? ""
-    : normalize(purchase.paymentReference);
-  const texts = [
-    movement.creditorReference,
-    movement.counterpartyIban,
-    movement.communication,
-    movement.description,
-    movement.bankReference,
-  ]
-    .filter(nonNullish)
-    .map(normalize);
-
-  if (reference.length >= 6 && texts.some((text) => text.includes(reference))) {
-    reasons.push("reference");
-  }
-
-  const amount = sameAmount({ movement, purchase, remaining, context });
-
-  if (amount !== "no") {
-    reasons.push("amount");
-  }
-
-  const days = (movement.bookedOn.getTime() - purchase.issuedOn.getTime()) / DAY;
-  const lastDay = purchase.paid
-    ? PAID_DAYS_AFTER
-    : ((purchase.dueOn ?? purchase.issuedOn).getTime() - purchase.issuedOn.getTime()) / DAY +
-      DUE_DAYS_AFTER;
-
-  if (days >= -PAID_DAYS_BEFORE && days <= lastDay) {
-    reasons.push("date");
-  }
-
-  const supplier = words(purchase.supplier);
-  const counterparty = words(
-    [movement.counterpartyName, movement.description].filter(nonNullish).join(" "),
-  );
-
-  if (supplier.some((word) => counterparty.includes(word))) {
-    reasons.push("supplier");
-  }
-
-  return { reasons, exact: amount === "exact" };
-};
-
-// Worth proposing: its reference or its amount matches, or it is the supplier around that date,
-// e.g. a restaurant bill paid with a tip.
-export const isCandidate = (reasons: MatchReasons): boolean =>
-  reasons.includes("reference") ||
-  reasons.includes("amount") ||
-  (reasons.includes("supplier") && reasons.includes("date"));
-
-// Strong enough to settle without asking, when it is the only one.
-export const isStrong = ({ reasons, exact }: ReturnType<typeof matchPurchase>): boolean =>
-  exact && (reasons.includes("reference") || reasons.includes("date"));
-
-export const rankMatches = <T extends ReturnType<typeof matchPurchase>>(
-  candidates: T[],
-): (Omit<T, "exact"> & { certain: boolean })[] => {
-  const proposed = candidates.filter(({ reasons }) => isCandidate(reasons));
-  const strongCount = proposed.filter(isStrong).length;
-
-  return proposed
-    .map(({ exact, ...candidate }) => ({
-      ...candidate,
-      certain: strongCount === 1 && isStrong({ reasons: candidate.reasons, exact }),
-    }))
-    .toSorted((a, b) => b.reasons.length - a.reasons.length);
-};
-
-export const loadMatchContext = async ({
-  tx,
-  organizationId,
-}: {
-  tx: Tx;
-  organizationId: Purchase["organizationId"];
-}): Promise<MatchContext> => {
-  const [{ baseCurrency }, currencies] = await Promise.all([
-    getAccountingSetting({ tx, organizationId }),
-    selectMany({
-      tx,
-      table: DbSchema.Core.Currencies.CurrenciesSchema,
-      schema: RecordsSchema.Core.CurrenciesSchema.SelectCurrenciesSchema,
-    }),
-  ]);
-
-  const baseDecimals = currencies.find(({ code }) => code === baseCurrency)?.decimals;
-
-  return {
-    baseCurrency,
-    decimalsShifts: new Map(
-      isNullish(baseDecimals)
-        ? []
-        : currencies.map(({ code, decimals }) => [code, baseDecimals - decimals]),
-    ),
-  };
-};
-
-// For each movement of money out which is not booked yet, the open purchases it could pay, the
-// likeliest first. A movement without any candidate is left out.
-export const matchPurchasesOfMovements = async ({
-  tx,
-  organizationId,
-  movements,
-}: {
-  tx: Tx;
-  organizationId: Purchase["organizationId"];
-  movements: Movement[];
-}): Promise<Map<Movement["id"], PurchaseMatch[]>> => {
-  const payments = movements.filter(
-    ({ status, amount }) => status === BankMovementStatus.UNRECONCILED && amount < 0n,
-  );
-
-  if (payments.length === 0) {
-    return new Map();
-  }
-
-  const purchases = await listPurchases({ tx, organizationId, status: PurchaseStatus.OPEN });
-
-  if (purchases.length === 0) {
-    return new Map();
-  }
-
-  const [context, summaries] = await Promise.all([
-    loadMatchContext({ tx, organizationId }),
-    summarizePurchases({ tx, purchases }),
-  ]);
-
-  return new Map(
-    payments.flatMap((movement) => {
-      const matches = rankMatches(
-        summaries.map(({ purchase, remaining }) => ({
-          purchase,
-          remaining,
-          ...matchPurchase({ movement, purchase, remaining, context }),
-        })),
-      );
-
-      return matches.length === 0 ? [] : [[movement.id, matches] as const];
-    }),
-  );
 };

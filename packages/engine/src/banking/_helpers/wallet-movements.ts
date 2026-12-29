@@ -1,11 +1,27 @@
 import { CryptoHasher as BunCryptoHasher } from "bun";
 import { isEmptyString, type Nullable, type Option } from "@usenullish/nullish-common";
-import { WALLET_CHAINS, type WalletChainId } from "@usenullish/nullish-schema/db";
+import { isSavingsModule, WALLET_CHAINS, type WalletChainId } from "@usenullish/nullish-schema/db";
 import type { FrankencoinTransfer, FrankencoinTransferReference } from "./frankencoin";
 import type { Records } from "@usenullish/nullish-schema/records";
 import { EngineError } from "../../errors";
 
 type Movement = Records["Banking"]["Movements"]["Select"];
+
+type Wallet = Records["Core"]["BankRelations"]["Select"];
+
+export const walletCounterparties = (wallets: Wallet[]) => {
+  const owned = Map.groupBy(
+    wallets,
+    ({ walletChainId, walletAddress }) => `${walletChainId}/${walletAddress?.toLowerCase()}`,
+  );
+  return ({ chainId, address }: { chainId: Wallet["walletChainId"]; address: string }) => {
+    const recipient = address.toLowerCase();
+    return {
+      savings: isSavingsModule({ chainId, address: recipient }),
+      owned: owned.get(`${chainId}/${recipient}`),
+    };
+  };
+};
 
 export class WalletUnbalancedError extends EngineError {}
 
