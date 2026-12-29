@@ -117,14 +117,19 @@ export const matchPurchase = ({
     reasons.push("date");
   }
 
-  const supplier = normalize(purchase.supplier);
-  const counterparty = normalize(movement.counterpartyName ?? "");
+  // A card statement shortens and decorates the name of a merchant: one word in common, of at
+  // least four letters, is enough to recognize it.
+  const words = (text: string): string[] =>
+    text
+      .toLowerCase()
+      .split(/[^a-z0-9äöüéèàç]+/)
+      .filter((word) => word.length >= 4);
+  const supplier = words(purchase.supplier);
+  const counterparty = words(
+    [movement.counterpartyName, movement.description].filter(nonNullish).join(" "),
+  );
 
-  if (
-    supplier.length >= 3 &&
-    counterparty.length >= 3 &&
-    (counterparty.includes(supplier) || supplier.includes(counterparty))
-  ) {
+  if (supplier.some((word) => counterparty.some((other) => other === word))) {
     reasons.push("supplier");
   }
 

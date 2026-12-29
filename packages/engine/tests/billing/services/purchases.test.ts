@@ -157,11 +157,12 @@ describe("billing/services/purchases", () => {
     bankRelationId = await createBankRelation(db, organizationId);
     statementId = await createBankStatement(db, { organizationId, bankRelationId });
 
-    const [{ accountId }] = await db
+    const [bankRelation] = await db
       .select({ accountId: DbSchema.Core.Bank.BankRelationsSchema.accountId })
       .from(DbSchema.Core.Bank.BankRelationsSchema)
       .where(eq(DbSchema.Core.Bank.BankRelationsSchema.id, bankRelationId));
-    bankAccountId = accountId;
+    assertNonNullish(bankRelation);
+    bankAccountId = bankRelation.accountId;
 
     [expenseAccountId = ""] = await leafAccounts(AccountType.EXPENSE);
 
