@@ -124,12 +124,15 @@ describe("seed_default_accounts_for_organization", () => {
       legalForm: LegalForm.SOLE_PROPRIETORSHIP,
     });
 
-    const purposes = await Promise.all(
-      Object.values(SystemAccountPurpose).map((purpose) =>
-        systemAccountByPurpose(db, organizationId, purpose),
-      ),
+    // All but the account the organization chooses itself when it starts entering purchases.
+    const seeded = Object.values(SystemAccountPurpose).filter(
+      (purpose) => purpose !== SystemAccountPurpose.EXPENSE_CLEARING,
     );
 
-    expect(purposes).toHaveLength(Object.values(SystemAccountPurpose).length);
+    const purposes = await Promise.all(
+      seeded.map((purpose) => systemAccountByPurpose(db, organizationId, purpose)),
+    );
+
+    expect(purposes).toHaveLength(seeded.length);
   });
 });

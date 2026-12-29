@@ -39,10 +39,16 @@ describe("getSystemAccounts", () => {
     SystemAccountPurpose.PRIVATE_ACCOUNT,
   ];
 
+  // Not in the charts: the organization chooses the account when it starts entering purchases.
+  const CHOSEN_PURPOSES = [SystemAccountPurpose.EXPENSE_CLEARING];
+
   test.each<{ legalForm: LegalForm; unbound: SystemAccountPurpose[] }>([
-    { legalForm: LegalForm.LLC, unbound: SOLE_PROPRIETORSHIP_PURPOSES },
-    { legalForm: LegalForm.CORPORATION, unbound: SOLE_PROPRIETORSHIP_PURPOSES },
-    { legalForm: LegalForm.SOLE_PROPRIETORSHIP, unbound: [] },
+    { legalForm: LegalForm.LLC, unbound: [...SOLE_PROPRIETORSHIP_PURPOSES, ...CHOSEN_PURPOSES] },
+    {
+      legalForm: LegalForm.CORPORATION,
+      unbound: [...SOLE_PROPRIETORSHIP_PURPOSES, ...CHOSEN_PURPOSES],
+    },
+    { legalForm: LegalForm.SOLE_PROPRIETORSHIP, unbound: CHOSEN_PURPOSES },
   ])(
     "maps every purpose of the chart of a $legalForm to the organization's seeded system account",
     async ({ legalForm, unbound }) => {
