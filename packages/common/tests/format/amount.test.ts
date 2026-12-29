@@ -32,6 +32,16 @@ describe("formatAmount", () => {
     ).toBe("¥1,500");
   });
 
+  test("rounds a token pegged to a currency to cents", () => {
+    expect(
+      formatAmount({
+        locale: "en-US",
+        amount: 17477996098565734398782n,
+        currency: { code: "ZCHF", decimals: 18, iso: false },
+      }),
+    ).toBe("17,478.00 ZCHF");
+  });
+
   test("appends the code of a currency that is not ISO 4217", () => {
     expect(
       formatAmount({

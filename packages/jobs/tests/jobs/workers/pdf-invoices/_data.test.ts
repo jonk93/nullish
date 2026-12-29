@@ -115,7 +115,7 @@ describe("buildInvoiceTemplateData", () => {
 
     expect(build({ frankencoin }).nullish.frankencoin).toEqual({
       ...frankencoin,
-      amount: "1,250.5 ZCHF",
+      amount: "1,250.50 ZCHF",
     });
   });
 
