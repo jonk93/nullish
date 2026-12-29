@@ -1,7 +1,7 @@
 import type { Context } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { RuleViolationSchema } from "@usenullish/nullish-db";
-import { EngineError } from "@usenullish/nullish-engine";
+import { EngineError, VersionConflictError } from "@usenullish/nullish-engine";
 import { LlmUsageLimitError } from "@usenullish/nullish-metering";
 import { type Common, ErrorCode } from "@usenullish/nullish-schema/server";
 import * as z from "zod";
@@ -30,6 +30,10 @@ export const toApiError = ({ err, fallback }: { err: unknown; fallback: string }
     return { status: 400, code: ErrorCode.VALIDATION, error: z.prettifyError(err) };
   }
 
+  if (err instanceof VersionConflictError || VersionConflictSchema.safeParse(err).success) {
+    return { status: 409, code: ErrorCode.CONFLICT, error: new VersionConflictError().message };
+  }
+
   if (err instanceof EngineError && err.message !== "") {
     return { status: 422, code: ErrorCode.REJECTED, error: err.message };
   }
@@ -46,15 +50,6 @@ export const toApiError = ({ err, fallback }: { err: unknown; fallback: string }
 
   if (ruleViolation.success) {
     return { status: 422, code: ErrorCode.REJECTED, error: ruleViolation.data.message };
-  }
-
-  if (VersionConflictSchema.safeParse(err).success) {
-    return {
-      status: 409,
-      code: ErrorCode.CONFLICT,
-      error:
-        "The record was modified since it was read. Read it again to get its current version, then retry.",
-    };
   }
 
   return { status: 500, code: ErrorCode.UNEXPECTED, error: fallback };

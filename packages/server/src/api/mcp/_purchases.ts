@@ -27,7 +27,7 @@ const MODEL =
   "A purchase is what the organization owes for something it bought: the invoice of a supplier, or an expense already paid (paid: true), e.g. a restaurant bill paid by card. Entering it books the expense once, on the date of the document, against a clearing account. It stays open until the bank, wallet or card movements which pay it settle it (reconcile_bank_movement with type purchases), which books nothing on the expense again.";
 
 const REASONS =
-  "with the reasons: reference (the payment reference of the purchase is in the movement), amount (what remains due is what the movement paid; between two currencies, about the same at the exchange rate of the purchase), date and supplier. certain is true for the only one which matches by its exact amount together with the reference or the date";
+  "with the reasons: reference (the payment reference of the purchase is in the movement), amount (what remains due is what the movement paid; between two currencies, about the same at the exchange rate of the purchase), date and supplier. certain requires a unique exact amount in both directions, supporting reference or date and no conflicting reference. Always confirm before booking";
 
 export class McpToolsPurchases extends McpTools<PurchasesArgs> {
   private constructor(args: McpToolsInitArgs<PurchasesArgs>) {
@@ -62,7 +62,7 @@ export class McpToolsPurchases extends McpTools<PurchasesArgs> {
     this.registerTool({
       title: "list_purchases",
       annotations: READ_ONLY_TOOL,
-      description: `${MODEL} Returns the purchases of an organization with what remains due, their files and the movements which paid them. With status open, the inbox: with paid true the expenses which wait for their card or bank movement, with paid false the invoices to pay, see dueOn.`,
+      description: `${MODEL} Returns up to 50 purchases by default. Use limit (1–100), offset and search in filters to page through supplier, description or reference matches. Includes what remains due, their files and the movements which paid them. With status open, the inbox: with paid true the expenses which wait for their card or bank movement, with paid false the invoices to pay, see dueOn.`,
       inputSchema: z.strictObject({
         organizationId,
         filters: Api.GetPurchasesFiltersSchema.optional(),
@@ -98,7 +98,7 @@ export class McpToolsPurchases extends McpTools<PurchasesArgs> {
     this.registerTool({
       title: "create_purchase",
       annotations: WRITE_TOOL,
-      description: `${MODEL} Enters a purchase and books it: debit expenseAccountId with its vatRateId (see list_vat_rates), credit the clearing account. The amount includes VAT. Give the file of the invoice or the receipt with it, encoded in base64 (${ATTACHMENT_CONTENT_TYPES.join(", ")}, 5 MB at most). With paid true, the clearing account is the system account expense_clearing, otherwise creditor, unless clearingAccountId is given. Give paymentReference (QR or creditor reference, IBAN, wallet address) when the document shows one: it finds the payment. A purchase in another currency than the base currency keeps its own currency and needs its exchangeRate on the date of the document. If the card or bank movement which paid it is already imported, settle it right away, see list_movement_matches.`,
+      description: `${MODEL} Enters a purchase and books it: debit expenseAccountId with its vatRateId (see list_vat_rates), credit the clearing account. The amount includes VAT. Give the file of the invoice or the receipt with it, encoded in base64 (${ATTACHMENT_CONTENT_TYPES.join(", ")}, 5 MB at most). With paid true, the clearing account is the system account expense_clearing, otherwise creditor, unless clearingAccountId is given. Give paymentReference (QR or creditor reference, IBAN, wallet address) when the document shows one: it finds the payment. A purchase in another currency than the base currency keeps its own currency and needs its exchangeRate on the date of the document. For a confirmed unreconciled payment of exactly the same amount and currency, supply movementId to create and settle atomically. Otherwise enter the purchase separately and use list_movement_matches.`,
       inputSchema: z.strictObject({
         organizationId,
         values: Api.CreatePurchaseRequestSchema,
@@ -120,7 +120,7 @@ export class McpToolsPurchases extends McpTools<PurchasesArgs> {
       title: "update_purchase",
       annotations: UPDATE_TOOL,
       description:
-        "Corrects a purchase, and its booking with it: the same journal entry is corrected, nothing is reversed. Give only what changes, e.g. the amount when the card was charged more than the receipt because of a tip, another expense account or VAT rate, the date, or paid to move it between the invoices to pay and the expenses already paid. Once a movement has paid a part of it, its currency, its exchange rate and its clearing account no longer change and its amount does not go below what was paid. A void purchase cannot be corrected.",
+        "Corrects a purchase, and its booking with it: the same journal entry is corrected, nothing is reversed. Send the version you read and only what changes, e.g. the amount when the card was charged more than the receipt because of a tip, another expense account or VAT rate, the date, or paid to move it between the invoices to pay and the expenses already paid. Once a movement has paid a part of it, its currency, its exchange rate and its clearing account no longer change and its amount does not go below what was paid. A void purchase cannot be corrected.",
       inputSchema: z.strictObject({
         organizationId,
         id: purchaseId,

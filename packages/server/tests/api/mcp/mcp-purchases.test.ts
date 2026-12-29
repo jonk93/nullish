@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, spyOn, test } from "bun:test";
 import { Hono } from "hono";
 import { type DbInstance, openDb } from "@usenullish/nullish-db";
 import type { TriggerJobs } from "@usenullish/nullish-schema/jobs";
@@ -355,12 +355,18 @@ describe("MCP: purchases", () => {
     expect(matches.result?.data).toMatchObject([{ reasons: ["date", "supplier"], certain: false }]);
 
     const values = { type: "purchases", purchases: [{ purchaseId }] };
-    const refused = await callTool("reconcile_bank_movement", {
-      id: movementId,
-      values,
-    });
-    expect(refused.isError).toBe(true);
-    expect(refused.text).toContain("The movement pays 4500, the purchases take 4000");
+    const log = spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const refused = await callTool("reconcile_bank_movement", {
+        id: movementId,
+        values,
+      });
+      expect(refused.isError).toBe(true);
+      expect(refused.text).toContain("The movement pays 4500, the purchases take 4000");
+      expect(log).toHaveBeenCalled();
+    } finally {
+      log.mockRestore();
+    }
 
     const updated = await callTool<{
       purchase: { journalEntryId: string };
@@ -368,7 +374,7 @@ describe("MCP: purchases", () => {
     }>("update_purchase", {
       organizationId,
       id: purchaseId,
-      values: { amount: { __bigint__: "4500" } },
+      values: { version: 1, amount: { __bigint__: "4500" } },
     });
     expect(updated.result).toMatchObject({
       purchase: { journalEntryId: created.result?.purchase.journalEntryId },
@@ -449,9 +455,22 @@ describe("MCP: purchases", () => {
       },
     ]);
 
+    const log = spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const unspecified = await callTool("reconcile_bank_movement", {
+        id: movementId,
+        values: { type: "purchases", purchases: [{ purchaseId }] },
+      });
+      expect(unspecified.isError).toBe(true);
+      expect(unspecified.text).toContain("apply in EUR");
+      expect(log).toHaveBeenCalled();
+    } finally {
+      log.mockRestore();
+    }
+
     const settled = await callTool("reconcile_bank_movement", {
       id: movementId,
-      values: { type: "purchases", purchases: [{ purchaseId }] },
+      values: { type: "purchases", purchases: [{ purchaseId, amount: { __bigint__: "12000" } }] },
     });
     expect(settled.isError).toBe(false);
 

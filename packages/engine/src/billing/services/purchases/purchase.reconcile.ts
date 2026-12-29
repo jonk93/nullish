@@ -1,45 +1,50 @@
 import { isNullish, nonNullish, type Result, tryCatch } from "@usenullish/nullish-common";
+import type { DbUserContextArgs, Tx } from "@usenullish/nullish-db";
 import {
   BankMovementStatus,
-  DbSchema,
   EXCHANGE_RATE_ONE,
   PurchaseStatus,
   SystemAccountPurpose,
 } from "@usenullish/nullish-schema/db";
 import type { Records } from "@usenullish/nullish-schema/records";
-import type { Services } from "@usenullish/nullish-schema/services";
+import {
+  commonPaymentRate,
+  purchasePaymentTotals,
+  type Services,
+} from "@usenullish/nullish-schema/services";
 import { getCurrency, insertJournal } from "@usenullish/nullish-queries";
-import { inArray } from "drizzle-orm";
-import { EngineError } from "../../../errors";
-import { toSignedBaseAmount } from "../../../_utils/currency";
-import { MovementService, type MovementServiceArgs } from "../../../banking/services/_movement";
-import { movementExchangeRate } from "../../../banking/_helpers/movements";
+import { EngineError, VersionConflictError } from "../../../errors";
+import { ServiceContext } from "../../../_service/service";
+import type { MovementServiceArgs } from "../../../banking/services/_movement";
+import {
+  getMovement,
+  movementExchangeRate,
+  updateMovement,
+} from "../../../banking/_helpers/movements";
 import { insertMovementJournalEntry } from "../../../banking/_helpers/movement-journal";
 import { getAccountingSetting } from "../../../core/_helpers/accounting-settings";
 import { getBankRelation } from "../../../core/_helpers/bank-relations";
 import { getSystemAccounts } from "../../../ledger/_helpers/accounts-system";
+import { lockPurchases } from "../../_helpers/purchases";
 import { assertPurchasePayment } from "../../_helpers/purchase-matches";
-import { getPurchase, summarizePurchases } from "../../_helpers/purchases";
+import { correctBooking, recordSettlements } from "../../_helpers/purchase-booking";
 
 type Movement = Records["Banking"]["Movements"]["Select"];
 type Posting = Parameters<typeof insertJournal>[0]["values"]["postings"][number];
-
 type ReconcileWithPurchasesArgs = Omit<
   Extract<Services["Banking"]["ReconcileMovement"]["Args"], { type: "purchases" }>,
   "type"
 >;
+type Payment = DbUserContextArgs & { tx: Tx; movement: Movement; args: ReconcileWithPurchasesArgs };
 
 export class PurchaseReconcileError extends EngineError {}
 
-const { PurchasesSchema, PurchaseSettlementsSchema } = DbSchema.Billing.Purchases;
+export class ReconcilePurchasesService extends ServiceContext {
+  readonly #args: MovementServiceArgs;
 
-// A movement pays one or several purchases. It is booked against their clearing accounts, which
-// the purchases were credited on when they were entered: the expense itself is not booked again.
-// What the movement is worth more or less than the purchases is a difference: a tip, a fee or a
-// discount in the same currency, an exchange gain or loss between two currencies or two rates.
-export class ReconcilePurchasesService extends MovementService {
   private constructor(args: MovementServiceArgs) {
     super(args);
+    this.#args = args;
   }
 
   static create(args: MovementServiceArgs): ReconcilePurchasesService {
@@ -47,256 +52,247 @@ export class ReconcilePurchasesService extends MovementService {
   }
 
   reconcile(args: ReconcileWithPurchasesArgs): Promise<Result<Movement>> {
-    return this._withViewRefresh(() => tryCatch(() => this.#reconcile(args)));
-  }
-
-  #reconcile({
-    purchases: parts,
-    exchangeRate: rate,
-    differenceAccountId,
-  }: ReconcileWithPurchasesArgs): Promise<Movement> {
-    return this._withAuth(async (tx) => {
-      const movement = await this._loadMovement({ tx });
-      const { organizationId } = movement;
-
-      await assertPurchasePayment({ tx, movement });
-
-      if (new Set(parts.map(({ purchaseId }) => purchaseId)).size !== parts.length) {
-        throw new PurchaseReconcileError("A purchase is listed twice");
-      }
-
-      // Locked in the order of their ids, so that two movements paying the same purchases wait
-      // for each other instead of blocking each other.
-      const purchases = [];
-      for (const { purchaseId } of parts.toSorted((a, b) =>
-        a.purchaseId.localeCompare(b.purchaseId),
-      )) {
-        purchases.push(await getPurchase({ tx, id: purchaseId, lock: "update" }));
-      }
-
-      const summaries = await summarizePurchases({ tx, purchases });
-
-      const settlements = parts.map(({ purchaseId, amount }) => {
-        const summary = summaries.find(({ purchase }) => purchase.id === purchaseId);
-
-        if (summary === undefined || summary.purchase.organizationId !== organizationId) {
-          throw new PurchaseReconcileError("Purchase not found");
-        }
-
-        const { purchase, remaining } = summary;
-
-        if (purchase.status !== PurchaseStatus.OPEN) {
-          throw new PurchaseReconcileError(
-            `The purchase from ${purchase.supplier} is ${purchase.status}`,
-          );
-        }
-
-        const part = amount ?? remaining;
-
-        if (part <= 0n || part > remaining) {
-          throw new PurchaseReconcileError(
-            `Only ${remaining} remain due on the purchase from ${purchase.supplier}`,
-          );
-        }
-
-        return { purchase, part, settled: part === remaining };
-      });
-
-      const paid = -movement.amount;
-      const sameCurrency = settlements.every(
-        ({ purchase }) => purchase.currency === movement.currency,
-      );
-      const [first] = settlements;
-
-      const { baseCurrency } = await getAccountingSetting({
-        tx,
-        organizationId,
-      });
-      const exchangeRate = movementExchangeRate({
-        baseCurrency,
-        movement,
-        // A purchase paid in its own currency is settled at its own rate, unless told otherwise.
-        exchangeRate:
-          rate ??
-          (sameCurrency && movement.currency !== baseCurrency
-            ? first?.purchase.exchangeRate
-            : undefined),
-      });
-
-      const bankRelation = await getBankRelation({
-        tx,
-        id: movement.bankRelationId,
-      });
-      const description = settlements.map(({ purchase }) => purchase.supplier).join(", ");
-
-      const posting = ({
-        amount,
-        ...rest
-      }: Pick<Posting, "accountId" | "currency" | "exchangeRate"> & {
-        amount: bigint;
-      }): Posting => ({
-        ...rest,
-        description,
-        vatRateId: null,
-        debit: amount > 0n ? amount : 0n,
-        credit: amount < 0n ? -amount : 0n,
-      });
-
-      const postings = [
-        // Each clearing account at the rate its purchase was booked with, the bank at the rate
-        // of the payment.
-        ...settlements.map(({ purchase, part }) =>
-          posting({
-            accountId: purchase.clearingAccountId,
-            amount: part,
-            currency: purchase.currency,
-            exchangeRate: purchase.exchangeRate,
-          }),
-        ),
-        posting({
-          accountId: bankRelation.accountId,
-          amount: -paid,
-          currency: movement.currency,
-          exchangeRate,
+    return this._withViewRefresh(() =>
+      tryCatch(() =>
+        this._withAuth(async (tx) => {
+          const { db, userId, movementId } = this.#args;
+          const movement = await lockPayment({ tx, movementId });
+          return settlePurchases({ tx, db, userId, movement, args });
         }),
-      ];
-
-      if (sameCurrency) {
-        const difference = paid - settlements.reduce((sum, { part }) => sum + part, 0n);
-
-        if (difference !== 0n) {
-          if (isNullish(differenceAccountId)) {
-            throw new PurchaseReconcileError(
-              `The movement pays ${paid}, the purchases take ${paid - difference}. Correct the amount of the purchase, pay only a part of it, or give the account of the difference`,
-            );
-          }
-
-          postings.push(
-            posting({
-              accountId: differenceAccountId,
-              amount: difference,
-              currency: movement.currency,
-              exchangeRate,
-            }),
-          );
-        }
-      }
-
-      // What is left in the base currency, rounded as the journal does it.
-      const currencies = new Map(
-        await Promise.all(
-          [...new Set([baseCurrency, ...postings.map(({ currency }) => currency)])].map(
-            async (code) => [code, (await getCurrency({ tx, code })).decimals] as const,
-          ),
-        ),
-      );
-      const baseDecimals = currencies.get(baseCurrency) ?? 0;
-
-      const rest = postings.reduce(
-        (sum, { debit, credit, currency, exchangeRate: postingRate }) =>
-          sum +
-          toSignedBaseAmount({
-            amount: (debit ?? 0n) - (credit ?? 0n),
-            exchangeRate: postingRate ?? EXCHANGE_RATE_ONE,
-            decimalsShift: baseDecimals - (currencies.get(currency) ?? baseDecimals),
-          }),
-        0n,
-      );
-
-      if (rest !== 0n) {
-        postings.push(
-          posting({
-            accountId: await this.#exchangeDifferenceAccountId({
-              tx,
-              organizationId,
-              loss: rest < 0n,
-              // Between two currencies the difference account can take the whole difference, e.g.
-              // to book the fee of a card with it.
-              differenceAccountId: sameCurrency ? undefined : differenceAccountId,
-            }),
-            amount: -rest,
-            currency: baseCurrency,
-            exchangeRate: EXCHANGE_RATE_ONE,
-          }),
-        );
-      }
-
-      await tx.insert(PurchaseSettlementsSchema).values(
-        settlements.map(({ purchase, part }) => ({
-          organizationId,
-          purchaseId: purchase.id,
-          movementId: movement.id,
-          amount: part,
-        })),
-      );
-
-      const settledIds = settlements
-        .filter(({ settled }) => settled)
-        .map(({ purchase }) => purchase.id);
-
-      if (settledIds.length > 0) {
-        await tx
-          .update(PurchasesSchema)
-          .set({ status: PurchaseStatus.SETTLED })
-          .where(inArray(PurchasesSchema.id, settledIds));
-      }
-
-      const {
-        entry: { id: journalEntryId },
-      } = await insertJournal({
-        tx,
-        values: {
-          entry: {
-            organizationId,
-            validOn: movement.bookedOn,
-            reference: null,
-          },
-          postings,
-        },
-      });
-
-      await insertMovementJournalEntry({
-        tx,
-        organizationId,
-        movementId: movement.id,
-        journalEntryId,
-      });
-
-      return await this._updateMovementStatus({
-        tx,
-        movementId: movement.id,
-        status: BankMovementStatus.RECONCILED,
-      });
-    });
-  }
-
-  async #exchangeDifferenceAccountId({
-    tx,
-    organizationId,
-    loss,
-    differenceAccountId,
-  }: {
-    tx: Parameters<typeof getSystemAccounts>[0]["tx"];
-    organizationId: Movement["organizationId"];
-    loss: boolean;
-    differenceAccountId: ReconcileWithPurchasesArgs["differenceAccountId"];
-  }): Promise<string> {
-    if (nonNullish(differenceAccountId)) {
-      return differenceAccountId;
-    }
-
-    const accounts = await getSystemAccounts({ tx, organizationId });
-    const accountId =
-      accounts[
-        loss ? SystemAccountPurpose.EXCHANGE_RATE_LOSSES : SystemAccountPurpose.EXCHANGE_RATE_GAINS
-      ]?.accountId;
-
-    if (isNullish(accountId)) {
-      throw new PurchaseReconcileError(
-        `The payment leaves an exchange ${loss ? "loss" : "gain"}. Set the system accounts for exchange gains and losses, or give the account of the difference`,
-      );
-    }
-
-    return accountId;
+      ),
+    );
   }
 }
+
+// Always lock the movement first, including when entering a receipt from the statement.
+export const lockPayment = async ({
+  tx,
+  movementId,
+  organizationId,
+}: {
+  tx: Tx;
+  movementId: string;
+  organizationId?: string;
+}) => {
+  const movement = await getMovement({ tx, id: movementId, lock: "no key update" });
+  if (organizationId && movement.organizationId !== organizationId) {
+    throw new PurchaseReconcileError("Payment not found");
+  }
+  await assertPurchasePayment({ tx, movement });
+  return movement;
+};
+
+const allocate = async ({
+  tx,
+  db,
+  userId,
+  movement,
+  args: { purchases: parts, differenceAccountId },
+}: Payment) => {
+  const { organizationId } = movement;
+  const purchaseIds = parts.map(({ purchaseId }) => purchaseId);
+  if (new Set(purchaseIds).size !== parts.length) {
+    throw new PurchaseReconcileError("A purchase is listed twice");
+  }
+  const locked = await lockPurchases({ tx, organizationId, purchaseIds });
+  const allocations = [];
+  for (const { purchaseId, amount, version, correct } of parts) {
+    const current = locked.get(purchaseId);
+    if (!current) throw new PurchaseReconcileError("Purchase not found");
+    const { purchase, remaining, settled } = current;
+    if (nonNullish(version) && version !== purchase.version) throw new VersionConflictError();
+    if (purchase.status !== PurchaseStatus.OPEN) {
+      throw new PurchaseReconcileError(
+        `The purchase from ${purchase.supplier} is ${purchase.status}`,
+      );
+    }
+    if (differenceAccountId === purchase.clearingAccountId) {
+      throw new PurchaseReconcileError("A payment difference cannot go back to a clearing account");
+    }
+    if (correct) {
+      if (
+        parts.length !== 1 ||
+        amount !== undefined ||
+        differenceAccountId ||
+        version === undefined ||
+        purchase.currency !== movement.currency
+      ) {
+        throw new PurchaseReconcileError(
+          "Correct one purchase in the payment currency with its version and no other allocation",
+        );
+      }
+      const part = -movement.amount;
+      const updated = await correctBooking({
+        tx,
+        db,
+        userId,
+        purchase,
+        settled,
+        next: { ...purchase, amount: settled + part },
+      });
+      return [{ purchase: updated, part, settled, remaining: part }];
+    }
+    if (amount === undefined && purchase.currency !== movement.currency) {
+      throw new PurchaseReconcileError(
+        `Specify how much of this payment to apply in ${purchase.currency}`,
+      );
+    }
+    const part = amount ?? remaining;
+    if (part <= 0n || part > remaining) {
+      throw new PurchaseReconcileError(
+        `Only ${remaining} remain due on the purchase from ${purchase.supplier}`,
+      );
+    }
+    allocations.push({ purchase, part, settled, remaining });
+  }
+  return allocations;
+};
+
+type Allocations = Awaited<ReturnType<typeof allocate>>;
+
+const exchangeAccount = async ({
+  tx,
+  organizationId,
+  loss,
+}: {
+  tx: Tx;
+  organizationId: string;
+  loss: boolean;
+}) => {
+  const accounts = await getSystemAccounts({ tx, organizationId });
+  const purpose = loss
+    ? SystemAccountPurpose.EXCHANGE_RATE_LOSSES
+    : SystemAccountPurpose.EXCHANGE_RATE_GAINS;
+  const account = accounts[purpose];
+  if (!account)
+    throw new PurchaseReconcileError("Set the system accounts for exchange gains and losses");
+  return account.accountId;
+};
+
+const paymentPostings = async ({
+  tx,
+  movement,
+  args: { exchangeRate: rate, differenceAccountId },
+  settlements,
+}: Payment & { settlements: Allocations }): Promise<Posting[]> => {
+  const { organizationId } = movement;
+  const paid = -movement.amount;
+  const sameCurrency = settlements.every(({ purchase }) => purchase.currency === movement.currency);
+  const [{ baseCurrency }, bank] = await Promise.all([
+    getAccountingSetting({ tx, organizationId }),
+    getBankRelation({ tx, id: movement.bankRelationId }),
+  ]);
+  const exchangeRate = movementExchangeRate({
+    baseCurrency,
+    movement,
+    exchangeRate: rate ?? commonPaymentRate({ items: settlements, currency: movement.currency }),
+  });
+  const codes = new Set([
+    baseCurrency,
+    movement.currency,
+    ...settlements.map(({ purchase }) => purchase.currency),
+  ]);
+  const decimals = new Map(
+    await Promise.all(
+      [...codes].map(async (code) => [code, (await getCurrency({ tx, code })).decimals] as const),
+    ),
+  );
+  const shift = (currency: string) => {
+    const base = decimals.get(baseCurrency);
+    const unit = decimals.get(currency);
+    if (isNullish(base) || isNullish(unit)) throw new PurchaseReconcileError("Unknown currency");
+    return base - unit;
+  };
+  const description = settlements.map(({ purchase }) => purchase.supplier).join(", ");
+  const postings: Posting[] = [];
+  const post = ({
+    accountId,
+    amount,
+    currency = baseCurrency,
+    rate = EXCHANGE_RATE_ONE,
+  }: {
+    accountId: string;
+    amount: bigint;
+    currency?: string;
+    rate?: number;
+  }) => {
+    if (amount === 0n) return;
+    postings.push({
+      accountId,
+      currency,
+      exchangeRate: rate,
+      description,
+      vatRateId: null,
+      debit: amount > 0n ? amount : 0n,
+      credit: amount < 0n ? -amount : 0n,
+    });
+  };
+
+  const { difference, fx, adjustments } = purchasePaymentTotals({
+    paid,
+    exchangeRate,
+    decimalsShift: shift(movement.currency),
+    sameCurrency,
+    allocations: settlements.map(({ purchase, part, settled }) => ({
+      amount: part,
+      settled,
+      exchangeRate: purchase.exchangeRate,
+      decimalsShift: shift(purchase.currency),
+    })),
+  });
+  for (const [index, { purchase, part }] of settlements.entries()) {
+    const { currency, exchangeRate: rate, clearingAccountId: accountId } = purchase;
+    post({ accountId, amount: part, currency, rate });
+    // Keep the foreign amount intact. Only the rounding correction uses base currency.
+    post({ accountId, amount: adjustments[index] ?? 0n });
+  }
+  post({
+    accountId: bank.accountId,
+    amount: -paid,
+    currency: movement.currency,
+    rate: exchangeRate,
+  });
+  if (difference !== 0n) {
+    if (!differenceAccountId) {
+      throw new PurchaseReconcileError(
+        `The movement pays ${paid}, the purchases take ${paid - difference}. Correct the amount of the purchase, pay only a part of it, or give the account of the difference`,
+      );
+    }
+    post({
+      accountId: differenceAccountId,
+      amount: difference,
+      currency: movement.currency,
+      rate: exchangeRate,
+    });
+  }
+  if (fx !== 0n) {
+    const account =
+      !sameCurrency && differenceAccountId
+        ? differenceAccountId
+        : await exchangeAccount({ tx, organizationId, loss: fx > 0n });
+    if (settlements.some(({ purchase }) => purchase.clearingAccountId === account)) {
+      throw new PurchaseReconcileError(
+        "An exchange difference cannot go back to a clearing account",
+      );
+    }
+    post({ accountId: account, amount: fx });
+  }
+  return postings;
+};
+
+export const settlePurchases = async (payment: Payment): Promise<Movement> => {
+  const { tx, movement } = payment;
+  const { id: movementId, organizationId } = movement;
+  const settlements = await allocate(payment);
+  const postings = await paymentPostings({ ...payment, settlements });
+  await recordSettlements({ tx, organizationId, movementId, settlements });
+  const { entry } = await insertJournal({
+    tx,
+    values: {
+      entry: { organizationId, validOn: movement.bookedOn, reference: null },
+      postings,
+    },
+  });
+  await insertMovementJournalEntry({ tx, organizationId, movementId, journalEntryId: entry.id });
+  return updateMovement({ tx, movementId, values: { status: BankMovementStatus.RECONCILED } });
+};

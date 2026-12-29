@@ -8,8 +8,10 @@ type PurchaseId = Api["Purchases"]["Client"]["Purchase"]["id"];
 
 export const buildUsePurchaseEditAction = ({
   purchaseId,
+  version,
 }: {
   purchaseId: PurchaseId;
+  version: number;
 }): FormAction => {
   const usePurchaseEditAction: FormAction = async ({ formData }) => {
     const values = await tryCatch(async () => readPurchaseFormFields({ formData }));
@@ -18,7 +20,10 @@ export const buildUsePurchaseEditAction = ({
       return { name: "error" as const, err: values.err };
     }
 
-    const result = await PurchasesService.create().update({ purchaseId, values: values.result });
+    const result = await PurchasesService.create().update({
+      purchaseId,
+      values: { ...values.result, version },
+    });
 
     if (result.status === "error") {
       return { name: "error" as const, err: result.err };

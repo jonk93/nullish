@@ -229,13 +229,35 @@ describe("purchases, journal files and card import", () => {
       path: `/billing/purchases/${purchase.id}`,
       method: "PATCH",
       cookie,
-      body: { amount: { __bigint__: "12000" }, description: "With breakfast" },
+      body: {
+        version: purchase.version,
+        amount: { __bigint__: "12000" },
+        description: "With breakfast",
+      },
     });
     expect(corrected.status).toBe(200);
     expect(Api.PurchaseResponseSchema.parse(await corrected.json()).purchase).toMatchObject({
       purchase: { amount: 12000n, description: "With breakfast" },
       remaining: 12000n,
     });
+
+    const log = spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const stale = await request({
+        path: `/billing/purchases/${purchase.id}`,
+        method: "PATCH",
+        cookie,
+        body: {
+          version: purchase.version,
+          amount: { __bigint__: "11400" },
+          description: "An older edit",
+        },
+      });
+      expect(stale.status).toBe(409);
+      expect(log).toHaveBeenCalled();
+    } finally {
+      log.mockRestore();
+    }
 
     const read = await request({
       path: `/billing/purchases/${purchase.id}`,
@@ -528,7 +550,7 @@ describe("purchases, journal files and card import", () => {
             path: `/billing/purchases/${purchaseId}`,
             method: "PATCH",
             cookie: stranger,
-            body: { supplier: "Mine" },
+            body: { version: 1, supplier: "Mine" },
           })
         ).status,
       ).toBe(404);
@@ -656,6 +678,18 @@ describe("purchases, journal files and card import", () => {
       log.mockRestore();
     }
   });
+
+  test("the receipt shortcut commits a payment and its file together", async () => {
+    const movementId = await createMovement({ amount: -11400n });
+    const result = await entered({ movementId, supplier: "Receipt shortcut" });
+    expect(result).toMatchObject({
+      purchase: { status: "settled" },
+      remaining: 0n,
+      settlements: [{ bankRelationId, movementId, bookedOn: new Date("2026-10-05") }],
+    });
+    expect(result.files).toHaveLength(1);
+  });
+
   test("filters and pages the purchase list deterministically", async () => {
     const first = await entered({ supplier: "Search page alpha", file: undefined });
     const second = await entered({ supplier: "Search page beta", file: undefined });

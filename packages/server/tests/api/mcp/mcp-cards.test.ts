@@ -230,7 +230,7 @@ describe("MCP: credit card expenses", () => {
       "reconcile_bank_movement",
       {
         id: hotelId,
-        values: { type: "purchases", purchases: [{ purchaseId }] },
+        values: { type: "purchases", purchases: [{ purchaseId, amount: { __bigint__: "12000" } }] },
       },
     );
     expect(reconciled.isError).toBe(false);

@@ -20,7 +20,7 @@ export const ReconcileBankMovementWithPurchasesRequestSchema =
       .array(
         PurchasePartSchema.extend({
           amount: BigIntCodec.optional().describe(
-            "The part of the purchase this movement pays, in the smallest unit of the currency of the purchase. By default what remains due",
+            "The part of the purchase this movement pays, in the smallest unit of the currency of the purchase. Required when the currencies differ. Otherwise defaults to the balance due",
           ),
         }),
       )

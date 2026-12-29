@@ -1,4 +1,4 @@
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import type { Api } from "@usenullish/nullish-schema/server";
 import { useRevalidator } from "react-router";
 import { useNavigateBack } from "~/kit/router/navigate-back.hooks";
@@ -15,7 +15,7 @@ import { BillingPath } from "~/navigation";
 
 export const PurchaseEdit = ({
   organizationId,
-  summary: { purchase, settled },
+  summary,
   vatRates,
   vatMethods,
   periods,
@@ -31,7 +31,12 @@ export const PurchaseEdit = ({
   const navigateBack = useNavigateBack();
   const { revalidate } = useRevalidator();
 
-  const editAction = buildUsePurchaseEditAction({ purchaseId: purchase.id });
+  // Keep the version the user actually edited if the route revalidates in the background.
+  const [{ purchase, settled }] = useState(summary);
+  const editAction = buildUsePurchaseEditAction({
+    purchaseId: purchase.id,
+    version: purchase.version,
+  });
 
   const editWithToastAction = useFormAction({
     action: async (args) => {

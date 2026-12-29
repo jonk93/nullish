@@ -64,7 +64,7 @@ export const SettlePurchaseForm = ({
     bankMovementId: movement.id,
     purchaseId: purchase.id,
     paid,
-    settled: purchase.amount - remaining,
+    version: purchase.version,
     comparable,
   });
 

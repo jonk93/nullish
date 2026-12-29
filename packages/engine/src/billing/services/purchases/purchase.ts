@@ -1,39 +1,44 @@
 import { type DbUserContextArgs, type Tx } from "@usenullish/nullish-db";
 import { isNullish, nonNullish, type Result, tryCatch } from "@usenullish/nullish-common";
 import {
-  DbSchema,
   EXCHANGE_RATE_ONE,
+  purchaseKind,
+  PurchaseKind,
   PurchaseStatus,
   SystemAccountPurpose,
 } from "@usenullish/nullish-schema/db";
-import { type Records, RecordsSchema } from "@usenullish/nullish-schema/records";
+import type { Records } from "@usenullish/nullish-schema/records";
 import { type Services, ServicesSchema } from "@usenullish/nullish-schema/services";
-import { insertJournal } from "@usenullish/nullish-queries";
 import type { Storage } from "@usenullish/nullish-storage";
-import { eq } from "drizzle-orm";
 import { EngineError } from "../../../errors";
 import { ServiceContext } from "../../../_service/service";
 import { getMovement } from "../../../banking/_helpers/movements";
 import { getAccountingSetting } from "../../../core/_helpers/accounting-settings";
 import { getSystemAccounts } from "../../../ledger/_helpers/accounts-system";
-import { getJournalEntry, listPostings } from "../../../ledger/_helpers/journal";
 import { CreateJournalService } from "../../../ledger/services/journal/journal.create";
 import {
   readVerifiedFile,
   withJournalFileUpload,
 } from "../../../ledger/services/journal/journal.files";
-import { UpdateJournalService } from "../../../ledger/services/journal/journal.update";
+import {
+  bookingPostings,
+  correctBooking,
+  insertPurchase,
+  reverseBooking,
+} from "../../_helpers/purchase-booking";
 import {
   getPurchase,
   listPurchases,
   PurchaseNotFoundError,
+  settledAmount,
   summarizePurchases,
 } from "../../_helpers/purchases";
-
 import {
   matchMovementsOfPurchase,
   matchPurchasesOfMovements,
 } from "../../_helpers/purchase-matches";
+import { lockPayment, settlePurchases } from "./purchase.reconcile";
+
 type Organization = Records["Core"]["Organizations"]["Select"];
 type Movement = Records["Banking"]["Movements"]["Select"];
 type Purchase = Records["Billing"]["Purchases"]["Select"];
@@ -51,57 +56,6 @@ export type PurchasesServiceArgs = DbUserContextArgs & {
 export { PurchaseNotFoundError } from "../../_helpers/purchases";
 export class PurchaseClearingAccountError extends EngineError {}
 export class PurchaseStatusError extends EngineError {}
-
-const { PurchasesSchema } = DbSchema.Billing.Purchases;
-const Schemas = RecordsSchema.Billing.PurchasesSchema;
-
-type Booking = Pick<
-  Purchase,
-  | "supplier"
-  | "description"
-  | "issuedOn"
-  | "amount"
-  | "currency"
-  | "exchangeRate"
-  | "expenseAccountId"
-  | "vatRateId"
-  | "clearingAccountId"
->;
-
-// The expense on the day of the document, against what is owed for it.
-const bookingPostings = ({
-  supplier,
-  description,
-  amount,
-  currency,
-  exchangeRate,
-  expenseAccountId,
-  vatRateId,
-  clearingAccountId,
-}: Booking) => {
-  const posting = {
-    description: isNullish(description) ? supplier : `${supplier}, ${description}`,
-    currency,
-    exchangeRate,
-  };
-
-  return [
-    {
-      ...posting,
-      accountId: expenseAccountId,
-      vatRateId,
-      debit: amount,
-      credit: 0n,
-    },
-    {
-      ...posting,
-      accountId: clearingAccountId,
-      vatRateId: null,
-      debit: 0n,
-      credit: amount,
-    },
-  ];
-};
 
 // The purchases of an organization: what it owes its suppliers and the expenses which wait for
 // their payment. A purchase is booked when it is entered, and settled by the movements paying it.
@@ -122,7 +76,7 @@ export class PurchasesService extends ServiceContext {
   create(args: Services["Purchases"]["Create"]["Args"]): Promise<Result<PurchaseSummary>> {
     return this._withViewRefresh(() =>
       tryCatch(async () => {
-        const { file, clearingAccountId, ...values } =
+        const { file, movementId, clearingAccountId, ...values } =
           ServicesSchema.PurchasesSchema.CreatePurchaseArgsSchema.parse(args);
         const { db, userId, storage } = this.#args;
         const organizationId = this.#organizationId();
@@ -134,6 +88,17 @@ export class PurchasesService extends ServiceContext {
           storage,
           run: (storeJournalFile) =>
             this._withAuth(async (tx) => {
+              const movement = movementId
+                ? await lockPayment({ tx, movementId, organizationId })
+                : undefined;
+              if (
+                movement &&
+                (movement.currency !== values.currency || -movement.amount !== values.amount)
+              ) {
+                throw new PurchaseStatusError(
+                  "Enter this purchase separately and allocate the payment in the purchase currency",
+                );
+              }
               const booking = {
                 ...values,
                 description: values.description ?? null,
@@ -148,7 +113,7 @@ export class PurchasesService extends ServiceContext {
                   (await this.#clearingAccountId({
                     tx,
                     organizationId,
-                    paid: values.paid,
+                    kind: purchaseKind(values),
                   })),
               };
 
@@ -166,12 +131,20 @@ export class PurchasesService extends ServiceContext {
                 },
               });
 
-              const [row] = await tx
-                .insert(PurchasesSchema)
-                .values({ ...booking, organizationId, journalEntryId })
-                .returning();
-
-              const purchase = Schemas.SelectPurchasesSchema.parse(row);
+              let purchase = await insertPurchase({
+                tx,
+                values: { ...booking, organizationId, journalEntryId },
+              });
+              if (movement) {
+                await settlePurchases({
+                  tx,
+                  db,
+                  userId,
+                  movement,
+                  args: { purchases: [{ purchaseId: purchase.id }] },
+                });
+                purchase = await getPurchase({ tx, id: purchase.id });
+              }
 
               if (nonNullish(verified)) {
                 await storeJournalFile({
@@ -212,7 +185,7 @@ export class PurchasesService extends ServiceContext {
             throw new PurchaseStatusError("A void purchase cannot be corrected");
           }
 
-          const { settled } = await this.#summary({ tx, purchase });
+          const settled = await settledAmount({ tx, purchaseId });
 
           const defined = Object.fromEntries(
             Object.entries(values).filter(([, value]) => value !== undefined),
@@ -238,7 +211,7 @@ export class PurchasesService extends ServiceContext {
                 : await this.#clearingAccountId({
                     tx,
                     organizationId,
-                    paid: merged.paid,
+                    kind: purchaseKind(merged),
                   })),
           };
 
@@ -261,46 +234,7 @@ export class PurchasesService extends ServiceContext {
             }
           }
 
-          const [row] = await tx
-            .update(PurchasesSchema)
-            .set({
-              supplier: next.supplier,
-              description: next.description,
-              issuedOn: next.issuedOn,
-              dueOn: next.dueOn,
-              paid: next.paid,
-              amount: next.amount,
-              currency: next.currency,
-              exchangeRate: next.exchangeRate,
-              expenseAccountId: next.expenseAccountId,
-              vatRateId: next.vatRateId,
-              clearingAccountId: next.clearingAccountId,
-              paymentReference: next.paymentReference,
-              // Raising the amount of a settled purchase leaves a rest to pay.
-              status: next.amount === settled ? PurchaseStatus.SETTLED : PurchaseStatus.OPEN,
-            })
-            .where(eq(PurchasesSchema.id, purchase.id))
-            .returning();
-
-          const updated = Schemas.SelectPurchasesSchema.parse(row);
-
-          const { version, reference } = await getJournalEntry({
-            tx,
-            journalId: purchase.journalEntryId,
-          });
-
-          await UpdateJournalService.create({
-            db,
-            userId,
-            journalId: purchase.journalEntryId,
-          }).__updateInTx__({
-            tx,
-            values: {
-              entry: { validOn: updated.issuedOn, reference, version },
-              postings: bookingPostings(updated),
-            },
-          });
-
+          const updated = await correctBooking({ tx, db, userId, purchase, next, settled });
           return await this.#summary({ tx, purchase: updated });
         });
       }),
@@ -319,53 +253,13 @@ export class PurchasesService extends ServiceContext {
             throw new PurchaseStatusError("The purchase is already void");
           }
 
-          const { settled } = await this.#summary({ tx, purchase });
+          const settled = await settledAmount({ tx, purchaseId });
 
           if (settled > 0n) {
             throw new PurchaseStatusError("A purchase which a movement has paid cannot be voided");
           }
 
-          const postings = await listPostings({
-            tx,
-            journalId: purchase.journalEntryId,
-          });
-
-          // The same entry with every debit and credit swapped, on the same day.
-          const {
-            entry: { id: voidJournalEntryId },
-          } = await insertJournal({
-            tx,
-            values: {
-              entry: {
-                organizationId: purchase.organizationId,
-                validOn: purchase.issuedOn,
-                reference: null,
-              },
-              postings: postings.map(
-                ({
-                  id: _id,
-                  journalEntryId: _journalEntryId,
-                  createdAt: _createdAt,
-                  updatedAt: _updatedAt,
-                  version: _version,
-                  debit,
-                  credit,
-                  ...rest
-                }) => ({ ...rest, debit: credit, credit: debit }),
-              ),
-            },
-          });
-
-          const [row] = await tx
-            .update(PurchasesSchema)
-            .set({ status: PurchaseStatus.VOID, voidJournalEntryId })
-            .where(eq(PurchasesSchema.id, purchase.id))
-            .returning();
-
-          return await this.#summary({
-            tx,
-            purchase: Schemas.SelectPurchasesSchema.parse(row),
-          });
+          return this.#summary({ tx, purchase: await reverseBooking({ tx, purchase }) });
         }),
       ),
     );
@@ -505,19 +399,22 @@ export class PurchasesService extends ServiceContext {
   async #clearingAccountId({
     tx,
     organizationId,
-    paid,
+    kind,
   }: {
     tx: Tx;
     organizationId: Organization["id"];
-    paid: boolean;
+    kind: PurchaseKind;
   }): Promise<string> {
-    const purpose = paid ? SystemAccountPurpose.EXPENSE_CLEARING : SystemAccountPurpose.CREDITOR;
+    const paidExpense = kind === PurchaseKind.PAID_EXPENSE;
+    const purpose = paidExpense
+      ? SystemAccountPurpose.EXPENSE_CLEARING
+      : SystemAccountPurpose.CREDITOR;
     const accounts = await getSystemAccounts({ tx, organizationId });
     const accountId = accounts[purpose]?.accountId;
 
     if (isNullish(accountId)) {
       throw new PurchaseClearingAccountError(
-        paid
+        paidExpense
           ? "No account is set for the expenses already paid which wait for their payment. Set the system account expense_clearing, or give a clearingAccountId"
           : "No account is set for what is owed to suppliers. Set the system account creditor, or give a clearingAccountId",
       );

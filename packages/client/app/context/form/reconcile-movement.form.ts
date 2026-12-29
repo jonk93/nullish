@@ -4,7 +4,6 @@ import { readTextFormField } from "~/context/form/_contact-details.form";
 import { emptyStringToNull, isNullish, type Option } from "@usenullish/nullish-common";
 import * as z from "zod";
 import { BankMovementsService } from "~/lib/services/bank-movements.services";
-import { PurchasesService } from "~/lib/services/purchases.services";
 
 type BankMovementId = Api["BankMovements"]["Client"]["BankMovement"]["id"];
 type InvoiceId = Api["Invoices"]["Client"]["Invoice"]["id"];
@@ -78,14 +77,13 @@ export const buildUseReconcileMovementWithPurchaseAction = ({
   bankMovementId,
   purchaseId,
   paid,
-  settled,
+  version,
   comparable,
 }: {
   bankMovementId: BankMovementId;
   purchaseId: PurchaseId;
   paid: bigint;
-  // What other movements have already paid of the purchase.
-  settled: bigint;
+  version: number;
   // Whether the movement and the purchase are in the same currency.
   comparable: boolean;
 }): FormAction => {
@@ -95,23 +93,18 @@ export const buildUseReconcileMovementWithPurchaseAction = ({
       .optional()
       .parse(readTextFormField({ formData, key: "difference" }) ?? undefined);
 
-    // The tip is part of the expense: the purchase is raised or lowered to what was paid.
-    if (comparable && difference === "correct") {
-      const corrected = await PurchasesService.create().update({
-        purchaseId,
-        values: { amount: settled + paid },
-      });
-
-      if (corrected.status === "error") {
-        return { name: "error" as const, err: corrected.err };
-      }
-    }
-
     const result = await BankMovementsService.create().reconcile({
       bankMovementId,
       reconciliation: {
         type: "purchases",
-        purchases: [{ purchaseId, amount: comparable && difference === "part" ? paid : undefined }],
+        purchases: [
+          {
+            purchaseId,
+            version,
+            correct: comparable && difference === "correct",
+            amount: comparable && difference === "part" ? paid : undefined,
+          },
+        ],
         exchangeRate: readExchangeRate({ formData }),
         differenceAccountId:
           difference === "account"

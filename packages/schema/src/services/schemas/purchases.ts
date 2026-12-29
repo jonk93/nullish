@@ -33,10 +33,17 @@ export const CreatePurchaseArgsSchema = PurchaseValuesSchema.extend({
   paid: z.boolean().default(false),
   // The invoice or the receipt, added in the same step.
   file: AttachJournalFileArgsSchema.optional(),
+  movementId: SelectMovementsSchema.shape.id
+    .optional()
+    .describe(
+      "Book and settle against this exact outgoing movement in the same transaction. The amount and currency must match.",
+    ),
 });
 
 // Only what changes. The booking of the purchase is corrected with it.
-export const UpdatePurchaseArgsSchema = PurchaseValuesSchema.partial();
+export const UpdatePurchaseArgsSchema = PurchaseValuesSchema.partial().extend({
+  version: Shape.version,
+});
 
 // A purchase with what its movements have paid of it, and the files of its booking.
 export const PurchaseSummarySchema = z.strictObject({

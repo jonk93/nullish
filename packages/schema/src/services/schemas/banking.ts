@@ -188,8 +188,15 @@ export const ReconcileMovementWithPurchasesArgsSchema = z.strictObject({
     .array(
       z.strictObject({
         purchaseId: SelectPurchasesShape.id,
-        // The part of the purchase this movement pays, in the currency of the purchase. By
-        // default what remains due.
+        version: SelectPurchasesShape.version.optional(),
+        correct: z
+          .boolean()
+          .optional()
+          .describe(
+            "For one same-currency purchase, adjust the outstanding amount to this payment atomically. Requires version. Omit amount and differenceAccountId.",
+          ),
+        // The part of the purchase this movement pays, in its document currency.
+        // Only same-currency payments default to the remaining balance.
         amount: SelectPurchasesShape.amount.optional(),
       }),
     )

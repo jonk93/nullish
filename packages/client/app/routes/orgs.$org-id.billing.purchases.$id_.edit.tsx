@@ -30,7 +30,11 @@ const PurchaseEditPage = ({ loaderData }: Route.ComponentProps) => {
   const { id: organizationId } = useOrganization();
   const { summary } = loaderData;
 
-  if (isNullish(summary) || summary.purchase.status === "void") {
+  if (
+    isNullish(summary) ||
+    summary.purchase.organizationId !== organizationId ||
+    summary.purchase.status === "void"
+  ) {
     return (
       <Navigate to={BillingPath.create({ organizationId }).to({ path: "/purchases" })} replace />
     );
@@ -38,6 +42,7 @@ const PurchaseEditPage = ({ loaderData }: Route.ComponentProps) => {
 
   return (
     <PurchaseEdit
+      key={summary.purchase.id}
       organizationId={organizationId}
       summary={summary}
       vatRates={loaderData.rates?.data ?? []}
