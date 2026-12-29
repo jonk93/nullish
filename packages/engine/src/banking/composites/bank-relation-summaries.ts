@@ -6,7 +6,7 @@ import { type Composites, CompositesSchema } from "@usenullish/nullish-schema/co
 import { getColumns } from "drizzle-orm";
 import type { DbCollectionStoreInitArgs, DbListArgs, DbListResult } from "../../store";
 import { listBankRelations } from "../../core/_helpers/bank-relations";
-import { countUnreconciledMovements } from "../_helpers/movements";
+import { countUnreconciledMovements, listCardBalances } from "../_helpers/movements";
 import { listLatestClosingBalances } from "../_helpers/statements";
 import { parseQueryArgs } from "../../_query/helpers";
 
@@ -58,7 +58,15 @@ export class DbCollectionBankRelationSummaries extends DbUserContext {
         }
 
         const unreconciled = await countUnreconciledMovements({ tx, bankRelationIds });
+        const cards = bankRelations
+          .filter((relation) => relation.cardLast4 !== null)
+          .map(({ id }) => id);
         const balances = await listLatestClosingBalances({ tx, bankRelationIds });
+        if (isArrayAtLeastOne(cards)) {
+          for (const [id, balance] of await listCardBalances({ tx, bankRelationIds: cards })) {
+            balances.set(id, balance);
+          }
+        }
 
         const data = bankRelations.map((bankRelation) =>
           CompositesSchema.BankRelationSummariesSchema.SelectBankRelationSummariesSchema.parse({

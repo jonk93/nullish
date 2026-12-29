@@ -7,7 +7,21 @@ import {
   EXCHANGE_RATE_ONE,
   WALLET_CURRENCY,
 } from "@usenullish/nullish-schema/db";
-import { and, asc, count, eq, gt, gte, inArray, isNotNull, lte, or, type SQL } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  eq,
+  gt,
+  gte,
+  inArray,
+  isNotNull,
+  lte,
+  max,
+  or,
+  sum,
+  type SQL,
+} from "drizzle-orm";
 import type { LockStrength } from "drizzle-orm/pg-core";
 import { EngineError } from "../../errors";
 import { ilikeContains } from "../../_query/helpers";
@@ -277,4 +291,33 @@ export const listWalletTransactionMovements = async ({
       eq(movements.currency, WALLET_CURRENCY),
     ),
   });
+};
+
+// What each card owes: the sum of its movements, on the day of the last one. The transactions of a
+// card are imported in any order, e.g. a missing month later, so the statement which ends last
+// does not necessarily carry the last balance.
+export const listCardBalances = async ({
+  tx,
+  bankRelationIds,
+}: {
+  tx: Tx;
+  bankRelationIds: [SelectMovements["bankRelationId"], ...SelectMovements["bankRelationId"][]];
+}): Promise<Map<SelectMovements["bankRelationId"], { amount: bigint; on: Date }>> => {
+  const movements = DbSchema.Banking.Movements.MovementsSchema;
+
+  const rows = await tx
+    .select({
+      bankRelationId: movements.bankRelationId,
+      total: sum(movements.amount),
+      on: max(movements.bookedOn),
+    })
+    .from(movements)
+    .where(inArray(movements.bankRelationId, bankRelationIds))
+    .groupBy(movements.bankRelationId);
+
+  return new Map(
+    rows.flatMap(({ bankRelationId, total, on }) =>
+      on === null ? [] : [[bankRelationId, { amount: BigInt(total ?? 0), on: new Date(on) }]],
+    ),
+  );
 };
