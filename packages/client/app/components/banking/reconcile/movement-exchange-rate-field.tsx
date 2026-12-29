@@ -7,7 +7,7 @@ import {
 } from "@usenullish/nullish-schema/db";
 import { Field, FieldLabel } from "~/ui/components/field";
 import { Input } from "~/ui/components/input";
-import { useAccountingSettings } from "~/context/contexts/accounting-settings.context";
+import { useOptionalAccountingSettings } from "~/context/contexts/accounting-settings.context";
 import { useI18n } from "~/kit/i18n/i18n.context";
 import { NO_SPIN_BUTTON_CLASS } from "~/kit/utils/input.utils";
 
@@ -19,7 +19,7 @@ export const MovementExchangeRateField = ({
   movement: Api["BankMovements"]["Client"]["BankMovement"];
 }) => {
   const { i18n } = useI18n();
-  const accountingSettings = useAccountingSettings();
+  const accountingSettings = useOptionalAccountingSettings();
   const exchangeRateId = useId();
 
   const baseCurrency = accountingSettings?.baseCurrency;

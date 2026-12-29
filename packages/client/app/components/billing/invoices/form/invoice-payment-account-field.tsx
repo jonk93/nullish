@@ -2,8 +2,8 @@ import { shortenWithMiddleEllipsis } from "@usenullish/nullish-common";
 import { isPaymentWallet, WALLET_CHAINS } from "@usenullish/nullish-schema/db";
 import type { Api } from "@usenullish/nullish-schema/server";
 import { useId } from "react";
-import { useBillingSettings } from "~/context/contexts/billing-settings.context";
-import { useInvoiceClientBillingSettings } from "~/context/contexts/invoice.context";
+import { useOptionalBillingSettings } from "~/context/contexts/billing-settings.context";
+import { useOptionalInvoiceClientBillingSettings } from "~/context/contexts/invoice.context";
 import { useI18n } from "~/kit/i18n/i18n.context";
 import type { TestId } from "~/kit/tests/test-id";
 import { testId } from "~/kit/tests/test.utils";
@@ -27,8 +27,8 @@ export const InvoicePaymentAccountField = ({
 }) => {
   const { i18n } = useI18n();
   const id = useId();
-  const billing = useBillingSettings();
-  const client = useInvoiceClientBillingSettings();
+  const billing = useOptionalBillingSettings();
+  const client = useOptionalInvoiceClientBillingSettings();
   const defaultId = client?.bankRelationId ?? billing?.bankRelationId;
   const wallet = name === "walletRelationId";
   const label = wallet ? i18n.invoices.label.wallet_relation : i18n.invoices.label.bank_relation;

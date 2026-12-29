@@ -7,8 +7,8 @@ import { Input } from "~/ui/components/input";
 import { WalletFields } from "~/components/banking/form/wallet-fields";
 import { CurrencyCombobox } from "~/components/core/currency-combobox";
 import { AccountCombobox } from "~/components/settings/accounts/combobox/account-combobox";
-import { useAccounts } from "~/context/contexts/accounts.context";
-import { useAccountingSettings } from "~/context/contexts/accounting-settings.context";
+import { useOptionalAccounts } from "~/context/contexts/accounts.context";
+import { useOptionalAccountingSettings } from "~/context/contexts/accounting-settings.context";
 import { useI18n } from "~/kit/i18n/i18n.context";
 import { testId } from "~/kit/tests/test.utils";
 import { testIds } from "~/kit/tests/test-ids.constants";
@@ -23,8 +23,8 @@ export const BankRelationFields = ({
   bankRelation?: Api["BankRelations"]["Client"]["BankRelation"];
 }) => {
   const { i18n } = useI18n();
-  const accounts = useAccounts();
-  const accountingSettings = useAccountingSettings();
+  const accounts = useOptionalAccounts();
+  const accountingSettings = useOptionalAccountingSettings();
   const nameId = useId();
   const ibanId = useId();
   const invoiceIbanId = useId();
