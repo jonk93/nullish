@@ -19,7 +19,10 @@ import { getAccountingSetting } from "../../../core/_helpers/accounting-settings
 import { getSystemAccounts } from "../../../ledger/_helpers/accounts-system";
 import { getJournalEntry, listPostings } from "../../../ledger/_helpers/journal";
 import { CreateJournalService } from "../../../ledger/services/journal/journal.create";
-import { readVerifiedFile, storeJournalFile } from "../../../ledger/services/journal/journal.files";
+import {
+  readVerifiedFile,
+  withJournalFileUpload,
+} from "../../../ledger/services/journal/journal.files";
 import { UpdateJournalService } from "../../../ledger/services/journal/journal.update";
 import {
   getPurchase,
@@ -133,57 +136,61 @@ export class PurchasesService extends ServiceContext {
 
         const verified = nonNullish(file) ? readVerifiedFile(file) : undefined;
 
-        return await this._withAuth(async (tx) => {
-          const booking = {
-            ...values,
-            description: values.description ?? null,
-            vatRateId: values.vatRateId ?? null,
-            exchangeRate: await this.#exchangeRate({
-              tx,
-              organizationId,
-              ...values,
-            }),
-            clearingAccountId:
-              clearingAccountId ??
-              (await this.#clearingAccountId({
-                tx,
+        return withJournalFileUpload({
+          db,
+          storage,
+          run: (storeJournalFile) =>
+            this._withAuth(async (tx) => {
+              const booking = {
+                ...values,
+                description: values.description ?? null,
+                vatRateId: values.vatRateId ?? null,
+                exchangeRate: await this.#exchangeRate({
+                  tx,
+                  organizationId,
+                  ...values,
+                }),
+                clearingAccountId:
+                  clearingAccountId ??
+                  (await this.#clearingAccountId({
+                    tx,
+                    organizationId,
+                    paid: values.paid,
+                  })),
+              };
+
+              const {
+                entry: { id: journalEntryId },
+              } = await CreateJournalService.create({
+                db,
+                userId,
                 organizationId,
-                paid: values.paid,
-              })),
-          };
+              }).__createInTx__({
+                tx,
+                values: {
+                  entry: { validOn: booking.issuedOn, reference: null },
+                  postings: bookingPostings(booking),
+                },
+              });
 
-          const {
-            entry: { id: journalEntryId },
-          } = await CreateJournalService.create({
-            db,
-            userId,
-            organizationId,
-          }).__createInTx__({
-            tx,
-            values: {
-              entry: { validOn: booking.issuedOn, reference: null },
-              postings: bookingPostings(booking),
-            },
-          });
+              const [row] = await tx
+                .insert(PurchasesSchema)
+                .values({ ...booking, organizationId, journalEntryId })
+                .returning();
 
-          const [row] = await tx
-            .insert(PurchasesSchema)
-            .values({ ...booking, organizationId, journalEntryId })
-            .returning();
+              const purchase = Schemas.SelectPurchasesSchema.parse(row);
 
-          const purchase = Schemas.SelectPurchasesSchema.parse(row);
+              if (nonNullish(verified)) {
+                await storeJournalFile({
+                  tx,
+                  organizationId,
+                  journalEntryId,
+                  file: verified,
+                });
+              }
 
-          if (nonNullish(verified)) {
-            await storeJournalFile({
-              tx,
-              storage,
-              organizationId,
-              journalEntryId,
-              file: verified,
-            });
-          }
-
-          return await this.#summary({ tx, purchase });
+              return await this.#summary({ tx, purchase });
+            }),
         });
       }),
     );

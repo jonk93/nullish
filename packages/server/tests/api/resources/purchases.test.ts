@@ -450,7 +450,7 @@ describe("purchases, journal files and card import", () => {
     expect(new Uint8Array(await download.arrayBuffer())).toEqual(photo);
   });
 
-  test("reports a storage failure without disclosing the underlying error or losing the row", async () => {
+  test("hides storage errors and removes access even when physical deletion needs a retry", async () => {
     const {
       purchase: { journalEntryId },
       files: [file],
@@ -460,23 +460,18 @@ describe("purchases, journal files and card import", () => {
     const remove = spyOn(storage, "remove").mockRejectedValueOnce(new Error("secret backend URL"));
     const get = spyOn(storage, "get").mockRejectedValueOnce(new Error("secret backend URL"));
     try {
-      const removed = await request({ path, method: "DELETE", cookie });
-      expect(removed.status).toBe(500);
-      expect(await removed.json()).toMatchObject({
-        code: ErrorCode.UNEXPECTED,
-        error: "Failed to remove the file",
-      });
-
       const read = await request({ path: path + "/download", cookie });
       expect(read.status).toBe(500);
       expect(await read.json()).toMatchObject({
         code: ErrorCode.UNEXPECTED,
         error: "Failed to read the file",
       });
+      const removed = await request({ path, method: "DELETE", cookie });
+      expect(removed.status).toBe(204);
       expect(log).toHaveBeenCalledTimes(2);
-
-      const retried = await request({ path, method: "DELETE", cookie });
-      expect(retried.status).toBe(204);
+      const hidden = await request({ path: path + "/download", cookie });
+      expect(hidden.status).toBe(404);
+      expect(get).toHaveBeenCalledTimes(1);
     } finally {
       get.mockRestore();
       remove.mockRestore();

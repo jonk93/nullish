@@ -1,7 +1,7 @@
-import { type Tx, selectMany } from "@usenullish/nullish-db";
+import { type DbUserContextArgs, type Tx, selectMany } from "@usenullish/nullish-db";
 import { DbSchema } from "@usenullish/nullish-schema/db";
 import { type Records, RecordsSchema } from "@usenullish/nullish-schema/records";
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { EngineError } from "../../errors";
 
 type JournalFile = Records["Ledger"]["JournalFiles"]["Select"];
@@ -116,3 +116,43 @@ export const assertJournalEntryWithoutFiles = async ({
     );
   }
 };
+
+// A connection lost during COMMIT leaves the outcome unknown. The cleanup transaction
+// waits on this lock, then takes a fresh snapshot to check whether the insert committed.
+const uploadLock = (id: JournalFile["id"]) =>
+  sql`SELECT pg_advisory_xact_lock(hashtextextended(${id}, 0))`;
+
+export const prepareJournalFileUpload = async ({ tx, id }: { tx: Tx; id: JournalFile["id"] }) => {
+  await tx.execute(sql`SET CONSTRAINTS ALL IMMEDIATE`);
+  await tx.execute(uploadLock(id));
+};
+
+type FileDb = DbUserContextArgs["db"];
+type Removal = Pick<JournalFile, "id" | "organizationId" | "journalEntryId" | "contentType">;
+
+export const queueUncommittedFile = ({ db, file }: { db: FileDb; file: Removal }) =>
+  db.transaction(async (tx) => {
+    await tx.execute(uploadLock(file.id));
+    await tx.execute(sql`
+      INSERT INTO system.journal_file_removals (id, organization_id, journal_entry_id, content_type)
+      SELECT ${file.id}, ${file.organizationId}, ${file.journalEntryId}, ${file.contentType}
+      WHERE NOT EXISTS (SELECT 1 FROM ledger.journal_entry_files WHERE id = ${file.id})
+      ON CONFLICT DO NOTHING
+    `);
+  });
+
+// Rotate the selected batch so failed removals cannot starve later requests.
+// A duplicate cleanup after an interrupted run is harmless on both storage providers.
+export const takeJournalFileRemovals = ({ db, id }: { db: FileDb; id?: JournalFile["id"] }) =>
+  db.execute<Removal>(sql`
+    UPDATE system.journal_file_removals SET queued_at = now()
+    WHERE id IN (
+      SELECT id FROM system.journal_file_removals
+      ${id === undefined ? sql`` : sql`WHERE id = ${id}`}
+      ORDER BY queued_at, id LIMIT 100 FOR UPDATE SKIP LOCKED
+    )
+    RETURNING id, organization_id AS "organizationId", journal_entry_id AS "journalEntryId", content_type AS "contentType"
+  `);
+
+export const finishJournalFileRemoval = ({ db, id }: { db: FileDb; id: JournalFile["id"] }) =>
+  db.execute(sql`DELETE FROM system.journal_file_removals WHERE id = ${id}`);

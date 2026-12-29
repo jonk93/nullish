@@ -67,6 +67,10 @@ describe("journal entry files", () => {
 
     await db.delete(files).where(eq(files.id, row.id));
 
+    const queued = await client`SELECT id FROM system.journal_file_removals WHERE id = ${row.id}`;
+    expect(queued[0]?.id).toBe(row.id);
+    await client`DELETE FROM system.journal_file_removals WHERE id = ${row.id}`;
+
     const logs = await db.execute<{ operation: string }>(
       sql`SELECT operation FROM audit.logs WHERE record_id = ${row.id} ORDER BY logged_at`,
     );

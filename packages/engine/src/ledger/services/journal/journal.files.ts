@@ -16,6 +16,10 @@ import { ServiceContext } from "../../../_service/service";
 import {
   deleteJournalFile,
   getJournalFile,
+  prepareJournalFileUpload,
+  queueUncommittedFile,
+  takeJournalFileRemovals,
+  finishJournalFileRemoval,
   insertJournalFile,
   journalEntryOrganizationId,
   listJournalFiles,
@@ -87,51 +91,79 @@ export const journalFileStorageKey = ({
     `${id}.${ATTACHMENT_EXTENSIONS[contentType]}`,
   );
 
-// Records the file and writes it to the storage, in the transaction of the caller: a failed write
-// rolls the record back.
-export const storeJournalFile = async ({
-  tx,
-  storage,
-  organizationId,
-  journalEntryId,
-  file: { bytes, ...metadata },
-}: {
-  tx: Tx;
-  storage: Storage;
-  file: VerifiedFile;
-} & Pick<JournalFile, "organizationId" | "journalEntryId">): Promise<JournalFile> => {
-  const stored = await insertJournalFile({
-    tx,
-    values: { organizationId, journalEntryId, ...metadata },
-  });
-  const key = journalFileStorageKey(stored);
+type FileStorage = Pick<JournalFilesServiceArgs, "db" | "storage">;
+type StoreJournalFile = (
+  args: {
+    tx: Tx;
+    file: VerifiedFile;
+  } & Pick<JournalFile, "organizationId" | "journalEntryId">,
+) => Promise<JournalFile>;
 
+// An explicit removal commits the metadata and its cleanup request together.
+// Retry interrupted or unavailable storage from the scheduled cleanup worker.
+export const cleanupJournalFiles = async ({
+  db,
+  storage,
+  fileId,
+}: FileStorage & Partial<FileId>) => {
+  const pending = await takeJournalFileRemovals({ db, id: fileId });
+  for (const file of pending) {
+    try {
+      await storage.remove({ key: journalFileStorageKey(file) });
+      await finishJournalFileRemoval({ db, id: file.id });
+    } catch (err) {
+      console.error("Journal file removal queued for retry", err);
+    }
+  }
+};
+
+// The callback owns the transaction. Check all deferred rules before writing bytes,
+// then compensate a failed upload, later exception or unsuccessful commit.
+export const withJournalFileUpload = async <T>({
+  db,
+  storage,
+  run,
+}: FileStorage & { run: (store: StoreJournalFile) => Promise<T> }): Promise<T> => {
+  const uploaded: JournalFile[] = [];
   try {
-    await storage.put({
-      key,
-      body: new Blob([bytes], { type: metadata.contentType }),
-    });
+    return await run(
+      async ({ tx, organizationId, journalEntryId, file: { bytes, ...metadata } }) => {
+        const stored = await insertJournalFile({
+          tx,
+          values: { organizationId, journalEntryId, ...metadata },
+        });
+        await prepareJournalFileUpload({ tx, id: stored.id });
+        uploaded.push(stored);
+        await storage.put({
+          key: journalFileStorageKey(stored),
+          body: new Blob([bytes], { type: metadata.contentType }),
+        });
+        return stored;
+      },
+    );
   } catch (err) {
-    // A failed write may have left a partial file. This key belongs only to this insert.
-    await storage.remove({ key }).catch((cleanupError: unknown) => {
-      console.error("Failed to clean up an incomplete file", cleanupError);
-    });
+    for (const file of uploaded) {
+      try {
+        await queueUncommittedFile({ db, file });
+        await cleanupJournalFiles({ db, storage, fileId: file.id });
+      } catch (cleanupError) {
+        console.error("Failed to queue incomplete journal file for cleanup", cleanupError);
+      }
+    }
     throw err;
   }
-
-  return stored;
 };
 
 // The documents which justify a journal entry: an invoice, a receipt, a contract. Any entry can
 // carry some, whatever created it.
 export class JournalFilesService extends ServiceContext {
   readonly #journalEntryId: JournalFile["journalEntryId"];
-  readonly #storage: Storage;
+  readonly #context: FileStorage;
 
   private constructor({ journalEntryId, storage, ...rest }: JournalFilesServiceArgs) {
     super(rest);
     this.#journalEntryId = journalEntryId;
-    this.#storage = storage;
+    this.#context = { db: rest.db, storage };
   }
 
   static create(args: JournalFilesServiceArgs): JournalFilesService {
@@ -143,20 +175,23 @@ export class JournalFilesService extends ServiceContext {
       const file = readVerifiedFile(args);
       const journalEntryId = this.#journalEntryId;
 
-      return this._withAuth(async (tx) => {
-        const organizationId = await journalEntryOrganizationId({
-          tx,
-          journalEntryId,
-          forWrite: true,
-        });
+      return withJournalFileUpload({
+        ...this.#context,
+        run: (storeJournalFile) =>
+          this._withAuth(async (tx) => {
+            const organizationId = await journalEntryOrganizationId({
+              tx,
+              journalEntryId,
+              forWrite: true,
+            });
 
-        return storeJournalFile({
-          tx,
-          storage: this.#storage,
-          organizationId,
-          journalEntryId,
-          file,
-        });
+            return storeJournalFile({
+              tx,
+              organizationId,
+              journalEntryId,
+              file,
+            });
+          }),
       });
     });
   }
@@ -185,7 +220,7 @@ export class JournalFilesService extends ServiceContext {
           id: fileId,
         }),
       );
-      const { stream } = await this.#storage.get({
+      const { stream } = await this.#context.storage.get({
         key: journalFileStorageKey(file),
       });
 
@@ -207,23 +242,20 @@ export class JournalFilesService extends ServiceContext {
   }
 
   remove({ fileId }: FileId): Promise<Result<JournalFile>> {
-    return tryCatch(() =>
-      this._withAuth(async (tx) => {
+    return tryCatch(async () => {
+      const file = await this._withAuth(async (tx) => {
         await journalEntryOrganizationId({
           tx,
           journalEntryId: this.#journalEntryId,
           forWrite: true,
         });
-        const file = await deleteJournalFile({
-          tx,
-          journalEntryId: this.#journalEntryId,
-          id: fileId,
-        });
-        // Roll back the row if storage fails, so the caller can retry the same idempotent removal.
-        await this.#storage.remove({ key: journalFileStorageKey(file) });
-        return file;
-      }),
-    );
+        return deleteJournalFile({ tx, journalEntryId: this.#journalEntryId, id: fileId });
+      });
+      await cleanupJournalFiles({ ...this.#context, fileId }).catch((err: unknown) => {
+        console.error("Journal file removal queued for retry", err);
+      });
+      return file;
+    });
   }
 }
 

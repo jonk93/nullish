@@ -7,7 +7,12 @@ import { envDbUrl } from "@usenullish/nullish-env";
 import { AccountType, DbSchema, MembershipRole } from "@usenullish/nullish-schema/db";
 import type { Storage as StorageTypes } from "@usenullish/nullish-schema/storage";
 import { Storage } from "@usenullish/nullish-storage";
-import { JournalFilesService } from "../../../src/ledger/services/journal/journal.files";
+import {
+  JournalFilesService,
+  withJournalFileUpload,
+  cleanupJournalFiles,
+  readVerifiedFile,
+} from "../../../src/ledger/services/journal/journal.files";
 import { CreateJournalService } from "../../../src/ledger/services/journal/journal.create";
 import { DbJournal } from "../../../src/ledger/composites/journal";
 import {
@@ -220,7 +225,7 @@ describe("ledger/services/journal.files", () => {
   });
 
   describe("errors", () => {
-    test("refuses the same file twice on a movement", async () => {
+    test("refuses the same file twice on a journal entry", async () => {
       await service().attach(pdf);
 
       expect(await service().attach({ ...pdf, fileName: "copy.pdf" })).toMatchObject({
@@ -239,20 +244,96 @@ describe("ledger/services/journal.files", () => {
       });
     });
 
-    test("retains a receipt when removal fails and lets the user retry", async () => {
+    test("commits removal and retries the storage deletion after an outage", async () => {
       const attached = await service().attach(pdf);
       if (attached.status === "error") throw attached.err;
 
       const fileId = attached.result.id;
       const remove = spyOn(storage, "remove").mockRejectedValueOnce(new Error("unavailable"));
+      const log = spyOn(console, "error").mockImplementation(() => {});
       try {
-        expect((await service().remove({ fileId })).status).toBe("error");
-        expect((await service().read({ fileId })).status).toBe("success");
         expect((await service().remove({ fileId })).status).toBe("success");
+        expect(log).toHaveBeenCalledTimes(1);
+        expect((await service().read({ fileId })).status).toBe("error");
+        expect(storage.files.size).toBe(1);
+        await cleanupJournalFiles({ db, storage, fileId });
+        await cleanupJournalFiles({ db, storage, fileId });
+        expect(remove).toHaveBeenCalledTimes(2);
         expect(storage.files.size).toBe(0);
       } finally {
         remove.mockRestore();
+        log.mockRestore();
       }
+    });
+
+    test("a full batch of failed deletions cannot starve later entries", async () => {
+      await client`INSERT INTO system.journal_file_removals (id, organization_id, journal_entry_id, content_type, queued_at)
+        SELECT gen_random_uuid(), ${organizationId}, ${journalEntryId}, 'application/pdf', now() - interval '1 day'
+        FROM generate_series(1,100)`;
+      const id = crypto.randomUUID();
+      await client`INSERT INTO system.journal_file_removals (id, organization_id, journal_entry_id, content_type, queued_at)
+        VALUES (${id}, ${organizationId}, ${journalEntryId}, 'application/pdf', now() - interval '1 hour')`;
+      const fail = spyOn(storage, "remove").mockRejectedValue(new Error("offline"));
+      const log = spyOn(console, "error").mockImplementation(() => {});
+      try {
+        await cleanupJournalFiles({ db, storage });
+        expect(log).toHaveBeenCalledTimes(100);
+        fail.mockRestore();
+        await cleanupJournalFiles({ db, storage });
+        expect(
+          await client`SELECT id FROM system.journal_file_removals WHERE id=${id}`,
+        ).toHaveLength(0);
+      } finally {
+        fail.mockRestore();
+        log.mockRestore();
+        await client`DELETE FROM system.journal_file_removals WHERE organization_id = ${organizationId}`;
+      }
+    });
+
+    test("keeps the original bytes when a deletion rolls back", async () => {
+      const attached = await service().attach(pdf);
+      if (attached.status === "error") throw attached.err;
+      const fileId = attached.result.id;
+      await expect(
+        db.transaction(async (tx) => {
+          await tx.delete(files).where(eq(files.id, fileId));
+          throw new Error("aborted");
+        }),
+      ).rejects.toThrow("aborted");
+      await cleanupJournalFiles({ db, storage, fileId });
+      expect((await service().read({ fileId })).status).toBe("success");
+    });
+
+    test("removes a completed upload if a later write rolls back the transaction", async () => {
+      const attempt = withJournalFileUpload({
+        db,
+        storage,
+        run: (store) =>
+          db.transaction(async (tx) => {
+            await store({ tx, organizationId, journalEntryId, file: readVerifiedFile(pdf) });
+            expect(storage.files.size).toBe(1);
+            throw new Error("aborted");
+          }),
+      });
+      await expect(attempt).rejects.toThrow("aborted");
+      expect(storage.files.size).toBe(0);
+      expect(await service().list()).toMatchObject({ result: [] });
+    });
+
+    test("keeps a committed file when the acknowledgement was lost", async () => {
+      const attempt = withJournalFileUpload({
+        db,
+        storage,
+        run: async (store) => {
+          await db.transaction((tx) =>
+            store({ tx, organizationId, journalEntryId, file: readVerifiedFile(pdf) }),
+          );
+          throw new Error("lost acknowledgement");
+        },
+      });
+      await expect(attempt).rejects.toThrow("lost acknowledgement");
+      expect(storage.files.size).toBe(1);
+      expect(await service().list()).toMatchObject({ result: [{ fileName: pdf.fileName }] });
     });
 
     test.each([["short"], ["%PDF-1.7 X receipt"], ["longer than the stored receipt"]])(
