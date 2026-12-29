@@ -1,0 +1,62 @@
+---
+title: Carte di credito
+description: Aggiungere una carta di credito, importarne le transazioni, allegare i giustificativi e contabilizzare le spese.
+head:
+  - tag: title
+    content: "Carte di credito: importare le transazioni e allegare i giustificativi | nullish"
+---
+
+Una carta di credito funziona in nullish come un conto bancario: le sue transazioni arrivano come movimenti, ognuna può portare i suoi giustificativi, e la contabilizzate come costo. Ciò che spendete con la carta è dovuto all'emittente fino al pagamento della fattura. La carta è quindi tenuta su un conto del passivo.
+
+{% aside type="note" %}
+nullish conserva solo le ultime quattro cifre di una carta, mai il suo numero.
+{% /aside %}
+
+## Aggiungere una carta
+
+1. Aprite **Banca** e scegliete **Crea conto bancario**.
+2. Scegliete **Carta di credito** come **Tipo** e la **Valuta** in cui la carta è fatturata.
+3. Inserite le **Ultime 4 cifre della carta**.
+4. Scegliete il **Conto contabile**: un conto del passivo dedicato, per esempio «2100 Carta di credito».
+
+## Importare le transazioni
+
+Nella pagina della carta, **Importa le transazioni della carta** legge l'esportazione CSV del vostro emittente. Il formato è riconosciuto dalle intestazioni del file:
+
+| Emittente  | Esportazione                                                    |
+| ---------- | --------------------------------------------------------------- |
+| UBS        | Transazioni della carta di credito dell'e-banking               |
+| Viseca     | Transazioni di Viseca one                                       |
+| Swisscard  | Transazioni del portale Swisscard                               |
+| Revolut    | Transazioni o spese di Revolut Business, solo quelle completate |
+| Ogni altro | Un file con una colonna di data, di descrizione e di importo    |
+
+- Importate una sola carta per file, con un massimo di 5000 transazioni e 2 MB. Dopo la prima importazione, create un nuovo conto per cambiare carta o valuta.
+- Se il file contiene gli ID delle transazioni, nullish li usa per riconoscere quelle già importate. In assenza di ID, confronta i dettagli e conta gli acquisti identici in ogni file. Se i periodi si sovrappongono, controllate sull’estratto conto gli acquisti dello stesso importo effettuati lo stesso giorno presso lo stesso esercente. Due acquisti distinti possono sembrare una sola operazione ripetuta.
+- I mesi si importano in qualsiasi ordine. Il saldo della carta è la somma delle sue transazioni.
+- Un file in una valuta diversa da quella della carta è rifiutato, così come una riga con un importo illeggibile. In quel caso non viene importato nulla.
+- I totali, le righe in sospeso e le righe senza importo sono tralasciati.
+
+{% aside type="caution" %}
+I formati corrispondono a ciò che ogni emittente esportava quando sono stati registrati. Se il vostro file non è riconosciuto, verificate che sia l'esportazione CSV e non l'estratto PDF.
+{% /aside %}
+
+Una carta senza esportazione CSV, come ether.fi Cash, si importa tramite il [server MCP](/it/developers/mcp/): il vostro assistente legge le transazioni presso l'emittente e le passa a nullish.
+
+## Allegare i giustificativi
+
+Aprite una transazione, o la schermata **Riconcilia** della carta, e scegliete **Aggiungi un giustificativo**. Un giustificativo è un PDF o una foto (JPEG, PNG, WebP, HEIC) di 5 MB al massimo. Una transazione può portarne diversi.
+
+Nell'elenco della carta, una spesa senza giustificativo è contrassegnata con **Nessun giustificativo**. Il filtro **Giustificativo** mostra solo le transazioni con o senza. Un giustificativo mancante non blocca mai una registrazione.
+
+## Contabilizzare le spese
+
+**Riconcilia** contabilizza ogni transazione tra il conto della carta e il conto scelto, con la sua aliquota IVA:
+
+- Un acquisto addebita il conto di costo e accredita la carta.
+- Un rimborso fa il contrario.
+- Il pagamento della fattura è contabilizzato sul movimento del vostro conto bancario, con il conto contabile della carta come conto. La carta non deve allora più nulla.
+
+## Con un assistente
+
+Tramite il [server MCP](/it/developers/mcp/), un assistente fa tutto questo: `create_bank_relation` con `cardLast4`, `import_card_transactions`, `list_bank_movements` con il filtro `documents` su `without`, `attach_bank_movement_document` e `reconcile_bank_movement`.

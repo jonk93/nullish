@@ -287,6 +287,39 @@ docker compose exec server ./cli organization delete --dry-run
 
 Organisationen, die als gelöscht markiert sind, werden erst endgültig gelöscht, wenn du `organization delete` ausführst.
 
+## Dateiablage
+
+Rechnungen, Lohnabrechnungen, Exporte und die Belege der [Kreditkartentransaktionen](/de/banking/credit-cards/) sind Dateien. Standardmässig liegen sie im Datenordner des Servers (`/data`), der ein persistentes Volume sein muss. Sie können in einem anderen Ordner liegen oder in einem S3-kompatiblen Bucket wie AWS S3, Cloudflare R2 oder MinIO.
+
+```sh title=".env"
+# Ein anderer Ordner des Servers
+NULLISH_STORAGE_DIR=/mnt/nullish-files
+
+# Oder ein Bucket
+NULLISH_STORAGE_PROVIDER=s3
+NULLISH_STORAGE_S3_BUCKET=my-nullish-files
+NULLISH_STORAGE_S3_REGION=eu-central-2
+NULLISH_STORAGE_S3_ACCESS_KEY_ID=…
+NULLISH_STORAGE_S3_SECRET_ACCESS_KEY=…
+```
+
+Die Compose-Datei von nullish gibt diese Variablen bereits an den Server weiter.
+
+| Variable                               | Erforderlich | Beschreibung                                        |
+| -------------------------------------- | ------------ | --------------------------------------------------- |
+| `NULLISH_STORAGE_PROVIDER`             | nein         | `fs`, der Standard, oder `s3`                       |
+| `NULLISH_STORAGE_DIR`                  | nein         | Ordner der Dateien mit `fs`, statt des Datenordners |
+| `NULLISH_STORAGE_S3_BUCKET`            | mit s3       | Name des Buckets                                    |
+| `NULLISH_STORAGE_S3_REGION`            | nein         | Region des Buckets                                  |
+| `NULLISH_STORAGE_S3_ENDPOINT`          | nein         | Adresse des Dienstes, für einen anderen als AWS S3  |
+| `NULLISH_STORAGE_S3_ACCESS_KEY_ID`     | mit s3       | Zugriffsschlüssel                                   |
+| `NULLISH_STORAGE_S3_SECRET_ACCESS_KEY` | mit s3       | Geheimer Schlüssel                                  |
+| `NULLISH_STORAGE_S3_PREFIX`            | nein         | Ordner im Bucket, wenn er geteilt wird              |
+
+Ein Wechsel der Ablage verschiebt die bereits gespeicherten Dateien nicht: Kopieren Sie sie zuerst an den neuen Ort. Belege bleiben so lange erhalten wie ihre Transaktion. Nehmen Sie die Ablage deshalb in Ihre Backups auf.
+
+Verwende für die CLI dieselben Speichereinstellungen und dasselbe Volume wie für den Server. Beim endgültigen Löschen einer Organisation werden auch ihre Belege entfernt. Schlägt die Bereinigung fehl, zeigt die CLI den Ordner an, den du manuell entfernen musst.
+
 ## Frankencoin (ZCHF)
 
 Die Synchronisation von [Frankencoin-Wallets](/de/banking/frankencoin/) ist standardmässig aus. Um sie einzuschalten, gib nullish einen Frankencoin-Indexer an:

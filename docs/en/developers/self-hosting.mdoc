@@ -287,6 +287,39 @@ docker compose exec server ./cli organization delete --dry-run
 
 Organizations marked as deleted are only permanently deleted when you run `organization delete`.
 
+## File storage
+
+Invoices, payslips, exports and the receipts of [credit card transactions](/en/banking/credit-cards/) are files. By default they are kept in the data folder of the server (`/data`), which must be a persistent volume. They can live in another folder, or in an S3-compatible bucket such as AWS S3, Cloudflare R2 or MinIO.
+
+```sh title=".env"
+# Another folder of the server
+NULLISH_STORAGE_DIR=/mnt/nullish-files
+
+# Or a bucket
+NULLISH_STORAGE_PROVIDER=s3
+NULLISH_STORAGE_S3_BUCKET=my-nullish-files
+NULLISH_STORAGE_S3_REGION=eu-central-2
+NULLISH_STORAGE_S3_ACCESS_KEY_ID=…
+NULLISH_STORAGE_S3_SECRET_ACCESS_KEY=…
+```
+
+The compose file of nullish already passes these variables to the server.
+
+| Variable                               | Required | Description                                               |
+| -------------------------------------- | -------- | --------------------------------------------------------- |
+| `NULLISH_STORAGE_PROVIDER`             | no       | `fs`, the default, or `s3`                                |
+| `NULLISH_STORAGE_DIR`                  | no       | Folder of the files with `fs`, instead of the data folder |
+| `NULLISH_STORAGE_S3_BUCKET`            | with s3  | Name of the bucket                                        |
+| `NULLISH_STORAGE_S3_REGION`            | no       | Region of the bucket                                      |
+| `NULLISH_STORAGE_S3_ENDPOINT`          | no       | Address of the service, for another one than AWS S3       |
+| `NULLISH_STORAGE_S3_ACCESS_KEY_ID`     | with s3  | Access key                                                |
+| `NULLISH_STORAGE_S3_SECRET_ACCESS_KEY` | with s3  | Secret key                                                |
+| `NULLISH_STORAGE_S3_PREFIX`            | no       | Folder inside the bucket, when it is shared               |
+
+Changing the storage does not move the files already kept: copy them to the new place first. Receipts are kept as long as their transaction, so include the storage in your backups.
+
+Run the deletion CLI with the same storage settings and volume as the server. Permanently deleting an organization also removes its receipts. If cleanup fails, the CLI reports the folder to remove manually.
+
 ## Frankencoin (ZCHF)
 
 The sync of [Frankencoin wallets](/en/banking/frankencoin/) is off by default. To enable it, point nullish to an indexer of Frankencoin:

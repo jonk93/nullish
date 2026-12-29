@@ -1,0 +1,62 @@
+---
+title: Cartes de crédit
+description: Ajouter une carte de crédit, importer ses transactions, joindre les justificatifs et comptabiliser les dépenses.
+head:
+  - tag: title
+    content: "Cartes de crédit : importer les transactions et joindre les justificatifs | nullish"
+---
+
+Une carte de crédit fonctionne dans nullish comme un compte bancaire : ses transactions arrivent comme des mouvements, chacune peut porter ses justificatifs, et vous la comptabilisez comme une charge. Ce que vous dépensez avec la carte est dû à son émetteur jusqu'au paiement de la facture. La carte est donc tenue sur un compte de passif.
+
+{% aside type="note" %}
+nullish ne conserve que les quatre derniers chiffres d'une carte, jamais son numéro.
+{% /aside %}
+
+## Ajouter une carte
+
+1. Ouvrez **Banque** et choisissez **Créer un compte bancaire**.
+2. Choisissez **Carte de crédit** comme **Type** et la **Devise** dans laquelle la carte est facturée.
+3. Saisissez les **4 derniers chiffres de la carte**.
+4. Choisissez le **Compte comptable** : un compte de passif dédié, par exemple « 2100 Carte de crédit ».
+
+## Importer les transactions
+
+Sur la page de la carte, **Importer les transactions de la carte** lit l'export CSV de votre émetteur. Le format est reconnu aux en-têtes du fichier :
+
+| Émetteur   | Export                                                                   |
+| ---------- | ------------------------------------------------------------------------ |
+| UBS        | Transactions de carte de crédit de l'e-banking                           |
+| Viseca     | Transactions de Viseca one                                               |
+| Swisscard  | Transactions du portail Swisscard                                        |
+| Revolut    | Transactions ou notes de frais de Revolut Business, terminées uniquement |
+| Tout autre | Un fichier avec une colonne de date, de description et de montant        |
+
+- Importez une seule carte par fichier, avec au maximum 5 000 opérations et 2 Mo. Après le premier import, créez un autre compte pour changer de carte ou de devise.
+- Si le fichier contient des identifiants de transaction, nullish les utilise pour reconnaître les opérations déjà importées. Sinon, nullish compare les détails et compte les achats identiques dans chaque fichier. Si les périodes se chevauchent, vérifiez sur le relevé les achats de même montant effectués le même jour chez le même commerçant. Deux achats distincts peuvent sembler être une seule opération répétée.
+- Les mois s'importent dans n'importe quel ordre. Le solde de la carte est la somme de ses transactions.
+- Un fichier dans une autre devise que la carte est refusé, tout comme une ligne dont le montant est illisible. Rien n'est alors importé.
+- Les totaux, les lignes en attente et les lignes sans montant sont ignorés.
+
+{% aside type="caution" %}
+Les formats correspondent à ce que chaque émetteur exportait au moment où ils ont été saisis. Si votre fichier n'est pas reconnu, vérifiez qu'il s'agit de l'export CSV et non du relevé PDF.
+{% /aside %}
+
+Une carte sans export CSV, comme ether.fi Cash, s'importe par le [serveur MCP](/fr/developers/mcp/) : votre assistant lit les transactions chez l'émetteur et les transmet à nullish.
+
+## Joindre les justificatifs
+
+Ouvrez une transaction, ou l'écran **Rapprocher** de la carte, et choisissez **Ajouter un justificatif**. Un justificatif est un PDF ou une photo (JPEG, PNG, WebP, HEIC) de 5 Mo au plus. Une transaction peut en porter plusieurs.
+
+Dans la liste de la carte, une dépense sans justificatif est marquée **Aucun justificatif**. Le filtre **Justificatif** n'affiche que les transactions avec ou sans. Un justificatif manquant n'empêche jamais une écriture.
+
+## Comptabiliser les dépenses
+
+**Rapprocher** comptabilise chaque transaction entre le compte de la carte et le compte choisi, avec son taux de TVA :
+
+- Un achat débite le compte de charge et crédite la carte.
+- Un remboursement fait l'inverse.
+- Le paiement de la facture est comptabilisé sur le mouvement de votre compte bancaire, avec le compte comptable de la carte comme compte. La carte ne doit alors plus rien.
+
+## Avec un assistant
+
+Par le [serveur MCP](/fr/developers/mcp/), un assistant fait tout cela : `create_bank_relation` avec `cardLast4`, `import_card_transactions`, `list_bank_movements` avec le filtre `documents` sur `without`, `attach_bank_movement_document` et `reconcile_bank_movement`.

@@ -1,0 +1,62 @@
+---
+title: Kreditkarten
+description: Kreditkarte erfassen, Transaktionen importieren, Belege anhängen und Ausgaben verbuchen.
+head:
+  - tag: title
+    content: "Kreditkarten: Transaktionen importieren und Belege anhängen | nullish"
+---
+
+Eine Kreditkarte funktioniert in nullish wie ein Bankkonto: Ihre Transaktionen kommen als Bewegungen an, jede kann ihre Belege tragen, und Sie verbuchen sie als Aufwand. Was Sie mit der Karte ausgeben, schulden Sie dem Herausgeber, bis Sie die Rechnung bezahlen. Die Karte wird deshalb auf einem Passivkonto geführt.
+
+{% aside type="note" %}
+nullish speichert nur die letzten vier Ziffern einer Karte, nie die Kartennummer.
+{% /aside %}
+
+## Karte erfassen
+
+1. Öffnen Sie **Bank** und wählen Sie **Bankkonto erstellen**.
+2. Wählen Sie **Kreditkarte** als **Art** und die **Währung**, in der die Karte abgerechnet wird.
+3. Geben Sie die **Letzten 4 Ziffern der Karte** ein.
+4. Wählen Sie das **Buchhaltungskonto**: ein eigenes Passivkonto, zum Beispiel «2100 Kreditkarte».
+
+## Transaktionen importieren
+
+Auf der Seite der Karte liest **Kartentransaktionen importieren** den CSV-Export Ihres Herausgebers. Das Format wird an den Spaltentiteln der Datei erkannt:
+
+| Herausgeber  | Export                                                                     |
+| ------------ | -------------------------------------------------------------------------- |
+| UBS          | Kreditkartentransaktionen aus dem E-Banking                                |
+| Viseca       | Transaktionen aus Viseca one                                               |
+| Swisscard    | Transaktionen aus dem Swisscard-Portal                                     |
+| Revolut      | Transaktionen oder Spesen von Revolut Business, nur abgeschlossene         |
+| Alle anderen | Eine Datei mit einer Datums-, einer Beschreibungs- und einer Betragsspalte |
+
+- Importieren Sie pro Datei eine Karte mit höchstens 5000 Transaktionen und 2 MB. Legen Sie nach dem ersten Import für eine andere Karte oder Währung ein neues Konto an.
+- Enthält der Export Transaktions-IDs, erkennt nullish daran bereits importierte Umsätze. Ohne IDs vergleicht nullish die Buchungsdaten und zählt identische Einkäufe pro Datei. Prüfen Sie bei überlappenden Dateien Einkäufe mit gleichem Datum, Händler und Betrag anhand der Abrechnung. Zwei separate Einkäufe können wie ein einziger, doppelt erfasster Einkauf aussehen.
+- Die Monate lassen sich in beliebiger Reihenfolge importieren. Der Saldo der Karte ist die Summe ihrer Transaktionen.
+- Eine Datei in einer anderen Währung als die Karte wird abgelehnt, ebenso eine Zeile mit unlesbarem Betrag. In diesem Fall wird nichts importiert.
+- Totale, pendente Zeilen und Zeilen ohne Betrag werden ausgelassen.
+
+{% aside type="caution" %}
+Die Formate entsprechen dem, was jeder Herausgeber exportierte, als sie erfasst wurden. Wird Ihre Datei nicht erkannt, prüfen Sie, ob es der CSV-Export ist und nicht die PDF-Abrechnung.
+{% /aside %}
+
+Eine Karte ohne CSV-Export, etwa ether.fi Cash, wird über den [MCP-Server](/de/developers/mcp/) importiert: Ihr Assistent liest die Transaktionen beim Herausgeber und übergibt sie nullish.
+
+## Belege anhängen
+
+Öffnen Sie eine Transaktion oder die Ansicht **Abgleichen** der Karte und wählen Sie **Beleg hinzufügen**. Ein Beleg ist ein PDF oder ein Foto (JPEG, PNG, WebP, HEIC) von höchstens 5 MB. Eine Transaktion kann mehrere tragen.
+
+In der Liste der Karte ist eine Ausgabe ohne Beleg mit **Kein Beleg** markiert. Der Filter **Beleg** zeigt nur die Transaktionen mit oder ohne Beleg. Ein fehlender Beleg verhindert keine Buchung.
+
+## Ausgaben verbuchen
+
+**Abgleichen** verbucht jede Transaktion zwischen dem Konto der Karte und dem gewählten Konto, mit ihrem MWST-Satz:
+
+- Ein Einkauf belastet das Aufwandkonto und schreibt der Karte gut.
+- Eine Rückerstattung macht das Gegenteil.
+- Die Zahlung der Rechnung wird auf der Bewegung Ihres Bankkontos verbucht, mit dem Buchhaltungskonto der Karte als Konto. Die Karte schuldet danach nichts mehr.
+
+## Mit einem Assistenten
+
+Über den [MCP-Server](/de/developers/mcp/) erledigt ein Assistent all das: `create_bank_relation` mit `cardLast4`, `import_card_transactions`, `list_bank_movements` mit dem Filter `documents` auf `without`, `attach_bank_movement_document` und `reconcile_bank_movement`.

@@ -288,6 +288,39 @@ docker compose exec server ./cli organization delete --dry-run
 
 Les organisations marquées comme supprimées ne disparaissent pour de bon que quand tu lances `organization delete`.
 
+## Stockage des fichiers
+
+Les factures, les fiches de salaire, les exports et les justificatifs des [transactions de carte de crédit](/fr/banking/credit-cards/) sont des fichiers. Par défaut, ils sont conservés dans le dossier de données du serveur (`/data`), qui doit être un volume persistant. Ils peuvent se trouver dans un autre dossier, ou dans un bucket compatible S3 comme AWS S3, Cloudflare R2 ou MinIO.
+
+```sh title=".env"
+# Un autre dossier du serveur
+NULLISH_STORAGE_DIR=/mnt/nullish-files
+
+# Ou un bucket
+NULLISH_STORAGE_PROVIDER=s3
+NULLISH_STORAGE_S3_BUCKET=my-nullish-files
+NULLISH_STORAGE_S3_REGION=eu-central-2
+NULLISH_STORAGE_S3_ACCESS_KEY_ID=…
+NULLISH_STORAGE_S3_SECRET_ACCESS_KEY=…
+```
+
+Le fichier compose de nullish transmet déjà ces variables au serveur.
+
+| Variable                               | Requise | Description                                                      |
+| -------------------------------------- | ------- | ---------------------------------------------------------------- |
+| `NULLISH_STORAGE_PROVIDER`             | non     | `fs`, par défaut, ou `s3`                                        |
+| `NULLISH_STORAGE_DIR`                  | non     | Dossier des fichiers avec `fs`, à la place du dossier de données |
+| `NULLISH_STORAGE_S3_BUCKET`            | avec s3 | Nom du bucket                                                    |
+| `NULLISH_STORAGE_S3_REGION`            | non     | Région du bucket                                                 |
+| `NULLISH_STORAGE_S3_ENDPOINT`          | non     | Adresse du service, pour un autre qu'AWS S3                      |
+| `NULLISH_STORAGE_S3_ACCESS_KEY_ID`     | avec s3 | Clé d'accès                                                      |
+| `NULLISH_STORAGE_S3_SECRET_ACCESS_KEY` | avec s3 | Clé secrète                                                      |
+| `NULLISH_STORAGE_S3_PREFIX`            | non     | Dossier dans le bucket, lorsqu'il est partagé                    |
+
+Changer de stockage ne déplace pas les fichiers déjà conservés : copiez-les d'abord au nouvel emplacement. Les justificatifs sont conservés aussi longtemps que leur transaction. Incluez donc le stockage dans vos sauvegardes.
+
+Utilisez les mêmes paramètres de stockage et le même volume pour la CLI et le serveur. La suppression définitive d’une organisation efface aussi ses justificatifs. En cas d’échec du nettoyage, la CLI indique le dossier à supprimer manuellement.
+
 ## Frankencoin (ZCHF)
 
 La synchronisation des [portefeuilles Frankencoin](/fr/banking/frankencoin/) est désactivée par défaut. Pour l'activer, indique à nullish un indexeur Frankencoin :
