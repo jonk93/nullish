@@ -1,13 +1,13 @@
 import { startTransition, useEffect, useState, ViewTransition } from "react";
 import { useNavigate, useRevalidator, useSearchParams } from "react-router";
 import type { Api } from "@usenullish/nullish-schema/server";
-import { isNullish, nonNullish } from "@usenullish/nullish-common";
-import { useMovementDocuments } from "~/components/banking/documents/movement-documents.hooks";
+import { isNullish } from "@usenullish/nullish-common";
 import { useOrganization } from "~/context/contexts/organization.context";
 import { useListQueryParams } from "~/context/hooks/list-query.hooks";
 import { MovementInvoiceCard } from "~/components/banking/reconcile/movement-invoice-card";
 import { MovementAccountCard } from "~/components/banking/reconcile/movement-account-card";
 import { MovementPayslipCard } from "~/components/banking/reconcile/movement-payslip-card";
+import { MovementPurchaseCard } from "~/components/banking/reconcile/movement-purchase-card";
 import { BankingPath } from "~/navigation";
 import { useI18n } from "~/kit/i18n/i18n.context";
 
@@ -25,6 +25,10 @@ type WithSuggestedInvoice = BankMovementSummary & {
 
 type WithSuggestedPayslip = BankMovementSummary & {
   suggestion: Extract<Suggestion, { type: "payslip" }>;
+};
+
+type WithSuggestedPurchases = BankMovementSummary & {
+  suggestion: Extract<Suggestion, { type: "purchases" }>;
 };
 
 export const ReconcileMovements = ({
@@ -50,10 +54,6 @@ export const ReconcileMovements = ({
   const [doneIds, setDoneIds] = useState<Set<BankMovementId>>(new Set());
   const [rejectedIds, setRejectedIds] = useState<Set<BankMovementId>>(new Set());
 
-  const card = nonNullish(bankRelation.cardLast4);
-  const receipts = useMovementDocuments({
-    movementIds: card ? bankMovementSummaries.map(({ movement }) => movement.id) : [],
-  });
   const remaining = bankMovementSummaries.filter(({ movement }) => !doneIds.has(movement.id));
 
   const withSuggestedInvoice = remaining.filter(
@@ -64,6 +64,11 @@ export const ReconcileMovements = ({
   const withSuggestedPayslip = remaining.filter(
     (summary): summary is WithSuggestedPayslip =>
       summary.suggestion?.type === "payslip" && !rejectedIds.has(summary.movement.id),
+  );
+
+  const withSuggestedPurchases = remaining.filter(
+    (summary): summary is WithSuggestedPurchases =>
+      summary.suggestion?.type === "purchases" && !rejectedIds.has(summary.movement.id),
   );
 
   const toBookOnAccount = remaining.filter(
@@ -149,6 +154,28 @@ export const ReconcileMovements = ({
         </section>
       )}
 
+      {withSuggestedPurchases.length > 0 && (
+        <section className="flex flex-col gap-4">
+          <h2 className="text-xs font-medium">{i18n.bank_movements.text.matched_purchase_title}</h2>
+
+          {withSuggestedPurchases.map(({ movement, suggestion: { matches } }) => {
+            const [first, ...others] = matches;
+
+            return isNullish(first) ? null : (
+              <ViewTransition key={movement.id} name={`movement-${movement.id}`}>
+                <MovementPurchaseCard
+                  movement={movement}
+                  bankRelation={bankRelation}
+                  matches={[first, ...others]}
+                  onDone={markDone}
+                  onRejectSuggestion={rejectSuggestion}
+                />
+              </ViewTransition>
+            );
+          })}
+        </section>
+      )}
+
       {toBookOnAccount.length > 0 && (
         <section className="flex flex-col gap-4">
           <h2 className="text-xs font-medium">{i18n.bank_movements.text.account_title}</h2>
@@ -157,7 +184,6 @@ export const ReconcileMovements = ({
             <ViewTransition key={movement.id} name={`movement-${movement.id}`}>
               <MovementAccountCard
                 movement={movement}
-                receipts={card ? receipts : undefined}
                 bankRelation={bankRelation}
                 vatRates={vatRates}
                 vatMethods={vatMethods}

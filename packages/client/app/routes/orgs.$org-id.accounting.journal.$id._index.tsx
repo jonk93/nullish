@@ -1,5 +1,6 @@
 import { useJournalEntry } from "~/context/contexts/journal-entry.context";
 import { JournalEntryDetails } from "~/components/journal/details/journal-entry-details";
+import { JournalEntryFiles } from "~/components/journal/files/journal-files";
 import { PostingsTable } from "~/components/journal/details/postings-table";
 import { PostingsTotals } from "~/components/journal/details/postings-totals";
 import type { BreadcrumbHandle } from "~/kit/router/route-handle";
@@ -23,6 +24,7 @@ const JournalEntryDetailsPage = () => {
     movementJournal,
     batchJournal,
     payslipJournal,
+    purchaseJournal,
     vatPostings,
   } = useJournalEntry();
 
@@ -36,7 +38,10 @@ const JournalEntryDetailsPage = () => {
         movementJournal={movementJournal}
         batchJournal={batchJournal}
         payslipJournal={payslipJournal}
+        purchaseJournal={purchaseJournal}
       />
+
+      <JournalEntryFiles journalEntryId={entry.id} />
 
       <PostingsTable postings={postings} vatPostings={vatPostings} />
 

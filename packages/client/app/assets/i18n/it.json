@@ -211,7 +211,8 @@
     "payslips": "Buste paga",
     "salary_declaration": "Dichiarazione dei salari",
     "contacts": "Contatti",
-    "salary": "Salario"
+    "salary": "Salario",
+    "purchases": "Acquisti"
   },
   "greeting": {
     "morning": "Buongiorno, {name}",
@@ -567,7 +568,8 @@
       "vat_side": "IVA su",
       "vat_posting": "IVA",
       "origin": "Origine",
-      "tag": "Etichetta"
+      "tag": "Etichetta",
+      "purchase": "Acquisto"
     },
     "text": {
       "new": "Nuova registrazione",
@@ -602,6 +604,10 @@
     },
     "payslip_journal": {
       "payment": "Pagamento della busta paga"
+    },
+    "purchase_journal": {
+      "booking": "Acquisto",
+      "void": "Acquisto annullato"
     }
   },
   "accounts": {
@@ -1039,8 +1045,8 @@
       "ignore": "Ignora",
       "not_this_invoice": "Non questa fattura",
       "not_this_payslip": "Non questa busta paga",
-      "add_receipt": "Aggiungi un giustificativo",
-      "retry_receipts": "Ricarica i giustificativi"
+      "not_this_purchase": "Non questo acquisto",
+      "enter_purchase": "Registra il giustificativo"
     },
     "state": {
       "booking": "Contabilizzazione…",
@@ -1069,10 +1075,10 @@
       "bank_reference": "Riferimento bancario",
       "sender": "Ordinante",
       "recipient": "Beneficiario",
-      "receipts": "Giustificativi",
       "receipt": "Giustificativo",
       "receipts_with": "Con giustificativo",
-      "receipts_without": "Senza giustificativo"
+      "receipts_without": "Senza giustificativo",
+      "purchase": "Acquisto"
     },
     "text": {
       "title": "Movimenti",
@@ -1086,9 +1092,7 @@
       "ignore_description": "Un movimento ignorato non contabilizza nulla e non potrà più essere riconciliato. Questa azione è irreversibile.",
       "nothing_to_reconcile": "Niente da riconciliare.",
       "details": "Dettagli del movimento",
-      "receipt_missing": "Nessun giustificativo",
-      "delete_receipt": "Eliminare il giustificativo «{name}»?",
-      "delete_receipt_description": "Il giustificativo verrà eliminato definitivamente. La transazione resterà invariata."
+      "matched_purchase_title": "Associato a un acquisto"
     },
     "status": {
       "unreconciled": "Da riconciliare",
@@ -1099,10 +1103,113 @@
       "book_success": "Il movimento è contabilizzato.",
       "book_error": "Impossibile contabilizzare il movimento.",
       "ignore_success": "Il movimento è ignorato.",
-      "ignore_error": "Impossibile ignorare il movimento.",
-      "receipt_error": "Non è stato possibile salvare o rimuovere il giustificativo.",
-      "receipt_not_accepted": "Solo PDF, JPEG, PNG, WebP o HEIC fino a 5 MB.",
-      "receipt_deleted": "Giustificativo eliminato."
+      "ignore_error": "Impossibile ignorare il movimento."
+    }
+  },
+  "purchases": {
+    "action": {
+      "create": "Nuovo acquisto",
+      "save": "Salva",
+      "void": "Annulla l'acquisto",
+      "settle": "Registra come pagamento",
+      "open_journal": "Mostra la registrazione",
+      "open_void_journal": "Mostra lo storno"
+    },
+    "state": {
+      "creating": "Salvataggio…",
+      "saving": "Salvataggio…",
+      "voiding": "Annullamento…"
+    },
+    "label": {
+      "supplier": "Fornitore",
+      "description": "Descrizione",
+      "kind": "Tipo",
+      "kind_invoice": "Fattura da pagare",
+      "kind_paid": "Già pagato",
+      "issued_on": "Data",
+      "due_on": "Scadenza",
+      "amount": "Importo IVA inclusa",
+      "remaining": "Ancora aperto",
+      "settled": "Pagato",
+      "expense_account": "Conto di costo",
+      "clearing_account": "Conto transitorio",
+      "vat_rate": "Aliquota IVA",
+      "payment_reference": "Riferimento di pagamento",
+      "file": "Fattura o giustificativo",
+      "payments": "Pagamenti",
+      "candidates": "Pagamenti possibili",
+      "paid_more": "Pagato in più:",
+      "paid_less": "Pagato in meno:",
+      "difference_account": "Conto della differenza"
+    },
+    "text": {
+      "title": "Acquisti",
+      "create_title": "Nuovo acquisto",
+      "edit_title": "Correggi l'acquisto",
+      "details": "Acquisto",
+      "empty": "Niente qui.",
+      "inbox_paid_title": "Pagato, in attesa del movimento bancario o della carta",
+      "inbox_invoices_title": "Fatture da pagare",
+      "kind_invoice_hint": "Registrato ora come debito verso il fornitore, e saldato quando lo paghi.",
+      "kind_paid_hint": "Registrato ora come costo, e associato al movimento bancario o della carta appena viene importato.",
+      "payment_reference_hint": "Riferimento QR o del creditore, IBAN o indirizzo del wallet. Aiuta a ritrovare il pagamento.",
+      "edit_hint": "La registrazione viene corretta insieme all'acquisto.",
+      "edit_settled_hint": "Un movimento ha già pagato una parte: valuta e tipo sono fissi, e l'importo non può scendere sotto il pagato.",
+      "void_title": "Annullare questo acquisto?",
+      "void_description": "La sua registrazione viene stornata. I giustificativi restano sulla registrazione originale. Non si può annullare.",
+      "no_candidates": "Ancora nessun movimento corrispondente. Appare qui appena viene importato."
+    },
+    "status": {
+      "open": "Aperto",
+      "settled": "Saldato",
+      "void": "Annullato"
+    },
+    "reason": {
+      "reference": "Riferimento",
+      "amount": "Importo",
+      "date": "Data",
+      "supplier": "Fornitore"
+    },
+    "difference": {
+      "correct": "Correggi l'importo dell'acquisto",
+      "correct_hint": "L'acquisto viene portato a quanto pagato, p. es. con la mancia. La registrazione segue.",
+      "account": "Registra la differenza su un conto",
+      "account_hint": "P. es. una spesa, uno sconto o un arrotondamento. L'acquisto resta com'è.",
+      "part": "Registra come pagamento parziale",
+      "part_hint": "Il resto dell'acquisto rimane aperto.",
+      "exchange_hint": "L'acquisto è in un'altra valuta: la differenza rispetto al suo cambio viene registrata come utile o perdita di cambio."
+    },
+    "toast": {
+      "create_success": "Acquisto salvato e registrato.",
+      "create_settled_success": "Acquisto salvato e associato al suo movimento.",
+      "settle_later": "Non è stato possibile registrare il movimento come pagamento. Associalo dall'acquisto.",
+      "create_error": "Non è stato possibile salvare l'acquisto.",
+      "update_success": "Acquisto corretto.",
+      "update_error": "Non è stato possibile correggere l'acquisto.",
+      "void_success": "Acquisto annullato.",
+      "void_error": "Non è stato possibile annullare l'acquisto."
+    }
+  },
+  "files": {
+    "action": {
+      "add": "Aggiungi un giustificativo",
+      "retry": "Ricarica i giustificativi"
+    },
+    "state": {
+      "uploading": "Caricamento…"
+    },
+    "label": {
+      "title": "Giustificativi"
+    },
+    "text": {
+      "empty": "Ancora nessun giustificativo.",
+      "delete": "Eliminare il giustificativo «{name}»?",
+      "delete_description": "Il giustificativo viene eliminato definitivamente. La registrazione resta."
+    },
+    "toast": {
+      "error": "Non è stato possibile salvare o rimuovere il giustificativo.",
+      "not_accepted": "Solo PDF, JPEG, PNG, WebP o HEIC, fino a 5 MB.",
+      "deleted": "Giustificativo eliminato."
     }
   },
   "reports": {

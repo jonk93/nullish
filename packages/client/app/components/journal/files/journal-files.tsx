@@ -1,54 +1,61 @@
 import { useRef, useState, useTransition } from "react";
 import { Paperclip, Trash2 } from "lucide-react";
-import {
-  MOVEMENT_DOCUMENT_CONTENT_TYPES,
-  MOVEMENT_DOCUMENT_MAX_SIZE,
-} from "@usenullish/nullish-schema/db";
+import { ATTACHMENT_CONTENT_TYPES, ATTACHMENT_MAX_SIZE } from "@usenullish/nullish-schema/db";
 import { tryCatch } from "@usenullish/nullish-common";
 import { type Api, ApiSchema } from "@usenullish/nullish-schema/server";
 import { DeleteRecord } from "~/components/core/delete-record";
 import { replacePlaceholders } from "~/kit/i18n/i18n.utils";
-import type { MovementReceipts } from "~/components/banking/documents/movement-documents.hooks";
+import {
+  type JournalEntriesFiles,
+  useJournalFiles,
+} from "~/components/journal/files/journal-files.hooks";
 import { WriteGuard } from "~/components/auth/guards/write-guard";
-import { ApiBankMovementDocuments } from "~/lib/api/bank-movement-documents.api";
+import { ApiJournalFiles } from "~/lib/api/journal-files.api";
 import { useI18n } from "~/kit/i18n/i18n.context";
 import { useNotify } from "~/kit/notifications/notify.hook";
 import { Button } from "~/ui/components/button";
 
-type BankMovementDocument = Api["BankMovements"]["Client"]["BankMovementDocument"];
+type JournalFile = Api["JournalFiles"]["Client"]["JournalFile"];
 
 const formatSize = (size: number): string =>
   size < 1024 * 1024 ? `${Math.ceil(size / 1024)} KB` : `${(size / 1024 / 1024).toFixed(1)} MB`;
 
-export const MovementDocuments = ({
-  movementId,
-  receipts: { documents, reload },
+// The documents which justify a journal entry: they are listed, opened, added and removed in place.
+export const JournalFiles = ({
+  journalEntryId,
+  entriesFiles: { files: filesByEntry, reload },
+  onChanged,
 }: {
-  movementId: BankMovementDocument["movementId"];
-  receipts: MovementReceipts;
+  journalEntryId: JournalFile["journalEntryId"];
+  entriesFiles: JournalEntriesFiles;
+  onChanged?: () => void;
 }) => {
   const { i18n } = useI18n();
   const { notifyError } = useNotify();
   const input = useRef<HTMLInputElement>(null);
   const [pending, startUpload] = useTransition();
-  const [deleting, setDeleting] = useState<BankMovementDocument>();
-  const api = ApiBankMovementDocuments.create();
-  const files = documents?.get(movementId) ?? [];
+  const [deleting, setDeleting] = useState<JournalFile>();
+  const api = ApiJournalFiles.create();
+  const files = filesByEntry?.get(journalEntryId) ?? [];
+
+  const changed = () => {
+    reload();
+    onChanged?.();
+  };
 
   const attach = async (selected: File[]) => {
-    let changed = false;
+    let attached = false;
     for (const file of selected) {
-      const { contentType } =
-        ApiSchema.BankMovementsDocuments.AttachBankMovementDocumentRequestSchema.shape;
+      const { contentType } = ApiSchema.JournalFiles.AttachJournalFileRequestSchema.shape;
       const type = contentType.safeParse(file.type);
-      if (!type.success || file.size === 0 || file.size > MOVEMENT_DOCUMENT_MAX_SIZE) {
-        notifyError({ msg: i18n.bank_movements.toast.receipt_not_accepted });
+      if (!type.success || file.size === 0 || file.size > ATTACHMENT_MAX_SIZE) {
+        notifyError({ msg: i18n.files.toast.not_accepted });
         continue;
       }
 
       const result = await tryCatch(async () =>
         api.attach({
-          movementId,
+          journalEntryId,
           body: {
             fileName: file.name,
             contentType: type.data,
@@ -58,43 +65,43 @@ export const MovementDocuments = ({
       );
 
       if (result.status === "error") {
-        notifyError({ msg: i18n.bank_movements.toast.receipt_error, detail: result.err });
+        notifyError({ msg: i18n.files.toast.error, detail: result.err });
       } else {
-        changed = true;
+        attached = true;
       }
     }
 
-    if (changed) {
-      reload();
+    if (attached) {
+      changed();
     }
   };
 
   return (
     <div className="flex flex-col gap-2 text-xs">
-      <h2 className="font-medium">{i18n.bank_movements.label.receipts}</h2>
+      <h2 className="font-medium">{i18n.files.label.title}</h2>
 
-      {documents === null && (
+      {filesByEntry === null && (
         <Button type="button" variant="link" onClick={reload}>
-          {i18n.bank_movements.action.retry_receipts}
+          {i18n.files.action.retry}
         </Button>
       )}
-      {documents && files.length === 0 && (
-        <p className="text-muted-foreground">{i18n.bank_movements.text.receipt_missing}</p>
+      {filesByEntry && files.length === 0 && (
+        <p className="text-muted-foreground">{i18n.files.text.empty}</p>
       )}
 
       <ul className="flex flex-col gap-1">
-        {files.map((document) => (
-          <li key={document.id} className="flex items-center gap-2">
+        {files.map((file) => (
+          <li key={file.id} className="flex items-center gap-2">
             <Paperclip className="size-3 shrink-0" />
             <a
-              href={api.downloadUrl(document)}
+              href={api.downloadUrl(file)}
               target="_blank"
               rel="noopener noreferrer"
               className="break-all underline underline-offset-2"
             >
-              {document.fileName}
+              {file.fileName}
             </a>
-            <span className="text-muted-foreground">{formatSize(document.size)}</span>
+            <span className="text-muted-foreground">{formatSize(file.size)}</span>
             <WriteGuard>
               <Button
                 type="button"
@@ -102,7 +109,7 @@ export const MovementDocuments = ({
                 size="icon-xs"
                 disabled={pending}
                 aria-label={i18n.core.action.delete}
-                onClick={() => setDeleting(document)}
+                onClick={() => setDeleting(file)}
               >
                 <Trash2 />
               </Button>
@@ -117,7 +124,7 @@ export const MovementDocuments = ({
             ref={input}
             type="file"
             multiple
-            accept={MOVEMENT_DOCUMENT_CONTENT_TYPES.join(",")}
+            accept={ATTACHMENT_CONTENT_TYPES.join(",")}
             hidden
             disabled={pending}
             onChange={({ currentTarget }) => {
@@ -133,7 +140,7 @@ export const MovementDocuments = ({
             onClick={() => input.current?.click()}
           >
             <Paperclip />
-            {pending ? i18n.bank_relations.state.uploading : i18n.bank_movements.action.add_receipt}
+            {pending ? i18n.files.state.uploading : i18n.files.action.add}
           </Button>
 
           {deleting && (
@@ -144,21 +151,41 @@ export const MovementDocuments = ({
               }}
               delete={() => tryCatch(() => api.remove(deleting))}
               texts={{
-                title: replacePlaceholders(i18n.bank_movements.text.delete_receipt, {
+                title: replacePlaceholders(i18n.files.text.delete, {
                   "{name}": deleting.fileName,
                 }),
-                description: i18n.bank_movements.text.delete_receipt_description,
-                success: i18n.bank_movements.toast.receipt_deleted,
-                error: i18n.bank_movements.toast.receipt_error,
+                description: i18n.files.text.delete_description,
+                success: i18n.files.toast.deleted,
+                error: i18n.files.toast.error,
               }}
               onDeleted={async () => {
                 setDeleting(undefined);
-                reload();
+                changed();
               }}
             />
           )}
         </div>
       </WriteGuard>
     </div>
+  );
+};
+
+// The files of one journal entry, loaded on their own.
+export const JournalEntryFiles = ({
+  journalEntryId,
+  onChanged,
+}: {
+  journalEntryId: JournalFile["journalEntryId"];
+  onChanged?: () => void;
+}) => {
+  const entriesFiles = useJournalFiles({ journalEntryIds: [journalEntryId] });
+
+  return (
+    <JournalFiles
+      key={journalEntryId}
+      journalEntryId={journalEntryId}
+      entriesFiles={entriesFiles}
+      onChanged={onChanged}
+    />
   );
 };

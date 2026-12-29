@@ -10,6 +10,7 @@ import {
   Landmark,
   type LucideIcon,
   Receipt,
+  ReceiptText,
   Scale,
   ScrollText,
   Settings,
@@ -107,6 +108,7 @@ export const NAVIGATION: NavigationGroup[] = [
     items: [
       { title: "clients", path: "/billing/clients", icon: Users },
       { title: "invoices", path: "/billing/invoices", icon: FileText },
+      { title: "purchases", path: "/billing/purchases", icon: ReceiptText },
     ],
   },
   {

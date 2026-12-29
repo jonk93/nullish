@@ -15,8 +15,11 @@ import { NO_SPIN_BUTTON_CLASS } from "~/kit/utils/input.utils";
 // where WALLET_PARITY is suggested.
 export const MovementExchangeRateField = ({
   movement: { currency },
+  defaultValue,
 }: {
   movement: Api["BankMovements"]["Client"]["BankMovement"];
+  // A rate already known, e.g. the one of the purchase the movement pays in its own currency.
+  defaultValue?: number;
 }) => {
   const { i18n } = useI18n();
   const accountingSettings = useOptionalAccountingSettings();
@@ -41,9 +44,10 @@ export const MovementExchangeRateField = ({
         min={10 ** -EXCHANGE_RATE_DECIMALS}
         className={NO_SPIN_BUTTON_CLASS}
         defaultValue={
-          currency === WALLET_CURRENCY && baseCurrency === WALLET_PARITY.baseCurrency
+          defaultValue ??
+          (currency === WALLET_CURRENCY && baseCurrency === WALLET_PARITY.baseCurrency
             ? WALLET_PARITY.exchangeRate
-            : undefined
+            : undefined)
         }
         required
       />

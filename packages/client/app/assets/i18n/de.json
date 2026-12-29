@@ -211,7 +211,8 @@
     "payslips": "Lohnabrechnungen",
     "salary_declaration": "Lohndeklaration",
     "contacts": "Kontakte",
-    "salary": "Lohn"
+    "salary": "Lohn",
+    "purchases": "Einkäufe"
   },
   "greeting": {
     "morning": "Guten Morgen, {name}",
@@ -567,7 +568,8 @@
       "vat_side": "MWST auf",
       "vat_posting": "MWST",
       "origin": "Herkunft",
-      "tag": "Kennung"
+      "tag": "Kennung",
+      "purchase": "Einkauf"
     },
     "text": {
       "new": "Neue Buchung",
@@ -602,6 +604,10 @@
     },
     "payslip_journal": {
       "payment": "Lohnzahlung"
+    },
+    "purchase_journal": {
+      "booking": "Einkauf",
+      "void": "Einkauf storniert"
     }
   },
   "accounts": {
@@ -1039,8 +1045,8 @@
       "ignore": "Ignorieren",
       "not_this_invoice": "Nicht diese Rechnung",
       "not_this_payslip": "Nicht diese Lohnabrechnung",
-      "add_receipt": "Beleg hinzufügen",
-      "retry_receipts": "Belege erneut laden"
+      "not_this_purchase": "Nicht dieser Einkauf",
+      "enter_purchase": "Beleg erfassen"
     },
     "state": {
       "booking": "Wird verbucht…",
@@ -1069,10 +1075,10 @@
       "bank_reference": "Bankreferenz",
       "sender": "Auftraggeber",
       "recipient": "Begünstigter",
-      "receipts": "Belege",
       "receipt": "Beleg",
       "receipts_with": "Mit Beleg",
-      "receipts_without": "Ohne Beleg"
+      "receipts_without": "Ohne Beleg",
+      "purchase": "Einkauf"
     },
     "text": {
       "title": "Bewegungen",
@@ -1086,9 +1092,7 @@
       "ignore_description": "Eine ignorierte Bewegung verbucht nichts und kann danach nicht mehr abgeglichen werden. Diese Aktion ist unwiderruflich.",
       "nothing_to_reconcile": "Nichts abzugleichen.",
       "details": "Bewegungsdetails",
-      "receipt_missing": "Kein Beleg",
-      "delete_receipt": "Beleg «{name}» löschen?",
-      "delete_receipt_description": "Der Beleg wird dauerhaft gelöscht. Die Transaktion bleibt erhalten."
+      "matched_purchase_title": "Einem Einkauf zugeordnet"
     },
     "status": {
       "unreconciled": "Abzugleichen",
@@ -1099,10 +1103,113 @@
       "book_success": "Die Bewegung ist verbucht.",
       "book_error": "Die Bewegung konnte nicht verbucht werden.",
       "ignore_success": "Die Bewegung ist ignoriert.",
-      "ignore_error": "Die Bewegung konnte nicht ignoriert werden.",
-      "receipt_error": "Der Beleg konnte nicht gespeichert oder entfernt werden.",
-      "receipt_not_accepted": "Nur PDF, JPEG, PNG, WebP oder HEIC bis 5 MB.",
-      "receipt_deleted": "Beleg gelöscht."
+      "ignore_error": "Die Bewegung konnte nicht ignoriert werden."
+    }
+  },
+  "purchases": {
+    "action": {
+      "create": "Neuer Einkauf",
+      "save": "Speichern",
+      "void": "Stornieren",
+      "settle": "Als Zahlung verbuchen",
+      "open_journal": "Buchung anzeigen",
+      "open_void_journal": "Stornobuchung anzeigen"
+    },
+    "state": {
+      "creating": "Wird gespeichert…",
+      "saving": "Wird gespeichert…",
+      "voiding": "Wird storniert…"
+    },
+    "label": {
+      "supplier": "Lieferant",
+      "description": "Beschreibung",
+      "kind": "Art",
+      "kind_invoice": "Rechnung zu bezahlen",
+      "kind_paid": "Bereits bezahlt",
+      "issued_on": "Datum",
+      "due_on": "Fällig am",
+      "amount": "Betrag inkl. MWST",
+      "remaining": "Noch offen",
+      "settled": "Bezahlt",
+      "expense_account": "Aufwandkonto",
+      "clearing_account": "Durchlaufkonto",
+      "vat_rate": "MWST-Satz",
+      "payment_reference": "Zahlungsreferenz",
+      "file": "Rechnung oder Beleg",
+      "payments": "Zahlungen",
+      "candidates": "Mögliche Zahlungen",
+      "paid_more": "Mehr bezahlt:",
+      "paid_less": "Weniger bezahlt:",
+      "difference_account": "Konto der Differenz"
+    },
+    "text": {
+      "title": "Einkäufe",
+      "create_title": "Neuer Einkauf",
+      "edit_title": "Einkauf korrigieren",
+      "details": "Einkauf",
+      "empty": "Nichts da.",
+      "inbox_paid_title": "Bezahlt, wartet auf die Bank- oder Kartenbewegung",
+      "inbox_invoices_title": "Rechnungen zu bezahlen",
+      "kind_invoice_hint": "Wird jetzt als Schuld beim Lieferanten verbucht und ausgeglichen, sobald du bezahlst.",
+      "kind_paid_hint": "Wird jetzt als Aufwand verbucht und der Bank- oder Kartenbewegung zugeordnet, sobald sie importiert ist.",
+      "payment_reference_hint": "QR- oder Gläubigerreferenz, IBAN oder Wallet-Adresse. Damit findet sich die Zahlung leichter.",
+      "edit_hint": "Die Buchung wird zusammen mit dem Einkauf korrigiert.",
+      "edit_settled_hint": "Eine Bewegung hat bereits einen Teil bezahlt: Währung und Art sind fix, und der Betrag kann nicht unter das Bezahlte sinken.",
+      "void_title": "Diesen Einkauf stornieren?",
+      "void_description": "Die Buchung wird storniert. Die Belege bleiben bei der ursprünglichen Buchung. Das lässt sich nicht rückgängig machen.",
+      "no_candidates": "Noch keine passende Bewegung. Sie erscheint hier, sobald sie importiert ist."
+    },
+    "status": {
+      "open": "Offen",
+      "settled": "Ausgeglichen",
+      "void": "Storniert"
+    },
+    "reason": {
+      "reference": "Referenz",
+      "amount": "Betrag",
+      "date": "Datum",
+      "supplier": "Lieferant"
+    },
+    "difference": {
+      "correct": "Betrag des Einkaufs anpassen",
+      "correct_hint": "Der Einkauf wird auf das Bezahlte gesetzt, z. B. mit Trinkgeld. Die Buchung zieht mit.",
+      "account": "Differenz auf ein Konto buchen",
+      "account_hint": "Z. B. Gebühr, Skonto oder Rundung. Der Einkauf bleibt, wie er ist.",
+      "part": "Als Teilzahlung verbuchen",
+      "part_hint": "Der Rest des Einkaufs bleibt offen.",
+      "exchange_hint": "Der Einkauf lautet auf eine andere Währung: Die Differenz zu seinem Kurs wird als Kursgewinn oder -verlust verbucht."
+    },
+    "toast": {
+      "create_success": "Einkauf gespeichert und verbucht.",
+      "create_settled_success": "Einkauf gespeichert und seiner Bewegung zugeordnet.",
+      "settle_later": "Die Bewegung konnte nicht als Zahlung verbucht werden. Ordne sie im Einkauf zu.",
+      "create_error": "Der Einkauf konnte nicht gespeichert werden.",
+      "update_success": "Einkauf korrigiert.",
+      "update_error": "Der Einkauf konnte nicht korrigiert werden.",
+      "void_success": "Einkauf storniert.",
+      "void_error": "Der Einkauf konnte nicht storniert werden."
+    }
+  },
+  "files": {
+    "action": {
+      "add": "Beleg hinzufügen",
+      "retry": "Belege erneut laden"
+    },
+    "state": {
+      "uploading": "Wird hochgeladen…"
+    },
+    "label": {
+      "title": "Belege"
+    },
+    "text": {
+      "empty": "Noch kein Beleg.",
+      "delete": "Beleg «{name}» löschen?",
+      "delete_description": "Der Beleg wird dauerhaft gelöscht. Die Buchung bleibt erhalten."
+    },
+    "toast": {
+      "error": "Der Beleg konnte nicht gespeichert oder entfernt werden.",
+      "not_accepted": "Nur PDF, JPEG, PNG, WebP oder HEIC bis 5 MB.",
+      "deleted": "Beleg gelöscht."
     }
   },
   "reports": {

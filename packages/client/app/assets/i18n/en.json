@@ -211,7 +211,8 @@
     "payslips": "Payslips",
     "salary_declaration": "Salary declaration",
     "contacts": "Contacts",
-    "salary": "Salary"
+    "salary": "Salary",
+    "purchases": "Purchases"
   },
   "greeting": {
     "morning": "Good morning, {name}",
@@ -567,7 +568,8 @@
       "vat_side": "VAT on",
       "vat_posting": "VAT",
       "origin": "Origin",
-      "tag": "Entry tag"
+      "tag": "Entry tag",
+      "purchase": "Purchase"
     },
     "text": {
       "new": "New journal entry",
@@ -602,6 +604,10 @@
     },
     "payslip_journal": {
       "payment": "Payslip payment"
+    },
+    "purchase_journal": {
+      "booking": "Purchase",
+      "void": "Purchase voided"
     }
   },
   "accounts": {
@@ -1039,8 +1045,8 @@
       "ignore": "Ignore",
       "not_this_invoice": "Not this invoice",
       "not_this_payslip": "Not this payslip",
-      "add_receipt": "Add a receipt",
-      "retry_receipts": "Retry loading receipts"
+      "not_this_purchase": "Not this purchase",
+      "enter_purchase": "Enter the receipt"
     },
     "state": {
       "booking": "Booking…",
@@ -1069,10 +1075,10 @@
       "bank_reference": "Bank reference",
       "sender": "Sender",
       "recipient": "Recipient",
-      "receipts": "Receipts",
       "receipt": "Receipt",
       "receipts_with": "With receipt",
-      "receipts_without": "Without receipt"
+      "receipts_without": "Without receipt",
+      "purchase": "Purchase"
     },
     "text": {
       "title": "Movements",
@@ -1086,9 +1092,7 @@
       "ignore_description": "An ignored movement books nothing and cannot be reconciled afterwards. This action is irreversible.",
       "nothing_to_reconcile": "Nothing to reconcile.",
       "details": "Movement details",
-      "receipt_missing": "No receipt",
-      "delete_receipt": "Delete the receipt “{name}”?",
-      "delete_receipt_description": "This permanently deletes the receipt and leaves the transaction unchanged."
+      "matched_purchase_title": "Matched with a purchase"
     },
     "status": {
       "unreconciled": "To reconcile",
@@ -1099,10 +1103,113 @@
       "book_success": "The movement is booked.",
       "book_error": "The movement could not be booked.",
       "ignore_success": "The movement is ignored.",
-      "ignore_error": "The movement could not be ignored.",
-      "receipt_error": "The receipt could not be saved or removed.",
-      "receipt_not_accepted": "Only PDF, JPEG, PNG, WebP or HEIC up to 5 MB.",
-      "receipt_deleted": "Receipt deleted."
+      "ignore_error": "The movement could not be ignored."
+    }
+  },
+  "purchases": {
+    "action": {
+      "create": "New purchase",
+      "save": "Save",
+      "void": "Void",
+      "settle": "Book as payment",
+      "open_journal": "Show the booking",
+      "open_void_journal": "Show the reversal"
+    },
+    "state": {
+      "creating": "Saving…",
+      "saving": "Saving…",
+      "voiding": "Voiding…"
+    },
+    "label": {
+      "supplier": "Supplier",
+      "description": "Description",
+      "kind": "Kind",
+      "kind_invoice": "Invoice to pay",
+      "kind_paid": "Already paid",
+      "issued_on": "Date",
+      "due_on": "Due on",
+      "amount": "Amount, VAT included",
+      "remaining": "Still open",
+      "settled": "Paid",
+      "expense_account": "Expense account",
+      "clearing_account": "Clearing account",
+      "vat_rate": "VAT rate",
+      "payment_reference": "Payment reference",
+      "file": "Invoice or receipt",
+      "payments": "Payments",
+      "candidates": "Possible payments",
+      "paid_more": "Paid more:",
+      "paid_less": "Paid less:",
+      "difference_account": "Account of the difference"
+    },
+    "text": {
+      "title": "Purchases",
+      "create_title": "New purchase",
+      "edit_title": "Correct the purchase",
+      "details": "Purchase",
+      "empty": "Nothing here.",
+      "inbox_paid_title": "Paid, waiting for the bank or card movement",
+      "inbox_invoices_title": "Invoices to pay",
+      "kind_invoice_hint": "Booked now as owed to the supplier, and settled once you pay it.",
+      "kind_paid_hint": "Booked now as an expense, and matched with the bank or card movement once it's imported.",
+      "payment_reference_hint": "QR or creditor reference, IBAN or wallet address. It helps to find the payment.",
+      "edit_hint": "The booking is corrected along with the purchase.",
+      "edit_settled_hint": "A movement has already paid a part: the currency and the kind are fixed, and the amount can't go below what was paid.",
+      "void_title": "Void this purchase?",
+      "void_description": "Its booking is reversed. The files stay with the original booking. This can't be undone.",
+      "no_candidates": "No matching movement yet. It shows up here once it's imported."
+    },
+    "status": {
+      "open": "Open",
+      "settled": "Settled",
+      "void": "Void"
+    },
+    "reason": {
+      "reference": "Reference",
+      "amount": "Amount",
+      "date": "Date",
+      "supplier": "Supplier"
+    },
+    "difference": {
+      "correct": "Correct the amount of the purchase",
+      "correct_hint": "The purchase is set to what was paid, e.g. with a tip. Its booking follows.",
+      "account": "Book the difference on an account",
+      "account_hint": "E.g. a fee, a discount or a rounding. The purchase stays as it is.",
+      "part": "Book as a part payment",
+      "part_hint": "The rest of the purchase stays open.",
+      "exchange_hint": "The purchase is in another currency: the difference to its exchange rate is booked as an exchange gain or loss."
+    },
+    "toast": {
+      "create_success": "Purchase saved and booked.",
+      "create_settled_success": "Purchase saved and matched with its movement.",
+      "settle_later": "The movement couldn't be booked as its payment. Match it from the purchase.",
+      "create_error": "The purchase couldn't be saved.",
+      "update_success": "Purchase corrected.",
+      "update_error": "The purchase couldn't be corrected.",
+      "void_success": "Purchase voided.",
+      "void_error": "The purchase couldn't be voided."
+    }
+  },
+  "files": {
+    "action": {
+      "add": "Add a file",
+      "retry": "Load the files again"
+    },
+    "state": {
+      "uploading": "Uploading…"
+    },
+    "label": {
+      "title": "Files"
+    },
+    "text": {
+      "empty": "No file yet.",
+      "delete": "Delete the file “{name}”?",
+      "delete_description": "The file is deleted for good. The booking stays."
+    },
+    "toast": {
+      "error": "The file couldn't be saved or removed.",
+      "not_accepted": "Only PDF, JPEG, PNG, WebP or HEIC, up to 5 MB.",
+      "deleted": "File deleted."
     }
   },
   "reports": {

@@ -10,6 +10,7 @@ import { PeriodJournalBadge } from "~/components/journal/period-journal-badge";
 import { MovementJournalBadge } from "~/components/journal/movement-journal-badge";
 import { BatchJournalBadge } from "~/components/journal/batch-journal-badge";
 import { PayslipJournalBadge } from "~/components/journal/payslip-journal-badge";
+import { PurchaseJournalBadge } from "~/components/journal/purchase-journal-badge";
 import { useOrganization } from "~/context/contexts/organization.context";
 import { AccountingPath } from "~/navigation";
 import { useFormatDate } from "~/kit/format/date.hooks";
@@ -26,6 +27,7 @@ export const JournalEntryDetails = ({
   movementJournal,
   batchJournal,
   payslipJournal,
+  purchaseJournal,
 }: {
   entry: Api["JournalSummaries"]["Client"]["JournalSummary"]["entry"];
   postings: Api["JournalSummaries"]["Client"]["JournalSummary"]["postings"];
@@ -34,6 +36,7 @@ export const JournalEntryDetails = ({
   movementJournal: Api["JournalSummaries"]["Client"]["JournalSummary"]["movementJournal"];
   batchJournal: Api["JournalSummaries"]["Client"]["JournalSummary"]["batchJournal"];
   payslipJournal: Api["JournalSummaries"]["Client"]["JournalSummary"]["payslipJournal"];
+  purchaseJournal: Api["JournalSummaries"]["Client"]["JournalSummary"]["purchaseJournal"];
 }) => {
   const { i18n } = useI18n();
   const formatDate = useFormatDate();
@@ -81,6 +84,12 @@ export const JournalEntryDetails = ({
       ),
     },
     {
+      label: i18n.journal.label.purchase,
+      value: isNullish(purchaseJournal) ? null : (
+        <PurchaseJournalBadge purchaseJournal={purchaseJournal} />
+      ),
+    },
+    {
       label: i18n.journal.label.origin,
       value: entry.migrated ? <Badge variant="outline">{i18n.journal.text.migrated}</Badge> : null,
     },
@@ -94,6 +103,7 @@ export const JournalEntryDetails = ({
             isNullish(periodJournal) &&
             isNullish(batchJournal) &&
             isNullish(payslipJournal) &&
+            isNullish(purchaseJournal) &&
             !entry.migrated && (
               <>
                 <div className="flex flex-wrap gap-2">

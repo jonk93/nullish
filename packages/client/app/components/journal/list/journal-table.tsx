@@ -18,6 +18,8 @@ import { PeriodJournalBadge } from "~/components/journal/period-journal-badge";
 import { MovementJournalBadge } from "~/components/journal/movement-journal-badge";
 import { BatchJournalBadge } from "~/components/journal/batch-journal-badge";
 import { PayslipJournalBadge } from "~/components/journal/payslip-journal-badge";
+import { PurchaseJournalBadge } from "~/components/journal/purchase-journal-badge";
+import { Paperclip } from "lucide-react";
 import { useAccountsUi } from "~/kit/data/accounts.hooks";
 import { useOptionalAccountingSettings } from "~/context/contexts/accounting-settings.context";
 import { useOrganization } from "~/context/contexts/organization.context";
@@ -71,6 +73,8 @@ export const JournalTable = ({ journalSummaries }: { journalSummaries: JournalSu
               movementJournal,
               batchJournal,
               payslipJournal,
+              purchaseJournal,
+              fileCount,
             }) =>
               postings.map((posting, i) => {
                 const first = i === 0;
@@ -117,6 +121,15 @@ export const JournalTable = ({ journalSummaries }: { journalSummaries: JournalSu
                           {nonNullish(movementJournal) && (
                             <MovementJournalBadge movementJournal={movementJournal} />
                           )}
+                          {nonNullish(purchaseJournal) && (
+                            <PurchaseJournalBadge purchaseJournal={purchaseJournal} />
+                          )}
+                          {fileCount > 0 && (
+                            <span className="inline-flex items-center gap-0.5 text-muted-foreground tabular-nums">
+                              <Paperclip className="size-3" />
+                              {fileCount}
+                            </span>
+                          )}
                         </div>
                       )}
                     </TableCell>
@@ -147,6 +160,7 @@ export const JournalTable = ({ journalSummaries }: { journalSummaries: JournalSu
                           periodJournal={periodJournal}
                           batchJournal={batchJournal}
                           payslipJournal={payslipJournal}
+                          purchaseJournal={purchaseJournal}
                         />
                       ) : null}
                     </TableCell>

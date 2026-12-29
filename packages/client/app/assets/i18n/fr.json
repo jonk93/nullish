@@ -211,7 +211,8 @@
     "payslips": "Décomptes de salaire",
     "salary_declaration": "Déclaration des salaires",
     "contacts": "Contacts",
-    "salary": "Salaire"
+    "salary": "Salaire",
+    "purchases": "Achats"
   },
   "greeting": {
     "morning": "Bonjour, {name}",
@@ -567,7 +568,8 @@
       "vat_side": "TVA sur",
       "vat_posting": "TVA",
       "origin": "Origine",
-      "tag": "Étiquette"
+      "tag": "Étiquette",
+      "purchase": "Achat"
     },
     "text": {
       "new": "Nouvelle écriture",
@@ -602,6 +604,10 @@
     },
     "payslip_journal": {
       "payment": "Paiement du décompte"
+    },
+    "purchase_journal": {
+      "booking": "Achat",
+      "void": "Achat annulé"
     }
   },
   "accounts": {
@@ -1039,8 +1045,8 @@
       "ignore": "Ignorer",
       "not_this_invoice": "Pas cette facture",
       "not_this_payslip": "Pas ce décompte",
-      "add_receipt": "Ajouter un justificatif",
-      "retry_receipts": "Recharger les justificatifs"
+      "not_this_purchase": "Pas cet achat",
+      "enter_purchase": "Saisir le justificatif"
     },
     "state": {
       "booking": "Comptabilisation…",
@@ -1069,10 +1075,10 @@
       "bank_reference": "Référence bancaire",
       "sender": "Donneur d'ordre",
       "recipient": "Bénéficiaire",
-      "receipts": "Justificatifs",
       "receipt": "Justificatif",
       "receipts_with": "Avec justificatif",
-      "receipts_without": "Sans justificatif"
+      "receipts_without": "Sans justificatif",
+      "purchase": "Achat"
     },
     "text": {
       "title": "Mouvements",
@@ -1086,9 +1092,7 @@
       "ignore_description": "Un mouvement ignoré ne comptabilise rien et ne pourra plus être rapproché. Cette action est irréversible.",
       "nothing_to_reconcile": "Rien à rapprocher.",
       "details": "Détails du mouvement",
-      "receipt_missing": "Aucun justificatif",
-      "delete_receipt": "Supprimer le justificatif « {name} » ?",
-      "delete_receipt_description": "Le justificatif sera supprimé définitivement. La transaction restera inchangée."
+      "matched_purchase_title": "Associé à un achat"
     },
     "status": {
       "unreconciled": "À rapprocher",
@@ -1099,10 +1103,113 @@
       "book_success": "Le mouvement est comptabilisé.",
       "book_error": "Le mouvement n'a pas pu être comptabilisé.",
       "ignore_success": "Le mouvement est ignoré.",
-      "ignore_error": "Le mouvement n'a pas pu être ignoré.",
-      "receipt_error": "Le justificatif n'a pas pu être enregistré ou supprimé.",
-      "receipt_not_accepted": "Uniquement PDF, JPEG, PNG, WebP ou HEIC jusqu'à 5 Mo.",
-      "receipt_deleted": "Justificatif supprimé."
+      "ignore_error": "Le mouvement n'a pas pu être ignoré."
+    }
+  },
+  "purchases": {
+    "action": {
+      "create": "Nouvel achat",
+      "save": "Enregistrer",
+      "void": "Annuler l'achat",
+      "settle": "Comptabiliser comme paiement",
+      "open_journal": "Voir l'écriture",
+      "open_void_journal": "Voir l'extourne"
+    },
+    "state": {
+      "creating": "Enregistrement…",
+      "saving": "Enregistrement…",
+      "voiding": "Annulation…"
+    },
+    "label": {
+      "supplier": "Fournisseur",
+      "description": "Description",
+      "kind": "Type",
+      "kind_invoice": "Facture à payer",
+      "kind_paid": "Déjà payé",
+      "issued_on": "Date",
+      "due_on": "Échéance",
+      "amount": "Montant TVA incluse",
+      "remaining": "Encore ouvert",
+      "settled": "Payé",
+      "expense_account": "Compte de charge",
+      "clearing_account": "Compte de passage",
+      "vat_rate": "Taux de TVA",
+      "payment_reference": "Référence de paiement",
+      "file": "Facture ou justificatif",
+      "payments": "Paiements",
+      "candidates": "Paiements possibles",
+      "paid_more": "Payé en plus :",
+      "paid_less": "Payé en moins :",
+      "difference_account": "Compte de la différence"
+    },
+    "text": {
+      "title": "Achats",
+      "create_title": "Nouvel achat",
+      "edit_title": "Corriger l'achat",
+      "details": "Achat",
+      "empty": "Rien ici.",
+      "inbox_paid_title": "Payé, en attente du mouvement bancaire ou de carte",
+      "inbox_invoices_title": "Factures à payer",
+      "kind_invoice_hint": "Comptabilisé maintenant comme dette envers le fournisseur, et soldé quand tu le paies.",
+      "kind_paid_hint": "Comptabilisé maintenant comme charge, et associé au mouvement bancaire ou de carte dès qu'il est importé.",
+      "payment_reference_hint": "Référence QR ou de créancier, IBAN ou adresse de wallet. Ça aide à retrouver le paiement.",
+      "edit_hint": "L'écriture est corrigée avec l'achat.",
+      "edit_settled_hint": "Un mouvement a déjà payé une partie : la monnaie et le type sont fixés, et le montant ne peut pas descendre sous ce qui a été payé.",
+      "void_title": "Annuler cet achat ?",
+      "void_description": "Son écriture est extournée. Les justificatifs restent sur l'écriture d'origine. C'est irréversible.",
+      "no_candidates": "Pas encore de mouvement correspondant. Il apparaît ici dès qu'il est importé."
+    },
+    "status": {
+      "open": "Ouvert",
+      "settled": "Soldé",
+      "void": "Annulé"
+    },
+    "reason": {
+      "reference": "Référence",
+      "amount": "Montant",
+      "date": "Date",
+      "supplier": "Fournisseur"
+    },
+    "difference": {
+      "correct": "Corriger le montant de l'achat",
+      "correct_hint": "L'achat est mis à ce qui a été payé, p. ex. avec un pourboire. Son écriture suit.",
+      "account": "Comptabiliser la différence sur un compte",
+      "account_hint": "P. ex. des frais, un escompte ou un arrondi. L'achat reste tel quel.",
+      "part": "Comptabiliser comme paiement partiel",
+      "part_hint": "Le reste de l'achat reste ouvert.",
+      "exchange_hint": "L'achat est dans une autre monnaie : la différence avec son cours est comptabilisée comme gain ou perte de change."
+    },
+    "toast": {
+      "create_success": "Achat enregistré et comptabilisé.",
+      "create_settled_success": "Achat enregistré et associé à son mouvement.",
+      "settle_later": "Le mouvement n'a pas pu être comptabilisé comme paiement. Associe-le depuis l'achat.",
+      "create_error": "L'achat n'a pas pu être enregistré.",
+      "update_success": "Achat corrigé.",
+      "update_error": "L'achat n'a pas pu être corrigé.",
+      "void_success": "Achat annulé.",
+      "void_error": "L'achat n'a pas pu être annulé."
+    }
+  },
+  "files": {
+    "action": {
+      "add": "Ajouter un justificatif",
+      "retry": "Recharger les justificatifs"
+    },
+    "state": {
+      "uploading": "Envoi en cours…"
+    },
+    "label": {
+      "title": "Justificatifs"
+    },
+    "text": {
+      "empty": "Pas encore de justificatif.",
+      "delete": "Supprimer le justificatif « {name} » ?",
+      "delete_description": "Le justificatif est supprimé définitivement. L'écriture reste."
+    },
+    "toast": {
+      "error": "Le justificatif n'a pas pu être enregistré ou supprimé.",
+      "not_accepted": "Uniquement PDF, JPEG, PNG, WebP ou HEIC, jusqu'à 5 Mo.",
+      "deleted": "Justificatif supprimé."
     }
   },
   "reports": {

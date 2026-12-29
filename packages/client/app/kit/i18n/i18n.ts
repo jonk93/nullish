@@ -199,6 +199,7 @@ const I18nNavigationSchema = z.strictObject({
   salary_declaration: z.string(),
   contacts: z.string(),
   salary: z.string(),
+  purchases: z.string(),
 });
 
 const I18nGreetingSchema = z.strictObject({
@@ -522,6 +523,7 @@ const I18nJournalSchema = z.strictObject({
     vat_posting: z.string(),
     origin: z.string(),
     tag: z.string(),
+    purchase: z.string(),
   }),
   text: z.strictObject({
     new: z.string(),
@@ -550,6 +552,7 @@ const I18nJournalSchema = z.strictObject({
   period_journal: z.strictObject({ opening: z.string(), result: z.string() }),
   batch_journal: z.strictObject({ issue: z.string() }),
   payslip_journal: z.strictObject({ payment: z.string() }),
+  purchase_journal: z.strictObject({ booking: z.string(), void: z.string() }),
 });
 
 const I18nAccountsSchema = z.strictObject({
@@ -939,8 +942,8 @@ const I18nBank_movementsSchema = z.strictObject({
     ignore: z.string(),
     not_this_invoice: z.string(),
     not_this_payslip: z.string(),
-    add_receipt: z.string(),
-    retry_receipts: z.string(),
+    not_this_purchase: z.string(),
+    enter_purchase: z.string(),
   }),
   state: z.strictObject({ booking: z.string(), ignoring: z.string() }),
   label: z.strictObject({
@@ -966,10 +969,10 @@ const I18nBank_movementsSchema = z.strictObject({
     bank_reference: z.string(),
     sender: z.string(),
     recipient: z.string(),
-    receipts: z.string(),
     receipt: z.string(),
     receipts_with: z.string(),
     receipts_without: z.string(),
+    purchase: z.string(),
   }),
   text: z.strictObject({
     title: z.string(),
@@ -983,9 +986,7 @@ const I18nBank_movementsSchema = z.strictObject({
     ignore_description: z.string(),
     nothing_to_reconcile: z.string(),
     details: z.string(),
-    receipt_missing: z.string(),
-    delete_receipt: z.string(),
-    delete_receipt_description: z.string(),
+    matched_purchase_title: z.string(),
   }),
   status: z.strictObject({ unreconciled: z.string(), reconciled: z.string(), ignored: z.string() }),
   toast: z.strictObject({
@@ -993,10 +994,92 @@ const I18nBank_movementsSchema = z.strictObject({
     book_error: z.string(),
     ignore_success: z.string(),
     ignore_error: z.string(),
-    receipt_error: z.string(),
-    receipt_not_accepted: z.string(),
-    receipt_deleted: z.string(),
   }),
+});
+
+const I18nPurchasesSchema = z.strictObject({
+  action: z.strictObject({
+    create: z.string(),
+    save: z.string(),
+    void: z.string(),
+    settle: z.string(),
+    open_journal: z.string(),
+    open_void_journal: z.string(),
+  }),
+  state: z.strictObject({ creating: z.string(), saving: z.string(), voiding: z.string() }),
+  label: z.strictObject({
+    supplier: z.string(),
+    description: z.string(),
+    kind: z.string(),
+    kind_invoice: z.string(),
+    kind_paid: z.string(),
+    issued_on: z.string(),
+    due_on: z.string(),
+    amount: z.string(),
+    remaining: z.string(),
+    settled: z.string(),
+    expense_account: z.string(),
+    clearing_account: z.string(),
+    vat_rate: z.string(),
+    payment_reference: z.string(),
+    file: z.string(),
+    payments: z.string(),
+    candidates: z.string(),
+    paid_more: z.string(),
+    paid_less: z.string(),
+    difference_account: z.string(),
+  }),
+  text: z.strictObject({
+    title: z.string(),
+    create_title: z.string(),
+    edit_title: z.string(),
+    details: z.string(),
+    empty: z.string(),
+    inbox_paid_title: z.string(),
+    inbox_invoices_title: z.string(),
+    kind_invoice_hint: z.string(),
+    kind_paid_hint: z.string(),
+    payment_reference_hint: z.string(),
+    edit_hint: z.string(),
+    edit_settled_hint: z.string(),
+    void_title: z.string(),
+    void_description: z.string(),
+    no_candidates: z.string(),
+  }),
+  status: z.strictObject({ open: z.string(), settled: z.string(), void: z.string() }),
+  reason: z.strictObject({
+    reference: z.string(),
+    amount: z.string(),
+    date: z.string(),
+    supplier: z.string(),
+  }),
+  difference: z.strictObject({
+    correct: z.string(),
+    correct_hint: z.string(),
+    account: z.string(),
+    account_hint: z.string(),
+    part: z.string(),
+    part_hint: z.string(),
+    exchange_hint: z.string(),
+  }),
+  toast: z.strictObject({
+    create_success: z.string(),
+    create_settled_success: z.string(),
+    settle_later: z.string(),
+    create_error: z.string(),
+    update_success: z.string(),
+    update_error: z.string(),
+    void_success: z.string(),
+    void_error: z.string(),
+  }),
+});
+
+const I18nFilesSchema = z.strictObject({
+  action: z.strictObject({ add: z.string(), retry: z.string() }),
+  state: z.strictObject({ uploading: z.string() }),
+  label: z.strictObject({ title: z.string() }),
+  text: z.strictObject({ empty: z.string(), delete: z.string(), delete_description: z.string() }),
+  toast: z.strictObject({ error: z.string(), not_accepted: z.string(), deleted: z.string() }),
 });
 
 const I18nReportsSchema = z.strictObject({
@@ -1923,6 +2006,8 @@ export const I18nSchema = z.strictObject({
   template_contents: I18nTemplate_contentsSchema,
   bank_relations: I18nBank_relationsSchema,
   bank_movements: I18nBank_movementsSchema,
+  purchases: I18nPurchasesSchema,
+  files: I18nFilesSchema,
   reports: I18nReportsSchema,
   api_keys: I18nApi_keysSchema,
   usage: I18nUsageSchema,

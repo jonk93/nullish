@@ -16,12 +16,14 @@ export const JournalEntryActions = ({
   batchJournal,
   payslipJournal,
   periodJournal,
+  purchaseJournal,
 }: {
   entry: Api["JournalSummaries"]["Client"]["JournalSummary"]["entry"];
   invoiceJournal: Api["JournalSummaries"]["Client"]["JournalSummary"]["invoiceJournal"];
   batchJournal: Api["JournalSummaries"]["Client"]["JournalSummary"]["batchJournal"];
   payslipJournal: Api["JournalSummaries"]["Client"]["JournalSummary"]["payslipJournal"];
   periodJournal: Api["JournalSummaries"]["Client"]["JournalSummary"]["periodJournal"];
+  purchaseJournal: Api["JournalSummaries"]["Client"]["JournalSummary"]["purchaseJournal"];
 }) => {
   const { i18n } = useI18n();
   const organization = useOrganization();
@@ -32,6 +34,7 @@ export const JournalEntryActions = ({
     isNullish(periodJournal) &&
     isNullish(batchJournal) &&
     isNullish(payslipJournal) &&
+    isNullish(purchaseJournal) &&
     !entry.migrated;
 
   return (
