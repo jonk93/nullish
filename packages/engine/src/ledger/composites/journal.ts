@@ -15,6 +15,8 @@ import type {
 } from "../../store";
 import { DbUserContext } from "@usenullish/nullish-db";
 import { deleteJournal, findJournalById, listJournals, updateJournal } from "../_helpers/journal";
+import { assertJournalEntryWithoutFiles } from "../_helpers/journal-files";
+import { assertJournalEntryNotOfPurchase } from "../../billing/_helpers/purchases";
 import type { DbRecordsSortField } from "../../_records/records";
 import { queryArgsSchema } from "@usenullish/nullish-schema/db";
 import { parseQueryArgs } from "../../_query/helpers";
@@ -60,6 +62,9 @@ export class DbJournal
     return tryCatch(async () => {
       const fn = async () => {
         return await this._withAuth<Option<SelectJournal>>(async (tx) => {
+          await assertJournalEntryNotOfPurchase({ tx, journalEntryId: journalId });
+          await assertJournalEntryWithoutFiles({ tx, journalEntryId: journalId });
+
           return await deleteJournal({ tx, journalId });
         });
       };
@@ -81,6 +86,8 @@ export class DbJournal
     return tryCatch(async () => {
       const fn = async () => {
         return await this._withAuth<SelectJournal>(async (tx) => {
+          await assertJournalEntryNotOfPurchase({ tx, journalEntryId: journalId });
+
           return await updateJournal({ tx, journalId, values });
         });
       };

@@ -14,7 +14,11 @@ import {
 import type { Storage as StorageTypes } from "@usenullish/nullish-schema/storage";
 import { Storage } from "@usenullish/nullish-storage";
 import { PurchasesService } from "../../../src/billing/services/purchases/purchase";
-import { SettlePurchasesService } from "../../../src/billing/services/purchases/purchase.settle";
+import { ReconcileMovementService } from "../../../src/banking/services/movement.reconcile";
+import { JournalFilesService } from "../../../src/ledger/services/journal/journal.files";
+import { UpdateJournalService } from "../../../src/ledger/services/journal/journal.update";
+import { DbJournal } from "../../../src/ledger/composites/journal";
+import { getJournalEntry, listPostings } from "../../../src/ledger/_helpers/journal";
 import {
   TEST_USER_ID,
   createBankRelation,
@@ -69,18 +73,51 @@ describe("billing/services/purchases", () => {
   let creditorAccountId: string;
   let clearingAccountId: string;
   let bankAccountId: string;
+  let lossAccountId: string;
+  let gainAccountId: string;
+  let tipAccountId: string;
   let storage: MemoryStorage;
 
   const purchases = () =>
-    PurchasesService.create({ db, userId: TEST_USER_ID, organizationId, storage });
+    PurchasesService.create({
+      db,
+      userId: TEST_USER_ID,
+      organizationId,
+      storage,
+    });
 
-  const settle = (movementId: string) =>
-    SettlePurchasesService.create({ db, userId: TEST_USER_ID, movementId });
+  const pay = (
+    movementId: string,
+    args: Omit<
+      Extract<Parameters<ReconcileMovementService["reconcile"]>[0], { type: "purchases" }>,
+      "type"
+    >,
+  ) =>
+    ReconcileMovementService.create({
+      db,
+      userId: TEST_USER_ID,
+      movementId,
+    }).reconcile({
+      type: "purchases",
+      ...args,
+    });
+
+  const files = (journalEntryId: string) =>
+    JournalFilesService.create({
+      db,
+      userId: TEST_USER_ID,
+      journalEntryId,
+      storage,
+    });
 
   // Two leaf accounts of a type which no system account uses yet, apart from each other.
   const leafAccounts = async (type: AccountType): Promise<string[]> => {
     const rows = await db
-      .select({ id: accounts.id, parentId: accounts.parentId, type: accounts.type })
+      .select({
+        id: accounts.id,
+        parentId: accounts.parentId,
+        type: accounts.type,
+      })
       .from(accounts)
       .where(eq(accounts.organizationId, organizationId));
     const parents = new Set(rows.map(({ parentId }) => parentId));
@@ -122,9 +159,15 @@ describe("billing/services/purchases", () => {
     currency: "CHF",
   };
 
+  // In the base currency, as the journal balances an entry.
   const balances = async (): Promise<Record<string, bigint>> => {
     const rows = await db
-      .select({ accountId: postings.accountId, debit: postings.debit, credit: postings.credit })
+      .select({
+        accountId: postings.accountId,
+        debit: postings.debit,
+        credit: postings.credit,
+        exchangeRate: postings.exchangeRate,
+      })
       .from(postings)
       .where(eq(postings.organizationId, organizationId));
 
@@ -133,12 +176,19 @@ describe("billing/services/purchases", () => {
       [creditorAccountId]: "creditor",
       [clearingAccountId]: "clearing",
       [bankAccountId]: "bank",
+      [lossAccountId]: "loss",
+      [gainAccountId]: "gain",
+      [tipAccountId]: "tip",
     };
 
-    return rows.reduce<Record<string, bigint>>((acc, { accountId, debit, credit }) => {
-      const key = name[accountId] ?? "other";
-      return { ...acc, [key]: (acc[key] ?? 0n) + debit - credit };
-    }, {});
+    return rows.reduce<Record<string, bigint>>(
+      (acc, { accountId, debit, credit, exchangeRate }) => {
+        const key = name[accountId] ?? "other";
+        const value = BigInt(Math.round(Number(debit - credit) * Number(exchangeRate)));
+        return { ...acc, [key]: (acc[key] ?? 0n) + value };
+      },
+      {},
+    );
   };
 
   beforeAll(async () => {
@@ -155,7 +205,10 @@ describe("billing/services/purchases", () => {
     storage = new MemoryStorage();
     organizationId = await createOrganization(db, TEST_USER_ID);
     bankRelationId = await createBankRelation(db, organizationId);
-    statementId = await createBankStatement(db, { organizationId, bankRelationId });
+    statementId = await createBankStatement(db, {
+      organizationId,
+      bankRelationId,
+    });
 
     const [bankRelation] = await db
       .select({ accountId: DbSchema.Core.Bank.BankRelationsSchema.accountId })
@@ -164,11 +217,12 @@ describe("billing/services/purchases", () => {
     assertNonNullish(bankRelation);
     bankAccountId = bankRelation.accountId;
 
-    [expenseAccountId = ""] = await leafAccounts(AccountType.EXPENSE);
-
     // The creditor account of the chart, and a liability account no system account uses yet.
     const system = await db
-      .select({ accountId: systemAccounts.accountId, purpose: systemAccounts.purpose })
+      .select({
+        accountId: systemAccounts.accountId,
+        purpose: systemAccounts.purpose,
+      })
       .from(systemAccounts)
       .where(eq(systemAccounts.organizationId, organizationId));
     creditorAccountId =
@@ -177,6 +231,16 @@ describe("billing/services/purchases", () => {
       (await leafAccounts(AccountType.LIABILITY)).find(
         (id) => !system.some(({ accountId: used }) => used === id),
       ) ?? "";
+
+    lossAccountId =
+      system.find(({ purpose }) => purpose === SystemAccountPurpose.EXCHANGE_RATE_LOSSES)
+        ?.accountId ?? "";
+    gainAccountId =
+      system.find(({ purpose }) => purpose === SystemAccountPurpose.EXCHANGE_RATE_GAINS)
+        ?.accountId ?? "";
+    [expenseAccountId = "", tipAccountId = ""] = (await leafAccounts(AccountType.EXPENSE)).filter(
+      (id) => !system.some(({ accountId: used }) => used === id),
+    );
 
     await systemAccount(SystemAccountPurpose.EXPENSE_CLEARING, clearingAccountId);
 
@@ -187,204 +251,108 @@ describe("billing/services/purchases", () => {
     });
   });
 
-  test("books an expense already paid on its day, against the expense clearing account", async () => {
-    const result = await purchases().create({
+  const create = async (values: Record<string, unknown> = {}) => {
+    const created = await purchases().create({
       ...restaurant,
       expenseAccountId,
-      file: { fileName: "bill.pdf", contentType: "application/pdf", content: PDF },
+      ...values,
     });
+    if (created.status === "error") throw created.err;
+    return created.result.purchase;
+  };
 
-    expect(result).toMatchObject({
-      status: "success",
-      result: {
-        purchase: { status: PurchaseStatus.OPEN, clearingAccountId, paid: true },
-        settled: 0n,
-        remaining: 9000n,
-        files: [{ fileName: "bill.pdf", size: 18 }],
-      },
-    });
-    expect(await balances()).toEqual({ expense: 9000n, clearing: -9000n });
-    expect(storage.files.size).toBe(1);
-  });
-
-  test("books an invoice to pay against the creditor account", async () => {
-    await purchases().create({
-      supplier: "Swisscom",
-      issuedOn: day("2026-11-01"),
-      dueOn: day("2026-11-30"),
-      amount: 12000n,
-      currency: "CHF",
-      expenseAccountId,
-    });
-
-    expect(await balances()).toEqual({ expense: 12000n, creditor: -12000n });
-  });
-
-  test("settles the expense with its card or bank movement, without booking it again", async () => {
-    const created = await purchases().create({ ...restaurant, expenseAccountId });
-    const purchaseId = created.status === "success" ? created.result.purchase.id : "";
-    const movementId = await movement();
-
-    const matches = await purchases().match({ movementId });
-    expect(matches).toMatchObject({
-      status: "success",
-      result: [{ purchase: { id: purchaseId }, reasons: ["amount", "date"], certain: true }],
-    });
-
-    const settled = await settle(movementId).settle({ purchases: [{ purchaseId }] });
-    expect(settled).toMatchObject({
-      status: "success",
-      result: { status: BankMovementStatus.RECONCILED },
-    });
-
-    expect(await purchases().get({ purchaseId })).toMatchObject({
-      status: "success",
-      result: { purchase: { status: PurchaseStatus.SETTLED }, settled: 9000n, remaining: 0n },
-    });
-    // The expense once, the clearing account empty, the money gone from the bank.
-    expect(await balances()).toEqual({ expense: 9000n, clearing: 0n, bank: -9000n });
-  });
-
-  test("pays an invoice in two movements and two invoices with one", async () => {
-    const create = async (supplier: string, amount: bigint, paymentReference?: string) => {
-      const created = await purchases().create({
-        supplier,
-        issuedOn: day("2026-11-01"),
-        dueOn: day("2026-11-30"),
-        amount,
-        currency: "CHF",
+  describe("entering", () => {
+    test("books an expense already paid on its day, against the expense clearing account", async () => {
+      const result = await purchases().create({
+        ...restaurant,
         expenseAccountId,
-        paymentReference,
-      });
-      return created.status === "success" ? created.result.purchase.id : "";
-    };
-
-    const rent = await create("Landlord", 10000n);
-    const first = await settle(await movement({ amount: -4000n })).settle({
-      purchases: [{ purchaseId: rent, amount: 4000n }],
-    });
-    expect(first.status).toBe("success");
-    expect(await purchases().get({ purchaseId: rent })).toMatchObject({
-      result: { purchase: { status: PurchaseStatus.OPEN }, remaining: 6000n },
-    });
-
-    const phone = await create("Swisscom", 3000n, "RF18 5390 0754 7034");
-    const collective = await movement({
-      amount: -9000n,
-      creditorReference: "RF18539007547034",
-    });
-
-    expect(await purchases().match({ movementId: collective })).toMatchObject({
-      result: [{ purchase: { id: phone }, reasons: ["reference", "date"], certain: false }],
-    });
-
-    const second = await settle(collective).settle({
-      purchases: [{ purchaseId: rent }, { purchaseId: phone }],
-    });
-    expect(second.status).toBe("success");
-
-    expect(await purchases().list({ status: PurchaseStatus.OPEN })).toEqual({
-      status: "success",
-      result: [],
-    });
-    expect(await balances()).toEqual({ expense: 13000n, creditor: 0n, bank: -13000n });
-  });
-
-  test("voids a purchase and reverses its booking", async () => {
-    const created = await purchases().create({ ...restaurant, expenseAccountId });
-    const purchaseId = created.status === "success" ? created.result.purchase.id : "";
-
-    expect(await purchases().void({ purchaseId })).toMatchObject({
-      status: "success",
-      result: { status: PurchaseStatus.VOID },
-    });
-    expect(await balances()).toEqual({ expense: 0n, clearing: 0n });
-  });
-
-  test("adds, gives back and removes a file", async () => {
-    const created = await purchases().create({ ...restaurant, expenseAccountId });
-    const purchaseId = created.status === "success" ? created.result.purchase.id : "";
-
-    const attached = await purchases().attachFile({
-      purchaseId,
-      file: { fileName: "bill.pdf", contentType: "application/pdf", content: PDF },
-    });
-    const fileId = attached.status === "success" ? attached.result.id : "";
-    expect([...storage.files.keys()]).toEqual([
-      `receipts/${organizationId}/purchases/${purchaseId}/${fileId}.pdf`,
-    ]);
-
-    const read = await purchases().readFile({ purchaseId, fileId });
-    expect(read.status === "success" && (await new Response(read.result.stream).text())).toBe(
-      "%PDF-1.7 a receipt",
-    );
-
-    expect((await purchases().removeFile({ purchaseId, fileId })).status).toBe("success");
-    expect(storage.files.size).toBe(0);
-  });
-
-  describe("refuses", () => {
-    beforeEach(() => {
-      spyOn(console, "error").mockImplementation(() => {});
-    });
-
-    const purchase = async (values: Record<string, unknown> = {}): Promise<string> => {
-      const created = await purchases().create({ ...restaurant, expenseAccountId, ...values });
-      return created.status === "success" ? created.result.purchase.id : "";
-    };
-
-    test("a movement which pays more than the purchase, e.g. with a tip", async () => {
-      const purchaseId = await purchase();
-
-      const result = await settle(await movement({ amount: -10000n })).settle({
-        purchases: [{ purchaseId }],
+        file: {
+          fileName: "bill.pdf",
+          contentType: "application/pdf",
+          content: PDF,
+        },
       });
 
       expect(result).toMatchObject({
-        status: "error",
-        err: {
-          message: expect.stringContaining("The movement pays 10000, the purchases take 9000"),
+        status: "success",
+        result: {
+          purchase: {
+            status: PurchaseStatus.OPEN,
+            clearingAccountId,
+            paid: true,
+          },
+          settled: 0n,
+          remaining: 9000n,
+          files: [{ fileName: "bill.pdf", size: 18 }],
         },
       });
       expect(await balances()).toEqual({ expense: 9000n, clearing: -9000n });
     });
 
-    test("an invoice to pay and an expense already paid in one movement", async () => {
-      const paid = await purchase();
-      const invoice = await purchase({ paid: false, amount: 1000n });
-
-      const result = await settle(await movement({ amount: -10000n })).settle({
-        purchases: [{ purchaseId: paid }, { purchaseId: invoice }],
+    test("keeps the file on the journal entry of the purchase", async () => {
+      const result = await purchases().create({
+        ...restaurant,
+        expenseAccountId,
+        file: {
+          fileName: "bill.pdf",
+          contentType: "application/pdf",
+          content: PDF,
+        },
       });
+      if (result.status === "error") throw result.err;
+      const { purchase, files: attached } = result.result;
 
-      expect(result.status).toBe("error");
+      expect(await files(purchase.journalEntryId).list()).toMatchObject({
+        status: "success",
+        result: [{ id: attached[0]?.id, journalEntryId: purchase.journalEntryId }],
+      });
+      expect([...storage.files.keys()]).toEqual([
+        `receipts/${organizationId}/${purchase.journalEntryId}/${attached[0]?.id}.pdf`,
+      ]);
     });
 
-    test("money which came in, a settled purchase and another currency", async () => {
-      const purchaseId = await purchase();
+    test("books an invoice to pay against the creditor account", async () => {
+      await purchases().create({
+        supplier: "Swisscom",
+        issuedOn: day("2026-11-01"),
+        dueOn: day("2026-11-30"),
+        amount: 12000n,
+        currency: "CHF",
+        expenseAccountId,
+      });
 
+      expect(await balances()).toEqual({ expense: 12000n, creditor: -12000n });
+    });
+
+    test("books a purchase in another currency at its exchange rate", async () => {
+      await create({ currency: "EUR", exchangeRate: 0.95, amount: 10000n });
+
+      expect(await balances()).toEqual({ expense: 9500n, clearing: -9500n });
+    });
+
+    test("needs the exchange rate of another currency, and none for the base currency", async () => {
       expect(
-        (await settle(await movement({ amount: 9000n })).settle({ purchases: [{ purchaseId }] }))
-          .status,
-      ).toBe("error");
-
+        await purchases().create({
+          ...restaurant,
+          expenseAccountId,
+          currency: "EUR",
+        }),
+      ).toMatchObject({
+        status: "error",
+        err: { message: "A purchase in EUR needs its exchange rate to CHF" },
+      });
       expect(
         (
-          await settle(await movement({ currency: "EUR" })).settle({
-            purchases: [{ purchaseId }],
+          await purchases().create({
+            ...restaurant,
+            expenseAccountId,
             exchangeRate: 0.95,
           })
         ).status,
       ).toBe("error");
-
-      await settle(await movement()).settle({ purchases: [{ purchaseId }] });
-      expect((await settle(await movement()).settle({ purchases: [{ purchaseId }] })).status).toBe(
-        "error",
-      );
-      expect((await purchases().void({ purchaseId })).status).toBe("error");
     });
 
-    test("a paid expense without its clearing account, with what to do", async () => {
+    test("a paid expense without its clearing account says what to do", async () => {
       await db
         .delete(systemAccounts)
         .where(
@@ -396,12 +364,628 @@ describe("billing/services/purchases", () => {
 
       expect(await purchases().create({ ...restaurant, expenseAccountId })).toMatchObject({
         status: "error",
-        err: { message: expect.stringContaining("Set the system account expense_clearing") },
+        err: {
+          message: expect.stringContaining("Set the system account expense_clearing"),
+        },
+      });
+    });
+  });
+
+  describe("paying", () => {
+    test("settles the expense with its card or bank movement, without booking it again", async () => {
+      const { id: purchaseId } = await create();
+      const movementId = await movement();
+
+      expect(await purchases().matchPurchases({ movementId })).toMatchObject({
+        status: "success",
+        result: [
+          {
+            purchase: { id: purchaseId },
+            reasons: ["amount", "date"],
+            certain: true,
+          },
+        ],
+      });
+      expect(await purchases().matchMovements({ purchaseId })).toMatchObject({
+        status: "success",
+        result: [
+          {
+            movement: { id: movementId },
+            reasons: ["amount", "date"],
+            certain: true,
+          },
+        ],
+      });
+
+      expect(await pay(movementId, { purchases: [{ purchaseId }] })).toMatchObject({
+        status: "success",
+        result: { status: BankMovementStatus.RECONCILED },
+      });
+
+      expect(await purchases().get({ purchaseId })).toMatchObject({
+        status: "success",
+        result: {
+          purchase: { status: PurchaseStatus.SETTLED },
+          settled: 9000n,
+          remaining: 0n,
+        },
+      });
+      // The expense once, the clearing account empty, the money gone from the bank.
+      expect(await balances()).toEqual({
+        expense: 9000n,
+        clearing: 0n,
+        bank: -9000n,
+      });
+      expect(await purchases().matchMovements({ purchaseId })).toEqual({
+        status: "success",
+        result: [],
       });
     });
 
+    test("pays an invoice in two movements and two invoices with one", async () => {
+      const invoice = async (supplier: string, amount: bigint, paymentReference?: string) =>
+        (
+          await create({
+            supplier,
+            paid: false,
+            issuedOn: day("2026-11-01"),
+            dueOn: day("2026-11-30"),
+            amount,
+            paymentReference,
+          })
+        ).id;
+
+      const rent = await invoice("Landlord", 10000n);
+      const first = await pay(await movement({ amount: -4000n }), {
+        purchases: [{ purchaseId: rent, amount: 4000n }],
+      });
+      expect(first.status).toBe("success");
+      expect(await purchases().get({ purchaseId: rent })).toMatchObject({
+        result: { purchase: { status: PurchaseStatus.OPEN }, remaining: 6000n },
+      });
+
+      const phone = await invoice("Swisscom", 3000n, "RF18 5390 0754 7034");
+      const collective = await movement({
+        amount: -9000n,
+        creditorReference: "RF18539007547034",
+      });
+
+      expect(await purchases().matchPurchases({ movementId: collective })).toMatchObject({
+        result: [
+          {
+            purchase: { id: phone },
+            reasons: ["reference", "date"],
+            certain: false,
+          },
+        ],
+      });
+
+      const second = await pay(collective, {
+        purchases: [{ purchaseId: rent }, { purchaseId: phone }],
+      });
+      expect(second.status).toBe("success");
+
+      expect(await purchases().list({ status: PurchaseStatus.OPEN })).toEqual({
+        status: "success",
+        result: [],
+      });
+      expect(await balances()).toEqual({
+        expense: 13000n,
+        creditor: 0n,
+        bank: -13000n,
+      });
+    });
+
+    test("pays an invoice and a paid expense, on two clearing accounts, with one movement", async () => {
+      const paid = await create();
+      const invoice = await create({ paid: false, amount: 1000n });
+
+      const result = await pay(await movement({ amount: -10000n }), {
+        purchases: [{ purchaseId: paid.id }, { purchaseId: invoice.id }],
+      });
+
+      expect(result.status).toBe("success");
+      expect(await balances()).toEqual({
+        expense: 10000n,
+        clearing: 0n,
+        creditor: 0n,
+        bank: -10000n,
+      });
+    });
+
+    test("proposes the supplier around the date when the amount differs, e.g. with a tip", async () => {
+      const { id: purchaseId } = await create();
+      const movementId = await movement({
+        amount: -10000n,
+        description: "KRONENHALLE ZH",
+      });
+
+      expect(await purchases().matchPurchases({ movementId })).toMatchObject({
+        result: [
+          {
+            purchase: { id: purchaseId },
+            reasons: ["date", "supplier"],
+            certain: false,
+          },
+        ],
+      });
+    });
+  });
+
+  describe("differences", () => {
+    beforeEach(() => {
+      spyOn(console, "error").mockImplementation(() => {});
+    });
+
+    test("a movement which pays more asks what the difference is", async () => {
+      const { id: purchaseId } = await create();
+
+      expect(
+        await pay(await movement({ amount: -10000n }), {
+          purchases: [{ purchaseId }],
+        }),
+      ).toMatchObject({
+        status: "error",
+        err: {
+          message:
+            "The movement pays 10000, the purchases take 9000. Correct the amount of the purchase, pay only a part of it, or give the account of the difference",
+        },
+      });
+      expect(await balances()).toEqual({ expense: 9000n, clearing: -9000n });
+    });
+
+    test("books a tip on the account of the difference", async () => {
+      const { id: purchaseId } = await create();
+
+      const result = await pay(await movement({ amount: -10000n }), {
+        purchases: [{ purchaseId }],
+        differenceAccountId: tipAccountId,
+      });
+
+      expect(result.status).toBe("success");
+      expect(await purchases().get({ purchaseId })).toMatchObject({
+        result: { purchase: { status: PurchaseStatus.SETTLED }, remaining: 0n },
+      });
+      expect(await balances()).toEqual({
+        expense: 9000n,
+        clearing: 0n,
+        tip: 1000n,
+        bank: -10000n,
+      });
+    });
+
+    test("books a discount, paid less than the invoice, as a credit on the account of the difference", async () => {
+      const { id: purchaseId } = await create({ paid: false, amount: 10000n });
+
+      const result = await pay(await movement({ amount: -9800n }), {
+        purchases: [{ purchaseId }],
+        differenceAccountId: tipAccountId,
+      });
+
+      expect(result.status).toBe("success");
+      expect(await balances()).toEqual({
+        expense: 10000n,
+        creditor: 0n,
+        tip: -200n,
+        bank: -9800n,
+      });
+    });
+
+    test("corrects the purchase instead: its amount, and its booking with it", async () => {
+      const purchase = await create();
+      const entry = await db.transaction((tx) =>
+        getJournalEntry({ tx, journalId: purchase.journalEntryId }),
+      );
+
+      const updated = await purchases().update({
+        purchaseId: purchase.id,
+        values: { amount: 10000n, description: "With the tip" },
+      });
+
+      expect(updated).toMatchObject({
+        status: "success",
+        result: {
+          purchase: { amount: 10000n, journalEntryId: purchase.journalEntryId },
+          remaining: 10000n,
+        },
+      });
+      // The same entry, corrected: no reversal in the journal.
+      expect(
+        await db.transaction((tx) => getJournalEntry({ tx, journalId: purchase.journalEntryId })),
+      ).toMatchObject({ number: entry.number, version: entry.version + 1 });
+      expect(await balances()).toEqual({ expense: 10000n, clearing: -10000n });
+
+      expect(
+        (
+          await pay(await movement({ amount: -10000n }), {
+            purchases: [{ purchaseId: purchase.id }],
+          })
+        ).status,
+      ).toBe("success");
+      expect(await balances()).toEqual({
+        expense: 10000n,
+        clearing: 0n,
+        bank: -10000n,
+      });
+    });
+  });
+
+  describe("across currencies", () => {
+    const eur = { currency: "EUR", exchangeRate: 0.95, amount: 10000n };
+
+    test("a purchase in EUR paid with a CHF card leaves an exchange loss", async () => {
+      const { id: purchaseId } = await create(eur);
+      const movementId = await movement({ amount: -9620n });
+
+      // 95.00 at the rate of the purchase, 96.20 paid: about the same.
+      expect(await purchases().matchPurchases({ movementId })).toMatchObject({
+        result: [
+          {
+            purchase: { id: purchaseId },
+            reasons: ["amount", "date"],
+            certain: false,
+          },
+        ],
+      });
+
+      expect((await pay(movementId, { purchases: [{ purchaseId }] })).status).toBe("success");
+
+      expect(await purchases().get({ purchaseId })).toMatchObject({
+        result: {
+          purchase: { status: PurchaseStatus.SETTLED },
+          settled: 10000n,
+          remaining: 0n,
+        },
+      });
+      expect(await balances()).toEqual({
+        expense: 9500n,
+        clearing: 0n,
+        bank: -9620n,
+        loss: 120n,
+      });
+    });
+
+    test("and an exchange gain when the bank took less", async () => {
+      const { id: purchaseId } = await create(eur);
+
+      expect(
+        (
+          await pay(await movement({ amount: -9400n }), {
+            purchases: [{ purchaseId }],
+          })
+        ).status,
+      ).toBe("success");
+      expect(await balances()).toEqual({
+        expense: 9500n,
+        clearing: 0n,
+        bank: -9400n,
+        gain: -100n,
+      });
+    });
+
+    test("the account of the difference takes it instead, e.g. with the fee of the card", async () => {
+      const { id: purchaseId } = await create(eur);
+
+      expect(
+        (
+          await pay(await movement({ amount: -9620n }), {
+            purchases: [{ purchaseId }],
+            differenceAccountId: tipAccountId,
+          })
+        ).status,
+      ).toBe("success");
+      expect(await balances()).toEqual({
+        expense: 9500n,
+        clearing: 0n,
+        bank: -9620n,
+        tip: 120n,
+      });
+    });
+
+    test("a part of a purchase in EUR paid in CHF", async () => {
+      const { id: purchaseId } = await create(eur);
+
+      expect(
+        (
+          await pay(await movement({ amount: -4800n }), {
+            purchases: [{ purchaseId, amount: 5000n }],
+          })
+        ).status,
+      ).toBe("success");
+      expect(await purchases().get({ purchaseId })).toMatchObject({
+        result: {
+          purchase: { status: PurchaseStatus.OPEN },
+          settled: 5000n,
+          remaining: 5000n,
+        },
+      });
+      expect(await balances()).toEqual({
+        expense: 9500n,
+        clearing: -4750n,
+        bank: -4800n,
+        loss: 50n,
+      });
+    });
+
+    test("a purchase in EUR paid from a EUR account, at its own rate unless told otherwise", async () => {
+      const first = await create(eur);
+      expect(
+        (
+          await pay(await movement({ amount: -10000n, currency: "EUR" }), {
+            purchases: [{ purchaseId: first.id }],
+          })
+        ).status,
+      ).toBe("success");
+      expect(await balances()).toEqual({
+        expense: 9500n,
+        clearing: 0n,
+        bank: -9500n,
+      });
+
+      const second = await create(eur);
+      expect(
+        (
+          await pay(await movement({ amount: -10000n, currency: "EUR" }), {
+            purchases: [{ purchaseId: second.id }],
+            exchangeRate: 0.97,
+          })
+        ).status,
+      ).toBe("success");
+      expect(await balances()).toEqual({
+        expense: 19000n,
+        clearing: 0n,
+        bank: -19200n,
+        loss: 200n,
+      });
+    });
+
+    test("a purchase in CHF paid from a EUR account needs the rate of the payment", async () => {
+      spyOn(console, "error").mockImplementation(() => {});
+      const { id: purchaseId } = await create();
+      const movementId = await movement({ amount: -9500n, currency: "EUR" });
+
+      expect((await pay(movementId, { purchases: [{ purchaseId }] })).status).toBe("error");
+      expect(
+        (
+          await pay(movementId, {
+            purchases: [{ purchaseId }],
+            exchangeRate: 0.95,
+          })
+        ).status,
+      ).toBe("success");
+      // 95.00 EUR at 0.95 are 90.25 CHF, 0.25 more than the purchase.
+      expect(await balances()).toEqual({
+        expense: 9000n,
+        clearing: 0n,
+        bank: -9025n,
+        loss: 25n,
+      });
+    });
+  });
+
+  describe("correcting", () => {
+    beforeEach(() => {
+      spyOn(console, "error").mockImplementation(() => {});
+    });
+
+    test("moves a purchase to another day, account and kind", async () => {
+      const purchase = await create();
+
+      const updated = await purchases().update({
+        purchaseId: purchase.id,
+        values: {
+          issuedOn: day("2026-11-04"),
+          expenseAccountId: tipAccountId,
+          paid: false,
+          dueOn: day("2026-12-04"),
+        },
+      });
+
+      expect(updated).toMatchObject({
+        status: "success",
+        result: {
+          purchase: { paid: false, clearingAccountId: creditorAccountId },
+        },
+      });
+      expect(await balances()).toEqual({ tip: 9000n, creditor: -9000n });
+      expect(
+        await db.transaction((tx) => getJournalEntry({ tx, journalId: purchase.journalEntryId })),
+      ).toMatchObject({ validOn: day("2026-11-04") });
+    });
+
+    test("changes its currency while nothing is paid, and needs the new rate", async () => {
+      const purchase = await create();
+
+      expect(
+        (
+          await purchases().update({
+            purchaseId: purchase.id,
+            values: { currency: "EUR" },
+          })
+        ).status,
+      ).toBe("error");
+      expect(
+        (
+          await purchases().update({
+            purchaseId: purchase.id,
+            values: { currency: "EUR", exchangeRate: 0.95 },
+          })
+        ).status,
+      ).toBe("success");
+      expect(await balances()).toEqual({ expense: 8550n, clearing: -8550n });
+    });
+
+    test("once a movement has paid a part, keeps what was paid as it was booked", async () => {
+      const purchase = await create({ paid: false, amount: 10000n });
+      await pay(await movement({ amount: -4000n }), {
+        purchases: [{ purchaseId: purchase.id, amount: 4000n }],
+      });
+      const update = (values: Record<string, unknown>) =>
+        purchases().update({ purchaseId: purchase.id, values });
+
+      expect((await update({ amount: 3000n })).status).toBe("error");
+      expect((await update({ currency: "EUR", exchangeRate: 0.95 })).status).toBe("error");
+      expect((await update({ paid: true })).status).toBe("error");
+
+      // Lowered to what was paid, it is settled. Raised again, a rest is due.
+      expect(await update({ amount: 4000n })).toMatchObject({
+        result: { purchase: { status: PurchaseStatus.SETTLED }, remaining: 0n },
+      });
+      expect(await update({ amount: 5000n, supplier: "Landlord" })).toMatchObject({
+        result: {
+          purchase: { status: PurchaseStatus.OPEN, supplier: "Landlord" },
+          remaining: 1000n,
+        },
+      });
+      expect(await balances()).toEqual({
+        expense: 5000n,
+        creditor: -1000n,
+        bank: -4000n,
+      });
+    });
+
+    test("the journal refuses to edit the booking of a purchase directly", async () => {
+      const purchase = await create();
+      const { entry, entryPostings } = await db.transaction(async (tx) => ({
+        entry: await getJournalEntry({
+          tx,
+          journalId: purchase.journalEntryId,
+        }),
+        entryPostings: await listPostings({
+          tx,
+          journalId: purchase.journalEntryId,
+        }),
+      }));
+
+      const result = await UpdateJournalService.create({
+        db,
+        userId: TEST_USER_ID,
+        journalId: purchase.journalEntryId,
+      }).update({
+        values: {
+          entry: {
+            validOn: entry.validOn,
+            reference: entry.reference,
+            version: entry.version,
+          },
+          postings: entryPostings.map(({ id, version, debit, credit, ...rest }) => ({
+            ...rest,
+            id,
+            version,
+            debit: debit > 0n ? 5000n : 0n,
+            credit: credit > 0n ? 5000n : 0n,
+          })),
+        },
+      });
+
+      expect(result).toMatchObject({
+        status: "error",
+        err: {
+          message: expect.stringContaining("correct or void the purchase instead"),
+        },
+      });
+
+      const store = DbJournal.create({ db, userId: TEST_USER_ID });
+      expect((await store.delete({ pKey: purchase.journalEntryId })).status).toBe("error");
+      expect(await balances()).toEqual({ expense: 9000n, clearing: -9000n });
+    });
+
+    test("and so does the database, whatever writes to it", async () => {
+      const purchase = await create();
+      const table = DbSchema.Billing.Purchases.PurchasesSchema;
+
+      await expect(
+        db.transaction((tx) =>
+          tx
+            .update(postings)
+            .set({ currency: "EUR", exchangeRate: 1.5 })
+            .where(eq(postings.journalEntryId, purchase.journalEntryId)),
+        ),
+      ).rejects.toThrow();
+      await expect(
+        db.transaction((tx) =>
+          tx.update(table).set({ amount: 1n }).where(eq(table.id, purchase.id)),
+        ),
+      ).rejects.toThrow();
+      expect(await balances()).toEqual({ expense: 9000n, clearing: -9000n });
+    });
+  });
+
+  describe("voiding", () => {
+    beforeEach(() => {
+      spyOn(console, "error").mockImplementation(() => {});
+    });
+
+    test("reverses the booking and keeps its files", async () => {
+      const result = await purchases().create({
+        ...restaurant,
+        expenseAccountId,
+        file: {
+          fileName: "bill.pdf",
+          contentType: "application/pdf",
+          content: PDF,
+        },
+      });
+      const purchaseId = result.status === "success" ? result.result.purchase.id : "";
+
+      expect(await purchases().void({ purchaseId })).toMatchObject({
+        status: "success",
+        result: {
+          purchase: { status: PurchaseStatus.VOID },
+          files: [{ fileName: "bill.pdf" }],
+        },
+      });
+      expect(await balances()).toEqual({ expense: 0n, clearing: 0n });
+      expect((await purchases().update({ purchaseId, values: { amount: 1n } })).status).toBe(
+        "error",
+      );
+      expect((await purchases().void({ purchaseId })).status).toBe("error");
+    });
+
+    test("not once a movement has paid it", async () => {
+      const { id: purchaseId } = await create();
+      await pay(await movement(), { purchases: [{ purchaseId }] });
+
+      expect((await purchases().void({ purchaseId })).status).toBe("error");
+    });
+  });
+
+  describe("refuses", () => {
+    beforeEach(() => {
+      spyOn(console, "error").mockImplementation(() => {});
+    });
+
+    test("money which came in, a purchase twice and a settled purchase", async () => {
+      const { id: purchaseId } = await create();
+
+      expect(
+        (
+          await pay(await movement({ amount: 9000n }), {
+            purchases: [{ purchaseId }],
+          })
+        ).status,
+      ).toBe("error");
+      expect(
+        (
+          await pay(await movement(), {
+            purchases: [{ purchaseId }, { purchaseId }],
+          })
+        ).status,
+      ).toBe("error");
+      expect(
+        (
+          await pay(await movement(), {
+            purchases: [{ purchaseId, amount: 9001n }],
+          })
+        ).status,
+      ).toBe("error");
+
+      await pay(await movement(), { purchases: [{ purchaseId }] });
+      expect((await pay(await movement(), { purchases: [{ purchaseId }] })).status).toBe("error");
+    });
+
     test("the purchase of another organization", async () => {
-      const purchaseId = await purchase();
+      const { id: purchaseId } = await create();
       const otherOrganizationId = await createOrganization(db, TEST_USER_ID);
 
       const other = PurchasesService.create({
@@ -413,6 +997,8 @@ describe("billing/services/purchases", () => {
 
       expect((await other.get({ purchaseId })).status).toBe("error");
       expect((await other.void({ purchaseId })).status).toBe("error");
+      expect((await other.update({ purchaseId, values: { amount: 1n } })).status).toBe("error");
+      expect((await other.matchMovements({ purchaseId })).status).toBe("error");
     });
   });
 });

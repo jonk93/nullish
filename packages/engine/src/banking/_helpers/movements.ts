@@ -74,8 +74,21 @@ export const buildMovementsWhere = ({
   documents,
 }: FilterMovements): Option<SQL> => {
   const movements = DbSchema.Banking.Movements.MovementsSchema;
-  const movementDocuments = DbSchema.Banking.MovementDocuments.MovementDocumentsSchema;
-  const hasDocument = sql`EXISTS (SELECT 1 FROM ${movementDocuments} WHERE ${movementDocuments.movementId} = ${movements.id})`;
+  const files = DbSchema.Ledger.JournalFiles.JournalEntryFilesSchema;
+  const movementEntries = DbSchema.Banking.MovementJournal.MovementJournalEntriesSchema;
+  const { PurchasesSchema: purchases, PurchaseSettlementsSchema: settlements } =
+    DbSchema.Billing.Purchases;
+  // A file on the entry which books the movement, or on a purchase the movement pays.
+  const hasDocument = sql`(EXISTS (
+    SELECT 1 FROM ${files}
+    JOIN ${movementEntries} ON ${movementEntries.journalEntryId} = ${files.journalEntryId}
+    WHERE ${movementEntries.movementId} = ${movements.id}
+  ) OR EXISTS (
+    SELECT 1 FROM ${files}
+    JOIN ${purchases} ON ${purchases.journalEntryId} = ${files.journalEntryId}
+    JOIN ${settlements} ON ${settlements.purchaseId} = ${purchases.id}
+    WHERE ${settlements.movementId} = ${movements.id}
+  ))`;
 
   return and(
     nonNullish(status) ? eq(movements.status, status) : undefined,

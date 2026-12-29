@@ -28,6 +28,6 @@ export * from "./constants/memberships";
 export * from "./constants/contacts";
 export * from "./constants/notifications";
 export * from "./constants/wallets";
-export * from "./constants/movement-documents";
+export * from "./constants/attachments";
 export * from "./constants/cards";
 export * from "./constants/purchases";

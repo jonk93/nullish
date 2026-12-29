@@ -2,7 +2,6 @@ import * as z from "zod";
 import { RecordsSchema } from "../../records";
 import { refineExchangeRate } from "../../db/_refine";
 import { CURRENCY_VALUE_PRECISION } from "../../db/constants/currencies";
-import { MOVEMENT_DOCUMENT_MAX_SIZE } from "../../db/constants/movement-documents";
 import {
   CARD_IMPORT_MAX_CSV_LENGTH,
   CARD_IMPORT_MAX_TRANSACTIONS,
@@ -109,20 +108,6 @@ export const ImportCardTransactionsResultSchema = z.strictObject({
   closingBalance: SelectMovementsShape.amount,
 });
 
-const SelectMovementDocumentsShape =
-  RecordsSchema.Banking.MovementDocumentsSchema.SelectMovementDocumentsSchema.shape;
-
-export const AttachMovementDocumentArgsSchema = z.strictObject({
-  fileName: SelectMovementDocumentsShape.fileName,
-  contentType: SelectMovementDocumentsShape.contentType,
-  content: z
-    .string()
-    .min(1)
-    .max(4 * Math.ceil(MOVEMENT_DOCUMENT_MAX_SIZE / 3), "A receipt is at most 5 MB")
-    .pipe(z.base64())
-    .describe("The file, encoded in base64"),
-});
-
 export const PreviewStatementsArgsSchema = ImportStatementsArgsSchema;
 
 const SelectStatementsSchema = RecordsSchema.Banking.StatementsSchema.SelectStatementsSchema;
@@ -193,8 +178,33 @@ export const ReconcileMovementWithPayslipArgsSchema = z.strictObject({
   payslipId: RecordsSchema.Payroll.PayslipsSchema.SelectPayslipsSchema.shape.id,
 });
 
+const SelectPurchasesShape = RecordsSchema.Billing.PurchasesSchema.SelectPurchasesSchema.shape;
+
+// The movement pays purchases: supplier invoices, or expenses entered before their payment.
+export const ReconcileMovementWithPurchasesArgsSchema = z.strictObject({
+  type: z.literal("purchases"),
+  exchangeRate: MovementExchangeRateSchema,
+  purchases: z
+    .array(
+      z.strictObject({
+        purchaseId: SelectPurchasesShape.id,
+        // The part of the purchase this movement pays, in the currency of the purchase. By
+        // default what remains due.
+        amount: SelectPurchasesShape.amount.optional(),
+      }),
+    )
+    .min(1)
+    .max(100),
+  differenceAccountId: RecordsSchema.Ledger.AccountsSchema.SelectAccountsSchema.shape.id
+    .optional()
+    .describe(
+      "The account which takes what the movement pays more or less than the purchases: a tip, a fee, a discount, a rounding. Between two currencies the difference is an exchange gain or loss, booked on the system accounts for it unless this account is given",
+    ),
+});
+
 export const ReconcileMovementArgsSchema = z.discriminatedUnion("type", [
   ReconcileMovementWithInvoiceArgsSchema,
   ReconcileMovementWithAccountArgsSchema,
   ReconcileMovementWithPayslipArgsSchema,
+  ReconcileMovementWithPurchasesArgsSchema,
 ]);

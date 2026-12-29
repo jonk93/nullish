@@ -5,6 +5,7 @@ import { MovementService, type MovementServiceArgs } from "./_movement";
 import { ReconcileAccountService } from "./_account.reconcile";
 import { EngineError } from "../../errors";
 import { ReconcileInvoiceService } from "../../billing/services/invoices/invoice.reconcile";
+import { ReconcilePurchasesService } from "../../billing/services/purchases/purchase.reconcile";
 import { ReconcilePayslipService } from "../../payroll/services/payslip.reconcile";
 
 type Movement = Records["Banking"]["Movements"]["Select"];
@@ -13,6 +14,7 @@ type ReconcileMovementArgs = Services["Banking"]["ReconcileMovement"]["Args"];
 type ReconcileWithInvoiceArgs = Extract<ReconcileMovementArgs, { type: "invoice" }>;
 type ReconcileWithAccountArgs = Extract<ReconcileMovementArgs, { type: "account" }>;
 type ReconcileWithPayslipArgs = Extract<ReconcileMovementArgs, { type: "payslip" }>;
+type ReconcileWithPurchasesArgs = Extract<ReconcileMovementArgs, { type: "purchases" }>;
 
 class MovementReconcileUnsupportedTypeError extends EngineError {}
 
@@ -45,6 +47,8 @@ export class ReconcileMovementService extends MovementService {
         return await this.#reconcileWithAccount(data);
       case "payslip":
         return await this.#reconcileWithPayslip(data);
+      case "purchases":
+        return await this.#reconcileWithPurchases(data);
       default:
         return {
           status: "error",
@@ -79,6 +83,13 @@ export class ReconcileMovementService extends MovementService {
     }).reconcile({
       movementId,
     });
+  }
+
+  async #reconcileWithPurchases({
+    type: _type,
+    ...args
+  }: ReconcileWithPurchasesArgs): Promise<Result<Movement>> {
+    return await ReconcilePurchasesService.create(this.#args).reconcile(args);
   }
 
   async #reconcileWithAccount(

@@ -14,10 +14,10 @@ import * as ClientBillingSchema from "./schemas/billing/client-billing";
 import * as InvoicesSchema from "./schemas/billing/invoices";
 import * as InvoiceJournalSchema from "./schemas/billing/invoice-journal";
 import * as PurchasesSchema from "./schemas/billing/purchases";
+import * as JournalFilesSchema from "./schemas/ledger/journal-files";
 import * as StatementsSchema from "./schemas/banking/statements";
 import * as MovementsSchema from "./schemas/banking/movements";
 import * as MovementJournalSchema from "./schemas/banking/movement-journal";
-import * as MovementDocumentsSchema from "./schemas/banking/movement-documents";
 import * as EmployeesSchema from "./schemas/payroll/employees";
 import * as EmployeeBankRelationsSchema from "./schemas/payroll/bank";
 import * as EmploymentsSchema from "./schemas/payroll/employments";
@@ -85,6 +85,7 @@ const DbSchema = {
     Contacts: OrganizationContactsSchema,
   },
   Ledger: {
+    JournalFiles: JournalFilesSchema,
     Periods: PeriodsSchema,
     Accounts: AccountsSchema,
     SystemAccounts: SystemAccountsSchema,
@@ -103,7 +104,6 @@ const DbSchema = {
     Statements: StatementsSchema,
     Movements: MovementsSchema,
     MovementJournal: MovementJournalSchema,
-    MovementDocuments: MovementDocumentsSchema,
   },
   Payroll: {
     Employees: EmployeesSchema,

@@ -1227,6 +1227,34 @@ interface Api {
       >;
     };
   };
+  JournalFiles: {
+    Client: {
+      JournalFile: z.infer<typeof ApiSchema.JournalFiles.JournalFileSchema>;
+      GetJournalFilesResponse: z.infer<typeof ApiSchema.JournalFiles.GetJournalFilesResponseSchema>;
+      AttachJournalFileBody: z.infer<typeof ApiSchema.JournalFiles.AttachJournalFileRequestSchema>;
+      JournalFileResponse: z.infer<typeof ApiSchema.JournalFiles.JournalFileResponseSchema>;
+    };
+  };
+  Purchases: {
+    Client: {
+      Purchase: z.infer<typeof ApiSchema.Purchases.PurchaseSchema>;
+      PurchaseSummary: z.infer<typeof ApiSchema.Purchases.PurchaseSummarySchema>;
+      PurchaseSettlement: z.infer<typeof ApiSchema.Purchases.PurchaseSettlementSchema>;
+      PurchaseMatch: z.infer<typeof ApiSchema.Purchases.PurchaseMatchSchema>;
+      MovementMatch: z.infer<typeof ApiSchema.Purchases.MovementMatchSchema>;
+      GetPurchasesFilters: z.infer<typeof ApiSchema.Purchases.GetPurchasesFiltersSchema>;
+      GetPurchasesResponse: z.infer<typeof ApiSchema.Purchases.GetPurchasesResponseSchema>;
+      PurchaseResponse: z.infer<typeof ApiSchema.Purchases.PurchaseResponseSchema>;
+      CreatePurchaseBody: z.infer<typeof ApiSchema.Purchases.CreatePurchaseRequestSchema>;
+      UpdatePurchaseBody: z.infer<typeof ApiSchema.Purchases.UpdatePurchaseRequestSchema>;
+      GetPurchaseMatchesResponse: z.infer<
+        typeof ApiSchema.Purchases.GetPurchaseMatchesResponseSchema
+      >;
+      GetMovementMatchesResponse: z.infer<
+        typeof ApiSchema.Purchases.GetMovementMatchesResponseSchema
+      >;
+    };
+  };
   JournalSummaries: {
     Server: {
       GetJournalSummariesResponse: z.input<
@@ -1263,18 +1291,6 @@ interface Api {
         typeof ApiSchema.BankMovements.GetBankMovementsFiltersQuerySchema
       >;
       BankMovement: z.infer<typeof ApiSchema.BankMovements.BankMovementSchema>;
-      BankMovementDocument: z.infer<
-        typeof ApiSchema.BankMovementsDocuments.BankMovementDocumentSchema
-      >;
-      GetBankMovementDocumentsResponse: z.infer<
-        typeof ApiSchema.BankMovementsDocuments.GetBankMovementDocumentsResponseSchema
-      >;
-      AttachBankMovementDocumentBody: z.infer<
-        typeof ApiSchema.BankMovementsDocuments.AttachBankMovementDocumentRequestSchema
-      >;
-      BankMovementDocumentResponse: z.infer<
-        typeof ApiSchema.BankMovementsDocuments.BankMovementDocumentResponseSchema
-      >;
       GetBankMovementsResponse: z.infer<
         typeof ApiSchema.BankMovements.GetBankMovementsResponseSchema
       >;

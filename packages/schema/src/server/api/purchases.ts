@@ -3,6 +3,8 @@ import { BigIntCodec, DateCodec } from "@usenullish/nullish-common";
 import { RecordsSchema } from "../../records";
 import { ServicesSchema } from "../../services";
 import { withAuditFieldsCodecs } from "./_audit";
+import { BankMovementSchema } from "./bank-movements";
+import { JournalFileSchema } from "./journal+files";
 
 const Records = RecordsSchema.Billing.PurchasesSchema;
 const Services = ServicesSchema.PurchasesSchema;
@@ -15,8 +17,6 @@ export const PurchaseSchema = withAuditFieldsCodecs(Records.SelectPurchasesSchem
   amount: Amount,
 });
 
-export const PurchaseFileSchema = withAuditFieldsCodecs(Records.SelectPurchaseFilesSchema);
-
 export const PurchaseSettlementSchema = withAuditFieldsCodecs(
   Records.SelectPurchaseSettlementsSchema,
 ).extend({ amount: Amount });
@@ -25,7 +25,7 @@ export const PurchaseSummarySchema = z.strictObject({
   purchase: PurchaseSchema,
   settled: Amount,
   remaining: Amount,
-  files: z.array(PurchaseFileSchema),
+  files: z.array(JournalFileSchema),
   settlements: z.array(PurchaseSettlementSchema),
 });
 
@@ -35,35 +35,46 @@ export const CreatePurchaseRequestSchema = Services.CreatePurchaseArgsSchema.ext
   amount: Amount,
 });
 
-export const ListPurchasesRequestSchema = Services.ListPurchasesArgsSchema;
-
-export const ListPurchasesResponseSchema = z.strictObject({ data: z.array(PurchaseSummarySchema) });
-
-export const PurchaseResponseSchema = z.strictObject({ purchase: PurchaseSchema });
-
-export const PurchaseFileRequestSchema = Services.PurchaseFileArgsSchema;
-
-export const PurchaseFileResponseSchema = z.strictObject({ file: PurchaseFileSchema });
-
-export const PurchaseFileContentResponseSchema = PurchaseFileResponseSchema.extend({
-  content: z.base64().describe("The file, encoded in base64"),
+export const UpdatePurchaseRequestSchema = Services.UpdatePurchaseArgsSchema.extend({
+  issuedOn: DateCodec.optional(),
+  dueOn: DateCodec.nullable().optional(),
+  amount: Amount.optional(),
 });
 
-export const PurchaseMatchesResponseSchema = z.strictObject({
-  data: z.array(
-    Services.PurchaseMatchSchema.extend({ purchase: PurchaseSchema, remaining: Amount }),
-  ),
+export const GetPurchasesFiltersSchema = Services.ListPurchasesArgsSchema;
+
+// In a URL a boolean is text.
+export const GetPurchasesFiltersQuerySchema = z.strictObject({
+  status: GetPurchasesFiltersSchema.shape.status,
+  paid: z
+    .enum(["true", "false"])
+    .transform((value) => value === "true")
+    .optional(),
 });
 
-export const SettlePurchasesRequestSchema = z.strictObject({
-  purchases: z
-    .array(
-      z.strictObject({
-        purchaseId: Records.SelectPurchasesSchema.shape.id,
-        amount: Amount.optional(),
-      }),
-    )
-    .min(1)
-    .max(100),
-  exchangeRate: Records.SelectPurchasesSchema.shape.exchangeRate.optional(),
+export const GetPurchasesResponseSchema = z.strictObject({
+  data: z.array(PurchaseSummarySchema),
+});
+
+export const PurchaseResponseSchema = z.strictObject({
+  purchase: PurchaseSummarySchema,
+});
+
+// The open purchases a movement could pay.
+export const PurchaseMatchSchema = Services.PurchaseMatchSchema.extend({
+  purchase: PurchaseSchema,
+  remaining: Amount,
+});
+
+export const GetPurchaseMatchesResponseSchema = z.strictObject({
+  data: z.array(PurchaseMatchSchema),
+});
+
+// The unreconciled movements which could pay a purchase.
+export const MovementMatchSchema = Services.MovementMatchSchema.extend({
+  movement: BankMovementSchema,
+});
+
+export const GetMovementMatchesResponseSchema = z.strictObject({
+  data: z.array(MovementMatchSchema),
 });

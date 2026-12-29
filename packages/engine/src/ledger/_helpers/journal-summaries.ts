@@ -1,7 +1,7 @@
 import type { Tx } from "@usenullish/nullish-db";
 import { DbSchema } from "@usenullish/nullish-schema/db";
 import { type Composites, CompositesSchema } from "@usenullish/nullish-schema/composites";
-import { eq, inArray } from "drizzle-orm";
+import { count, eq, inArray, or } from "drizzle-orm";
 
 type Journal = Composites["Journal"]["Select"];
 type JournalSummary = Composites["JournalSummaries"]["Select"];
@@ -103,6 +103,41 @@ export const loadJournalSummaries = async ({
     ]),
   );
 
+  const purchasesTable = DbSchema.Billing.Purchases.PurchasesSchema;
+  const purchases = await tx
+    .select({
+      purchaseId: purchasesTable.id,
+      journalEntryId: purchasesTable.journalEntryId,
+      voidJournalEntryId: purchasesTable.voidJournalEntryId,
+    })
+    .from(purchasesTable)
+    .where(
+      or(
+        inArray(purchasesTable.journalEntryId, journalEntryIds),
+        inArray(purchasesTable.voidJournalEntryId, journalEntryIds),
+      ),
+    );
+
+  const purchaseJournalByEntryId = new Map<string, JournalSummary["purchaseJournal"]>(
+    purchases.flatMap(({ purchaseId, journalEntryId, voidJournalEntryId }) => [
+      [journalEntryId, { purchaseId, type: "booking" }] as const,
+      ...(voidJournalEntryId === null
+        ? []
+        : [[voidJournalEntryId, { purchaseId, type: "void" }] as const]),
+    ]),
+  );
+
+  const filesTable = DbSchema.Ledger.JournalFiles.JournalEntryFilesSchema;
+  const fileCounts = await tx
+    .select({ journalEntryId: filesTable.journalEntryId, files: count() })
+    .from(filesTable)
+    .where(inArray(filesTable.journalEntryId, journalEntryIds))
+    .groupBy(filesTable.journalEntryId);
+
+  const fileCountByEntryId = new Map(
+    fileCounts.map(({ journalEntryId, files }) => [journalEntryId, files]),
+  );
+
   const vatPostings = await tx
     .select({
       journalEntryId: postingsTable.journalEntryId,
@@ -131,6 +166,8 @@ export const loadJournalSummaries = async ({
       movementJournal: movementJournalByEntryId.get(entry.id) ?? null,
       batchJournal: batchJournalByEntryId.get(entry.id) ?? null,
       payslipJournal: payslipJournalByEntryId.get(entry.id) ?? null,
+      purchaseJournal: purchaseJournalByEntryId.get(entry.id) ?? null,
+      fileCount: fileCountByEntryId.get(entry.id) ?? 0,
       vatPostings: vatPostings
         .filter(({ journalEntryId }) => journalEntryId === entry.id)
         .map(({ postingId, vatPostingId }) => ({ postingId, vatPostingId })),

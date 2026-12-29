@@ -41,7 +41,7 @@ export const FilterMovementsSchema = z.strictObject({
   documents: z
     .enum(["with", "without"])
     .optional()
-    .describe("Only the movements with, or without, a receipt attached"),
+    .describe("Only the movements with, or without, a file on their booking or their purchases"),
 });
 
 // Only the status of a movement changes once imported

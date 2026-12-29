@@ -11,6 +11,7 @@ import type { Composites } from "../composites";
 import type { Reports } from "../reports";
 import type { Services } from "../services";
 import { PayslipSummarySchema } from "./api/payslip-summaries";
+import { PurchaseMatchSchema } from "./api/purchases";
 
 export const encodeAuditFieldsResponse = <T extends { updatedAt: Date; createdAt: Date }>(
   value: T,
@@ -216,6 +217,13 @@ const encodeBankMovementSuggestionResponse = (
           value: suggestion.payslipSummary,
         }),
       };
+    case "purchases":
+      return {
+        type: suggestion.type,
+        matches: suggestion.matches.map((match) =>
+          encodeWithCodecs({ schema: PurchaseMatchSchema, value: match }),
+        ),
+      };
   }
 };
 
@@ -235,6 +243,8 @@ export const encodeJournalSummaryResponse = ({
   movementJournal,
   batchJournal,
   payslipJournal,
+  purchaseJournal,
+  fileCount,
   vatPostings,
 }: Composites["JournalSummaries"]["Select"]) => ({
   entry: {
@@ -251,6 +261,8 @@ export const encodeJournalSummaryResponse = ({
   movementJournal,
   batchJournal,
   payslipJournal,
+  purchaseJournal,
+  fileCount,
   vatPostings,
 });
 

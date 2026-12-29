@@ -5,10 +5,3 @@ export enum PurchaseStatus {
   SETTLED = "settled",
   VOID = "void",
 }
-
-export enum PurchaseJournalEntryType {
-  // Books the expense when the purchase is entered: debit expense, credit its clearing account.
-  OPEN = "open",
-  // Reverses it when the purchase is voided.
-  VOID = "void",
-}

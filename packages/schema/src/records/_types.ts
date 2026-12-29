@@ -101,6 +101,9 @@ interface Records {
     };
   };
   Ledger: {
+    JournalFiles: {
+      Select: z.infer<typeof RecordsSchema.Ledger.JournalFilesSchema.SelectJournalEntryFilesSchema>;
+    };
     Periods: {
       Select: z.infer<typeof RecordsSchema.Ledger.PeriodsSchema.SelectPeriodsSchema>;
       Insert: z.infer<typeof RecordsSchema.Ledger.PeriodsSchema.InsertPeriodsSchema>;
@@ -196,9 +199,6 @@ interface Records {
     PurchaseSettlements: {
       Select: z.infer<typeof RecordsSchema.Billing.PurchasesSchema.SelectPurchaseSettlementsSchema>;
     };
-    PurchaseFiles: {
-      Select: z.infer<typeof RecordsSchema.Billing.PurchasesSchema.SelectPurchaseFilesSchema>;
-    };
   };
   Banking: {
     Statements: {
@@ -217,14 +217,6 @@ interface Records {
       >;
       Insert: z.infer<
         typeof RecordsSchema.Banking.MovementJournalSchema.InsertMovementJournalEntriesSchema
-      >;
-    };
-    MovementDocuments: {
-      Select: z.infer<
-        typeof RecordsSchema.Banking.MovementDocumentsSchema.SelectMovementDocumentsSchema
-      >;
-      Insert: z.infer<
-        typeof RecordsSchema.Banking.MovementDocumentsSchema.InsertMovementDocumentsSchema
       >;
     };
   };

@@ -4,22 +4,22 @@ import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/bun-sql";
 import { assertNonNullish } from "@usenullish/nullish-common";
 import { envDbUrl } from "@usenullish/nullish-env";
-import { DbSchema, MembershipRole } from "@usenullish/nullish-schema/db";
+import { AccountType, DbSchema, MembershipRole } from "@usenullish/nullish-schema/db";
 import type { Storage as StorageTypes } from "@usenullish/nullish-schema/storage";
 import { Storage } from "@usenullish/nullish-storage";
-import { MovementDocumentsService } from "../../../src/banking/services/movement.documents";
+import { JournalFilesService } from "../../../src/ledger/services/journal/journal.files";
+import { CreateJournalService } from "../../../src/ledger/services/journal/journal.create";
+import { DbJournal } from "../../../src/ledger/composites/journal";
 import {
   TEST_USER_ID,
   TEST_OTHER_USER_ID,
-  createBankRelation,
-  createBankStatement,
   createOrganization,
   resetDb,
   seedUsers,
 } from "../../_test-utils";
 
-const movements = DbSchema.Banking.Movements.MovementsSchema;
-const documents = DbSchema.Banking.MovementDocuments.MovementDocumentsSchema;
+const accounts = DbSchema.Ledger.Accounts.AccountsSchema;
+const files = DbSchema.Ledger.JournalFiles.JournalEntryFilesSchema;
 
 const client = new BunSQL(envDbUrl());
 const db = drizzle({ client });
@@ -62,15 +62,24 @@ const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3
   "base64",
 );
 
-describe("banking/services/movement.documents", () => {
+describe("ledger/services/journal.files", () => {
   let organizationId: string;
-  let movementId: string;
+  let journalEntryId: string;
   let storage: MemoryStorage;
 
-  const service = (id = movementId) =>
-    MovementDocumentsService.create({ db, userId: TEST_USER_ID, movementId: id, storage });
+  const service = (id = journalEntryId) =>
+    JournalFilesService.create({
+      db,
+      userId: TEST_USER_ID,
+      journalEntryId: id,
+      storage,
+    });
 
-  const pdf = { fileName: "hotel.pdf", contentType: "application/pdf" as const, content: PDF };
+  const pdf = {
+    fileName: "hotel.pdf",
+    contentType: "application/pdf" as const,
+    content: PDF,
+  };
 
   beforeAll(async () => {
     await resetDb(db);
@@ -85,23 +94,57 @@ describe("banking/services/movement.documents", () => {
   beforeEach(async () => {
     storage = new MemoryStorage();
     organizationId = await createOrganization(db, TEST_USER_ID);
-    const bankRelationId = await createBankRelation(db, organizationId);
-    const statementId = await createBankStatement(db, { organizationId, bankRelationId });
 
-    const [movement] = await db
-      .insert(movements)
-      .values({
-        organizationId,
-        bankRelationId,
-        statementId,
-        dedupeHash: "a".repeat(64),
-        bookedOn: new Date("2026-01-15"),
-        amount: -11400n,
-        currency: "CHF",
+    await db.insert(DbSchema.Ledger.Periods.PeriodsSchema).values({
+      organizationId,
+      startOn: new Date("2026-01-01"),
+      endOn: new Date("2026-12-31"),
+    });
+
+    const rows = await db
+      .select({
+        id: accounts.id,
+        parentId: accounts.parentId,
+        type: accounts.type,
       })
-      .returning();
-    assertNonNullish(movement);
-    movementId = movement.id;
+      .from(accounts)
+      .where(eq(accounts.organizationId, organizationId));
+    const parents = new Set(rows.map(({ parentId }) => parentId));
+    const leaf = (type: AccountType): string =>
+      rows.find((row) => row.type === type && !parents.has(row.id))?.id ?? "";
+
+    // Any journal entry carries files, here one booked by hand.
+    const posting = {
+      description: "Hotel",
+      currency: "CHF",
+      exchangeRate: 1,
+      vatRateId: null,
+    };
+    const created = await CreateJournalService.create({
+      db,
+      userId: TEST_USER_ID,
+      organizationId,
+    }).create({
+      values: {
+        entry: { validOn: new Date("2026-01-15"), reference: null },
+        postings: [
+          {
+            ...posting,
+            accountId: leaf(AccountType.EXPENSE),
+            debit: 11400n,
+            credit: 0n,
+          },
+          {
+            ...posting,
+            accountId: leaf(AccountType.ASSET),
+            debit: 0n,
+            credit: 11400n,
+          },
+        ],
+      },
+    });
+    if (created.status === "error") throw created.err;
+    journalEntryId = created.result.entry.id;
   });
 
   test("attaches a receipt and keeps its file in the storage", async () => {
@@ -111,7 +154,7 @@ describe("banking/services/movement.documents", () => {
       status: "success",
       result: {
         organizationId,
-        movementId,
+        journalEntryId,
         fileName: "hotel.pdf",
         contentType: "application/pdf",
         size: 18,
@@ -122,15 +165,19 @@ describe("banking/services/movement.documents", () => {
 
     const [key] = [...storage.files.keys()];
     expect(key).toBe(
-      `receipts/${organizationId}/${movementId}/${result.status === "success" ? result.result.id : ""}.pdf`,
+      `receipts/${organizationId}/${journalEntryId}/${result.status === "success" ? result.result.id : ""}.pdf`,
     );
   });
 
-  test("lists the receipts of the movement and gives one back", async () => {
+  test("lists the files of the journal entry and gives one back", async () => {
     const attached = await service().attach(pdf);
-    await service().attach({ fileName: "scan.png", contentType: "image/png", content: PNG });
+    await service().attach({
+      fileName: "scan.png",
+      contentType: "image/png",
+      content: PNG,
+    });
     assertNonNullish(attached.status === "success" ? attached.result : undefined);
-    const documentId = attached.status === "success" ? attached.result.id : "";
+    const fileId = attached.status === "success" ? attached.result.id : "";
 
     const list = await service().list();
     expect(list).toMatchObject({
@@ -138,24 +185,38 @@ describe("banking/services/movement.documents", () => {
       result: [{ fileName: "hotel.pdf" }, { fileName: "scan.png" }],
     });
 
-    const read = await service().read({ documentId });
+    const read = await service().read({ fileId });
     expect(read.status).toBe("success");
     if (read.status === "success") {
       expect(await new Response(read.result.bytes).text()).toBe("%PDF-1.7 a receipt");
-      expect(read.result.document.fileName).toBe("hotel.pdf");
+      expect(read.result.file.fileName).toBe("hotel.pdf");
     }
   });
 
   test("removes a receipt and its file", async () => {
     const attached = await service().attach(pdf);
-    const documentId = attached.status === "success" ? attached.result.id : "";
+    const fileId = attached.status === "success" ? attached.result.id : "";
 
-    expect((await service().remove({ documentId })).status).toBe("success");
+    expect((await service().remove({ fileId })).status).toBe("success");
 
     expect(storage.files.size).toBe(0);
-    expect(await db.select().from(documents).where(eq(documents.movementId, movementId))).toEqual(
+    expect(await db.select().from(files).where(eq(files.journalEntryId, journalEntryId))).toEqual(
       [],
     );
+  });
+
+  test("keeps the journal entry as long as it has files", async () => {
+    const attached = await service().attach(pdf);
+    if (attached.status === "error") throw attached.err;
+    const store = DbJournal.create({ db, userId: TEST_USER_ID });
+
+    expect(await store.delete({ pKey: journalEntryId })).toMatchObject({
+      status: "error",
+      err: { message: "This journal entry has files: remove them before deleting it" },
+    });
+
+    await service().remove({ fileId: attached.result.id });
+    expect((await store.delete({ pKey: journalEntryId })).status).toBe("success");
   });
 
   describe("errors", () => {
@@ -164,7 +225,7 @@ describe("banking/services/movement.documents", () => {
 
       expect(await service().attach({ ...pdf, fileName: "copy.pdf" })).toMatchObject({
         status: "error",
-        err: { message: "This file is already attached to the movement" },
+        err: { message: "This file is already attached to the journal entry" },
       });
     });
 
@@ -182,12 +243,12 @@ describe("banking/services/movement.documents", () => {
       const attached = await service().attach(pdf);
       if (attached.status === "error") throw attached.err;
 
-      const documentId = attached.result.id;
+      const fileId = attached.result.id;
       const remove = spyOn(storage, "remove").mockRejectedValueOnce(new Error("unavailable"));
       try {
-        expect((await service().remove({ documentId })).status).toBe("error");
-        expect((await service().read({ documentId })).status).toBe("success");
-        expect((await service().remove({ documentId })).status).toBe("success");
+        expect((await service().remove({ fileId })).status).toBe("error");
+        expect((await service().read({ fileId })).status).toBe("success");
+        expect((await service().remove({ fileId })).status).toBe("success");
         expect(storage.files.size).toBe(0);
       } finally {
         remove.mockRestore();
@@ -202,12 +263,15 @@ describe("banking/services/movement.documents", () => {
         const [key] = storage.files.keys();
         assertNonNullish(key);
         storage.files.set(key, Buffer.from(replacement));
-        expect((await service().read({ documentId: attached.result.id })).status).toBe("error");
+        expect((await service().read({ fileId: attached.result.id })).status).toBe("error");
       },
     );
 
     test("distinguishes a HEIC photo from an MP4 file with the same container", async () => {
-      const image = { fileName: "photo.heic", contentType: "image/heic" as const };
+      const image = {
+        fileName: "photo.heic",
+        contentType: "image/heic" as const,
+      };
       expect((await service().attach({ ...image, content: base64("....ftypmp42") })).status).toBe(
         "error",
       );
@@ -250,7 +314,7 @@ describe("banking/services/movement.documents", () => {
       expect(content.length).toBe(allowed.length);
       expect(await service().attach({ ...pdf, content })).toMatchObject({
         status: "error",
-        err: { message: "A receipt is at most 5 MB" },
+        err: { message: "A file is at most 5 MB" },
       });
       expect((await service().attach({ ...pdf, content: allowed })).status).toBe("success");
     });
@@ -260,7 +324,7 @@ describe("banking/services/movement.documents", () => {
 
       expect((await service().attach(pdf)).status).toBe("error");
       expect(storage.files.size).toBe(0);
-      expect(await db.select().from(documents).where(eq(documents.movementId, movementId))).toEqual(
+      expect(await db.select().from(files).where(eq(files.journalEntryId, journalEntryId))).toEqual(
         [],
       );
     });
@@ -271,33 +335,33 @@ describe("banking/services/movement.documents", () => {
         organizationId,
         role: MembershipRole.REVIEWER,
       });
-      const reviewer = MovementDocumentsService.create({
+      const reviewer = JournalFilesService.create({
         db,
         userId: TEST_OTHER_USER_ID,
-        movementId,
+        journalEntryId,
         storage,
       });
       expect(await reviewer.attach(pdf)).toMatchObject({
         status: "error",
-        err: { message: "Bank movement not found" },
+        err: { message: "Journal entry not found" },
       });
       expect(storage.files.size).toBe(0);
       const attached = await service().attach(pdf);
       if (attached.status === "error") throw attached.err;
-      const documentId = attached.result.id;
-      expect((await reviewer.read({ documentId })).status).toBe("success");
-      expect((await reviewer.remove({ documentId })).status).toBe("error");
+      const fileId = attached.result.id;
+      expect((await reviewer.read({ fileId })).status).toBe("success");
+      expect((await reviewer.remove({ fileId })).status).toBe("error");
       expect(storage.files.size).toBe(1);
     });
 
-    test("refuses the receipt of another movement", async () => {
+    test("refuses the file of another journal entry", async () => {
       const attached = await service().attach(pdf);
-      const documentId = attached.status === "success" ? attached.result.id : "";
+      const fileId = attached.status === "success" ? attached.result.id : "";
 
       const other = service(crypto.randomUUID());
 
-      expect((await other.read({ documentId })).status).toBe("error");
-      expect((await other.remove({ documentId })).status).toBe("error");
+      expect((await other.read({ fileId })).status).toBe("error");
+      expect((await other.remove({ fileId })).status).toBe("error");
       expect(storage.files.size).toBe(1);
     });
   });

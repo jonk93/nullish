@@ -14,6 +14,8 @@ export const JournalSummarySchema = z.strictObject({
   movementJournal: CompositesSchema.JournalSummariesSchema.MovementJournalSchema.nullable(),
   batchJournal: CompositesSchema.JournalSummariesSchema.BatchJournalSchema.nullable(),
   payslipJournal: CompositesSchema.JournalSummariesSchema.PayslipJournalSchema.nullable(),
+  purchaseJournal: CompositesSchema.JournalSummariesSchema.PurchaseJournalSchema.nullable(),
+  fileCount: CompositesSchema.JournalSummariesSchema.SelectJournalSummariesSchema.shape.fileCount,
   vatPostings: z.array(CompositesSchema.JournalSummariesSchema.PostingManualVatPostingSchema),
 });
 

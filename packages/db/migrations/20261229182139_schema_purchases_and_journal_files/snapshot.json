@@ -2,20 +2,9 @@
   "type": "diff",
   "version": "10",
   "dialect": "postgres",
-  "id": "22c98bda-d3b6-43d6-884e-7a77a6277c55",
+  "id": "ccf60b4f-1284-4fe7-b22c-47c9737321df",
   "prevIds": ["84983462-024d-4357-8cb3-f93eb92d40bd"],
   "footprints": [
-    {
-      "statementType": "create_enum",
-      "statementTarget": ["enum", "billing", "purchase_journal_entry_type"],
-      "writes": [
-        "s|enum|billing.purchase_journal_entry_type",
-        "n|enum|billing.purchase_journal_entry_type",
-        "e|enum|billing.purchase_journal_entry_type",
-        "n|type|billing.purchase_journal_entry_type"
-      ],
-      "reads": ["n|sch|billing"]
-    },
     {
       "statementType": "create_enum",
       "statementTarget": ["enum", "billing", "purchase_status"],
@@ -32,32 +21,6 @@
       "statementTarget": ["enum", "ledger", "system_account_purpose_v2"],
       "writes": ["s|enum|ledger.system_account_purpose_v2"],
       "reads": ["n|sch|ledger"]
-    },
-    {
-      "statementType": "create_table",
-      "statementTarget": ["table", "billing", "purchase_files"],
-      "writes": [
-        "s|tbl|billing.purchase_files",
-        "n|tbl|billing.purchase_files",
-        "e|tbl|billing.purchase_files",
-        "n|rel|billing.purchase_files",
-        "n|type|billing.purchase_files",
-        "n|rel|billing.purchase_files_pkey"
-      ],
-      "reads": ["n|sch|billing"]
-    },
-    {
-      "statementType": "create_table",
-      "statementTarget": ["table", "billing", "purchase_journal_entries"],
-      "writes": [
-        "s|tbl|billing.purchase_journal_entries",
-        "n|tbl|billing.purchase_journal_entries",
-        "e|tbl|billing.purchase_journal_entries",
-        "n|rel|billing.purchase_journal_entries",
-        "n|type|billing.purchase_journal_entries",
-        "n|rel|billing.purchase_journal_entries_pkey"
-      ],
-      "reads": ["n|sch|billing", "n|enum|billing.purchase_journal_entry_type"]
     },
     {
       "statementType": "create_table",
@@ -86,66 +49,79 @@
       "reads": ["n|sch|billing", "n|enum|billing.purchase_status"]
     },
     {
-      "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "billing",
-        "purchase_files",
-        "purchase_files_purchase_sha256_uidx"
-      ],
+      "statementType": "create_table",
+      "statementTarget": ["table", "ledger", "journal_entry_files"],
       "writes": [
-        "s|idx|billing.purchase_files_purchase_sha256_uidx",
-        "n|idx|billing.purchase_files_purchase_sha256_uidx",
-        "e|idx|billing.purchase_files_purchase_sha256_uidx",
-        "n|rel|billing.purchase_files_purchase_sha256_uidx"
+        "s|tbl|ledger.journal_entry_files",
+        "n|tbl|ledger.journal_entry_files",
+        "e|tbl|ledger.journal_entry_files",
+        "n|rel|ledger.journal_entry_files",
+        "n|type|ledger.journal_entry_files",
+        "n|rel|ledger.journal_entry_files_pkey"
       ],
-      "reads": [
-        "n|tbl|billing.purchase_files",
-        "n|sch|billing",
-        "n|col|billing.purchase_files.purchase_id",
-        "n|col|billing.purchase_files.sha256"
-      ]
+      "reads": ["n|sch|ledger"]
     },
     {
-      "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "billing",
-        "purchase_journal_entries",
-        "purchase_journal_entries_journal_entry_uidx"
-      ],
+      "statementType": "drop_policy",
+      "statementTarget": ["table", "banking", "movement_documents"],
       "writes": [
-        "s|idx|billing.purchase_journal_entries_journal_entry_uidx",
-        "n|idx|billing.purchase_journal_entries_journal_entry_uidx",
-        "e|idx|billing.purchase_journal_entries_journal_entry_uidx",
-        "n|rel|billing.purchase_journal_entries_journal_entry_uidx"
+        "s|pol|banking.movement_documents.movement_documents_select_policy",
+        "n|pol|banking.movement_documents.movement_documents_select_policy",
+        "e|pol|banking.movement_documents.movement_documents_select_policy"
       ],
-      "reads": [
-        "n|tbl|billing.purchase_journal_entries",
-        "n|sch|billing",
-        "n|col|billing.purchase_journal_entries.journal_entry_id"
-      ]
+      "reads": ["n|tbl|banking.movement_documents", "n|sch|banking"]
     },
     {
-      "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "billing",
-        "purchase_journal_entries",
-        "purchase_journal_entries_purchase_type_uidx"
-      ],
+      "statementType": "drop_policy",
+      "statementTarget": ["table", "banking", "movement_documents"],
       "writes": [
-        "s|idx|billing.purchase_journal_entries_purchase_type_uidx",
-        "n|idx|billing.purchase_journal_entries_purchase_type_uidx",
-        "e|idx|billing.purchase_journal_entries_purchase_type_uidx",
-        "n|rel|billing.purchase_journal_entries_purchase_type_uidx"
+        "s|pol|banking.movement_documents.movement_documents_update_policy",
+        "n|pol|banking.movement_documents.movement_documents_update_policy",
+        "e|pol|banking.movement_documents.movement_documents_update_policy"
       ],
-      "reads": [
-        "n|tbl|billing.purchase_journal_entries",
-        "n|sch|billing",
-        "n|col|billing.purchase_journal_entries.purchase_id",
-        "n|col|billing.purchase_journal_entries.type"
-      ]
+      "reads": ["n|tbl|banking.movement_documents", "n|sch|banking"]
+    },
+    {
+      "statementType": "drop_policy",
+      "statementTarget": ["table", "banking", "movement_documents"],
+      "writes": [
+        "s|pol|banking.movement_documents.movement_documents_delete_policy",
+        "n|pol|banking.movement_documents.movement_documents_delete_policy",
+        "e|pol|banking.movement_documents.movement_documents_delete_policy"
+      ],
+      "reads": ["n|tbl|banking.movement_documents", "n|sch|banking"]
+    },
+    {
+      "statementType": "drop_policy",
+      "statementTarget": ["table", "banking", "movement_documents"],
+      "writes": [
+        "s|pol|banking.movement_documents.movement_documents_insert_policy",
+        "n|pol|banking.movement_documents.movement_documents_insert_policy",
+        "e|pol|banking.movement_documents.movement_documents_insert_policy"
+      ],
+      "reads": ["n|tbl|banking.movement_documents", "n|sch|banking"]
+    },
+    {
+      "statementType": "drop_policy",
+      "statementTarget": ["table", "banking", "movement_documents"],
+      "writes": [
+        "s|pol|banking.movement_documents.movement_documents_subscription_policy",
+        "n|pol|banking.movement_documents.movement_documents_subscription_policy",
+        "e|pol|banking.movement_documents.movement_documents_subscription_policy"
+      ],
+      "reads": ["n|tbl|banking.movement_documents", "n|sch|banking"]
+    },
+    {
+      "statementType": "drop_table",
+      "statementTarget": ["table", "banking", "movement_documents"],
+      "writes": [
+        "s|tbl|banking.movement_documents",
+        "n|tbl|banking.movement_documents",
+        "e|tbl|banking.movement_documents",
+        "n|rel|banking.movement_documents",
+        "n|type|banking.movement_documents"
+      ],
+      "reads": ["n|sch|banking"]
     },
     {
       "statementType": "create_index",
@@ -205,98 +181,54 @@
       ]
     },
     {
-      "statementType": "create_fk",
-      "statementTarget": ["table", "billing", "purchase_files"],
+      "statementType": "create_index",
+      "statementTarget": ["index", "billing", "purchases", "purchases_journal_entry_uidx"],
       "writes": [
-        "s|fk|billing.purchase_files.purchase_files_organization_id_organizations_id_fkey",
-        "n|fk|billing.purchase_files.purchase_files_organization_id_organizations_id_fkey",
-        "e|fk|billing.purchase_files.purchase_files_organization_id_organizations_id_fkey",
-        "n|con|billing.purchase_files.purchase_files_organization_id_organizations_id_fkey"
+        "s|idx|billing.purchases_journal_entry_uidx",
+        "n|idx|billing.purchases_journal_entry_uidx",
+        "e|idx|billing.purchases_journal_entry_uidx",
+        "n|rel|billing.purchases_journal_entry_uidx"
       ],
       "reads": [
-        "n|tbl|billing.purchase_files",
-        "n|sch|billing",
-        "n|tbl|core.organizations",
-        "n|sch|core",
-        "n|col|billing.purchase_files.organization_id",
-        "n|col|core.organizations.id",
-        "e|uniqueness|core.organizations.id"
-      ]
-    },
-    {
-      "statementType": "create_fk",
-      "statementTarget": ["table", "billing", "purchase_files"],
-      "writes": [
-        "s|fk|billing.purchase_files.purchase_files_purchase_id_purchases_id_fkey",
-        "n|fk|billing.purchase_files.purchase_files_purchase_id_purchases_id_fkey",
-        "e|fk|billing.purchase_files.purchase_files_purchase_id_purchases_id_fkey",
-        "n|con|billing.purchase_files.purchase_files_purchase_id_purchases_id_fkey"
-      ],
-      "reads": [
-        "n|tbl|billing.purchase_files",
-        "n|sch|billing",
         "n|tbl|billing.purchases",
         "n|sch|billing",
-        "n|col|billing.purchase_files.purchase_id",
-        "n|col|billing.purchases.id",
-        "e|uniqueness|billing.purchases.id"
+        "n|col|billing.purchases.journal_entry_id"
       ]
     },
     {
-      "statementType": "create_fk",
-      "statementTarget": ["table", "billing", "purchase_journal_entries"],
+      "statementType": "create_index",
+      "statementTarget": ["index", "billing", "purchases", "purchases_void_journal_entry_uidx"],
       "writes": [
-        "s|fk|billing.purchase_journal_entries.purchase_journal_entries_organization_id_organizations_id_fkey",
-        "n|fk|billing.purchase_journal_entries.purchase_journal_entries_organization_id_organizations_id_fkey",
-        "e|fk|billing.purchase_journal_entries.purchase_journal_entries_organization_id_organizations_id_fkey",
-        "n|con|billing.purchase_journal_entries.purchase_journal_entries_organization_id_organizations_id_fkey"
+        "s|idx|billing.purchases_void_journal_entry_uidx",
+        "n|idx|billing.purchases_void_journal_entry_uidx",
+        "e|idx|billing.purchases_void_journal_entry_uidx",
+        "n|rel|billing.purchases_void_journal_entry_uidx"
       ],
       "reads": [
-        "n|tbl|billing.purchase_journal_entries",
-        "n|sch|billing",
-        "n|tbl|core.organizations",
-        "n|sch|core",
-        "n|col|billing.purchase_journal_entries.organization_id",
-        "n|col|core.organizations.id",
-        "e|uniqueness|core.organizations.id"
-      ]
-    },
-    {
-      "statementType": "create_fk",
-      "statementTarget": ["table", "billing", "purchase_journal_entries"],
-      "writes": [
-        "s|fk|billing.purchase_journal_entries.purchase_journal_entries_purchase_id_purchases_id_fkey",
-        "n|fk|billing.purchase_journal_entries.purchase_journal_entries_purchase_id_purchases_id_fkey",
-        "e|fk|billing.purchase_journal_entries.purchase_journal_entries_purchase_id_purchases_id_fkey",
-        "n|con|billing.purchase_journal_entries.purchase_journal_entries_purchase_id_purchases_id_fkey"
-      ],
-      "reads": [
-        "n|tbl|billing.purchase_journal_entries",
-        "n|sch|billing",
         "n|tbl|billing.purchases",
         "n|sch|billing",
-        "n|col|billing.purchase_journal_entries.purchase_id",
-        "n|col|billing.purchases.id",
-        "e|uniqueness|billing.purchases.id"
+        "n|col|billing.purchases.void_journal_entry_id"
       ]
     },
     {
-      "statementType": "create_fk",
-      "statementTarget": ["table", "billing", "purchase_journal_entries"],
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "ledger",
+        "journal_entry_files",
+        "journal_entry_files_entry_sha256_uidx"
+      ],
       "writes": [
-        "s|fk|billing.purchase_journal_entries.purchase_journal_entries_20jK9ztzEuvs_fkey",
-        "n|fk|billing.purchase_journal_entries.purchase_journal_entries_20jK9ztzEuvs_fkey",
-        "e|fk|billing.purchase_journal_entries.purchase_journal_entries_20jK9ztzEuvs_fkey",
-        "n|con|billing.purchase_journal_entries.purchase_journal_entries_20jK9ztzEuvs_fkey"
+        "s|idx|ledger.journal_entry_files_entry_sha256_uidx",
+        "n|idx|ledger.journal_entry_files_entry_sha256_uidx",
+        "e|idx|ledger.journal_entry_files_entry_sha256_uidx",
+        "n|rel|ledger.journal_entry_files_entry_sha256_uidx"
       ],
       "reads": [
-        "n|tbl|billing.purchase_journal_entries",
-        "n|sch|billing",
-        "n|tbl|ledger.journal_entries",
+        "n|tbl|ledger.journal_entry_files",
         "n|sch|ledger",
-        "n|col|billing.purchase_journal_entries.journal_entry_id",
-        "n|col|ledger.journal_entries.id",
-        "e|uniqueness|ledger.journal_entries.id"
+        "n|col|ledger.journal_entry_files.journal_entry_id",
+        "n|col|ledger.journal_entry_files.sha256"
       ]
     },
     {
@@ -452,153 +384,79 @@
       ]
     },
     {
-      "statementType": "create_policy",
-      "statementTarget": ["table", "billing", "purchase_files"],
+      "statementType": "create_fk",
+      "statementTarget": ["table", "billing", "purchases"],
       "writes": [
-        "s|pol|billing.purchase_files.purchase_files_select_policy",
-        "n|pol|billing.purchase_files.purchase_files_select_policy",
-        "e|pol|billing.purchase_files.purchase_files_select_policy"
+        "s|fk|billing.purchases.purchases_journal_entry_id_journal_entries_id_fkey",
+        "n|fk|billing.purchases.purchases_journal_entry_id_journal_entries_id_fkey",
+        "e|fk|billing.purchases.purchases_journal_entry_id_journal_entries_id_fkey",
+        "n|con|billing.purchases.purchases_journal_entry_id_journal_entries_id_fkey"
       ],
       "reads": [
-        "n|tbl|billing.purchase_files",
+        "n|tbl|billing.purchases",
         "n|sch|billing",
-        "n|role|authenticated_user",
-        "e|rls|billing.purchase_files"
+        "n|tbl|ledger.journal_entries",
+        "n|sch|ledger",
+        "n|col|billing.purchases.journal_entry_id",
+        "n|col|ledger.journal_entries.id",
+        "e|uniqueness|ledger.journal_entries.id"
       ]
     },
     {
-      "statementType": "create_policy",
-      "statementTarget": ["table", "billing", "purchase_files"],
+      "statementType": "create_fk",
+      "statementTarget": ["table", "billing", "purchases"],
       "writes": [
-        "s|pol|billing.purchase_files.purchase_files_update_policy",
-        "n|pol|billing.purchase_files.purchase_files_update_policy",
-        "e|pol|billing.purchase_files.purchase_files_update_policy"
+        "s|fk|billing.purchases.purchases_void_journal_entry_id_journal_entries_id_fkey",
+        "n|fk|billing.purchases.purchases_void_journal_entry_id_journal_entries_id_fkey",
+        "e|fk|billing.purchases.purchases_void_journal_entry_id_journal_entries_id_fkey",
+        "n|con|billing.purchases.purchases_void_journal_entry_id_journal_entries_id_fkey"
       ],
       "reads": [
-        "n|tbl|billing.purchase_files",
+        "n|tbl|billing.purchases",
         "n|sch|billing",
-        "n|role|authenticated_user",
-        "e|rls|billing.purchase_files"
+        "n|tbl|ledger.journal_entries",
+        "n|sch|ledger",
+        "n|col|billing.purchases.void_journal_entry_id",
+        "n|col|ledger.journal_entries.id",
+        "e|uniqueness|ledger.journal_entries.id"
       ]
     },
     {
-      "statementType": "create_policy",
-      "statementTarget": ["table", "billing", "purchase_files"],
+      "statementType": "create_fk",
+      "statementTarget": ["table", "ledger", "journal_entry_files"],
       "writes": [
-        "s|pol|billing.purchase_files.purchase_files_delete_policy",
-        "n|pol|billing.purchase_files.purchase_files_delete_policy",
-        "e|pol|billing.purchase_files.purchase_files_delete_policy"
+        "s|fk|ledger.journal_entry_files.journal_entry_files_organization_id_organizations_id_fkey",
+        "n|fk|ledger.journal_entry_files.journal_entry_files_organization_id_organizations_id_fkey",
+        "e|fk|ledger.journal_entry_files.journal_entry_files_organization_id_organizations_id_fkey",
+        "n|con|ledger.journal_entry_files.journal_entry_files_organization_id_organizations_id_fkey"
       ],
       "reads": [
-        "n|tbl|billing.purchase_files",
-        "n|sch|billing",
-        "n|role|authenticated_user",
-        "e|rls|billing.purchase_files"
+        "n|tbl|ledger.journal_entry_files",
+        "n|sch|ledger",
+        "n|tbl|core.organizations",
+        "n|sch|core",
+        "n|col|ledger.journal_entry_files.organization_id",
+        "n|col|core.organizations.id",
+        "e|uniqueness|core.organizations.id"
       ]
     },
     {
-      "statementType": "create_policy",
-      "statementTarget": ["table", "billing", "purchase_files"],
+      "statementType": "create_fk",
+      "statementTarget": ["table", "ledger", "journal_entry_files"],
       "writes": [
-        "s|pol|billing.purchase_files.purchase_files_insert_policy",
-        "n|pol|billing.purchase_files.purchase_files_insert_policy",
-        "e|pol|billing.purchase_files.purchase_files_insert_policy"
+        "s|fk|ledger.journal_entry_files.journal_entry_files_journal_entry_id_journal_entries_id_fkey",
+        "n|fk|ledger.journal_entry_files.journal_entry_files_journal_entry_id_journal_entries_id_fkey",
+        "e|fk|ledger.journal_entry_files.journal_entry_files_journal_entry_id_journal_entries_id_fkey",
+        "n|con|ledger.journal_entry_files.journal_entry_files_journal_entry_id_journal_entries_id_fkey"
       ],
       "reads": [
-        "n|tbl|billing.purchase_files",
-        "n|sch|billing",
-        "n|role|authenticated_user",
-        "e|rls|billing.purchase_files"
-      ]
-    },
-    {
-      "statementType": "create_policy",
-      "statementTarget": ["table", "billing", "purchase_files"],
-      "writes": [
-        "s|pol|billing.purchase_files.purchase_files_subscription_policy",
-        "n|pol|billing.purchase_files.purchase_files_subscription_policy",
-        "e|pol|billing.purchase_files.purchase_files_subscription_policy"
-      ],
-      "reads": [
-        "n|tbl|billing.purchase_files",
-        "n|sch|billing",
-        "n|role|authenticated_user",
-        "e|rls|billing.purchase_files"
-      ]
-    },
-    {
-      "statementType": "create_policy",
-      "statementTarget": ["table", "billing", "purchase_journal_entries"],
-      "writes": [
-        "s|pol|billing.purchase_journal_entries.purchase_journal_entries_select_policy",
-        "n|pol|billing.purchase_journal_entries.purchase_journal_entries_select_policy",
-        "e|pol|billing.purchase_journal_entries.purchase_journal_entries_select_policy"
-      ],
-      "reads": [
-        "n|tbl|billing.purchase_journal_entries",
-        "n|sch|billing",
-        "n|role|authenticated_user",
-        "e|rls|billing.purchase_journal_entries"
-      ]
-    },
-    {
-      "statementType": "create_policy",
-      "statementTarget": ["table", "billing", "purchase_journal_entries"],
-      "writes": [
-        "s|pol|billing.purchase_journal_entries.purchase_journal_entries_update_policy",
-        "n|pol|billing.purchase_journal_entries.purchase_journal_entries_update_policy",
-        "e|pol|billing.purchase_journal_entries.purchase_journal_entries_update_policy"
-      ],
-      "reads": [
-        "n|tbl|billing.purchase_journal_entries",
-        "n|sch|billing",
-        "n|role|authenticated_user",
-        "e|rls|billing.purchase_journal_entries"
-      ]
-    },
-    {
-      "statementType": "create_policy",
-      "statementTarget": ["table", "billing", "purchase_journal_entries"],
-      "writes": [
-        "s|pol|billing.purchase_journal_entries.purchase_journal_entries_delete_policy",
-        "n|pol|billing.purchase_journal_entries.purchase_journal_entries_delete_policy",
-        "e|pol|billing.purchase_journal_entries.purchase_journal_entries_delete_policy"
-      ],
-      "reads": [
-        "n|tbl|billing.purchase_journal_entries",
-        "n|sch|billing",
-        "n|role|authenticated_user",
-        "e|rls|billing.purchase_journal_entries"
-      ]
-    },
-    {
-      "statementType": "create_policy",
-      "statementTarget": ["table", "billing", "purchase_journal_entries"],
-      "writes": [
-        "s|pol|billing.purchase_journal_entries.purchase_journal_entries_insert_policy",
-        "n|pol|billing.purchase_journal_entries.purchase_journal_entries_insert_policy",
-        "e|pol|billing.purchase_journal_entries.purchase_journal_entries_insert_policy"
-      ],
-      "reads": [
-        "n|tbl|billing.purchase_journal_entries",
-        "n|sch|billing",
-        "n|role|authenticated_user",
-        "e|rls|billing.purchase_journal_entries"
-      ]
-    },
-    {
-      "statementType": "create_policy",
-      "statementTarget": ["table", "billing", "purchase_journal_entries"],
-      "writes": [
-        "s|pol|billing.purchase_journal_entries.purchase_journal_entries_subscription_policy",
-        "n|pol|billing.purchase_journal_entries.purchase_journal_entries_subscription_policy",
-        "e|pol|billing.purchase_journal_entries.purchase_journal_entries_subscription_policy"
-      ],
-      "reads": [
-        "n|tbl|billing.purchase_journal_entries",
-        "n|sch|billing",
-        "n|role|authenticated_user",
-        "e|rls|billing.purchase_journal_entries"
+        "n|tbl|ledger.journal_entry_files",
+        "n|sch|ledger",
+        "n|tbl|ledger.journal_entries",
+        "n|sch|ledger",
+        "n|col|ledger.journal_entry_files.journal_entry_id",
+        "n|col|ledger.journal_entries.id",
+        "e|uniqueness|ledger.journal_entries.id"
       ]
     },
     {
@@ -750,27 +608,84 @@
         "n|role|authenticated_user",
         "e|rls|billing.purchases"
       ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": ["table", "ledger", "journal_entry_files"],
+      "writes": [
+        "s|pol|ledger.journal_entry_files.journal_entry_files_select_policy",
+        "n|pol|ledger.journal_entry_files.journal_entry_files_select_policy",
+        "e|pol|ledger.journal_entry_files.journal_entry_files_select_policy"
+      ],
+      "reads": [
+        "n|tbl|ledger.journal_entry_files",
+        "n|sch|ledger",
+        "n|role|authenticated_user",
+        "e|rls|ledger.journal_entry_files"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": ["table", "ledger", "journal_entry_files"],
+      "writes": [
+        "s|pol|ledger.journal_entry_files.journal_entry_files_update_policy",
+        "n|pol|ledger.journal_entry_files.journal_entry_files_update_policy",
+        "e|pol|ledger.journal_entry_files.journal_entry_files_update_policy"
+      ],
+      "reads": [
+        "n|tbl|ledger.journal_entry_files",
+        "n|sch|ledger",
+        "n|role|authenticated_user",
+        "e|rls|ledger.journal_entry_files"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": ["table", "ledger", "journal_entry_files"],
+      "writes": [
+        "s|pol|ledger.journal_entry_files.journal_entry_files_delete_policy",
+        "n|pol|ledger.journal_entry_files.journal_entry_files_delete_policy",
+        "e|pol|ledger.journal_entry_files.journal_entry_files_delete_policy"
+      ],
+      "reads": [
+        "n|tbl|ledger.journal_entry_files",
+        "n|sch|ledger",
+        "n|role|authenticated_user",
+        "e|rls|ledger.journal_entry_files"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": ["table", "ledger", "journal_entry_files"],
+      "writes": [
+        "s|pol|ledger.journal_entry_files.journal_entry_files_insert_policy",
+        "n|pol|ledger.journal_entry_files.journal_entry_files_insert_policy",
+        "e|pol|ledger.journal_entry_files.journal_entry_files_insert_policy"
+      ],
+      "reads": [
+        "n|tbl|ledger.journal_entry_files",
+        "n|sch|ledger",
+        "n|role|authenticated_user",
+        "e|rls|ledger.journal_entry_files"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": ["table", "ledger", "journal_entry_files"],
+      "writes": [
+        "s|pol|ledger.journal_entry_files.journal_entry_files_subscription_policy",
+        "n|pol|ledger.journal_entry_files.journal_entry_files_subscription_policy",
+        "e|pol|ledger.journal_entry_files.journal_entry_files_subscription_policy"
+      ],
+      "reads": [
+        "n|tbl|ledger.journal_entry_files",
+        "n|sch|ledger",
+        "n|role|authenticated_user",
+        "e|rls|ledger.journal_entry_files"
+      ]
     }
   ],
   "deltas": [
-    {
-      "op": "create",
-      "row": {
-        "schema": "billing",
-        "name": "purchase_files",
-        "isRlsEnabled": true,
-        "entityType": "tables"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "billing",
-        "name": "purchase_journal_entries",
-        "isRlsEnabled": true,
-        "entityType": "tables"
-      }
-    },
     {
       "op": "create",
       "row": {
@@ -792,10 +707,10 @@
     {
       "op": "create",
       "row": {
-        "schema": "billing",
-        "name": "purchase_journal_entry_type",
-        "values": ["open", "void"],
-        "entityType": "enums"
+        "schema": "ledger",
+        "name": "journal_entry_files",
+        "isRlsEnabled": true,
+        "entityType": "tables"
       }
     },
     {
@@ -805,294 +720,6 @@
         "name": "purchase_status",
         "values": ["open", "settled", "void"],
         "entityType": "enums"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "billing",
-        "table": "purchase_files",
-        "name": "id",
-        "type": "uuid",
-        "typeSchema": null,
-        "notNull": true,
-        "dimensions": 0,
-        "default": "gen_random_uuid()",
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "billing",
-        "table": "purchase_files",
-        "name": "organization_id",
-        "type": "uuid",
-        "typeSchema": null,
-        "notNull": true,
-        "dimensions": 0,
-        "default": null,
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "billing",
-        "table": "purchase_files",
-        "name": "purchase_id",
-        "type": "uuid",
-        "typeSchema": null,
-        "notNull": true,
-        "dimensions": 0,
-        "default": null,
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "billing",
-        "table": "purchase_files",
-        "name": "file_name",
-        "type": "text",
-        "typeSchema": null,
-        "notNull": true,
-        "dimensions": 0,
-        "default": null,
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "billing",
-        "table": "purchase_files",
-        "name": "content_type",
-        "type": "text",
-        "typeSchema": null,
-        "notNull": true,
-        "dimensions": 0,
-        "default": null,
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "billing",
-        "table": "purchase_files",
-        "name": "size",
-        "type": "integer",
-        "typeSchema": null,
-        "notNull": true,
-        "dimensions": 0,
-        "default": null,
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "billing",
-        "table": "purchase_files",
-        "name": "sha256",
-        "type": "char(64)",
-        "typeSchema": null,
-        "notNull": true,
-        "dimensions": 0,
-        "default": null,
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "billing",
-        "table": "purchase_files",
-        "name": "created_at",
-        "type": "timestamp with time zone",
-        "typeSchema": null,
-        "notNull": true,
-        "dimensions": 0,
-        "default": "now()",
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "billing",
-        "table": "purchase_files",
-        "name": "updated_at",
-        "type": "timestamp with time zone",
-        "typeSchema": null,
-        "notNull": true,
-        "dimensions": 0,
-        "default": "now()",
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "billing",
-        "table": "purchase_files",
-        "name": "version",
-        "type": "integer",
-        "typeSchema": null,
-        "notNull": true,
-        "dimensions": 0,
-        "default": "1",
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "billing",
-        "table": "purchase_journal_entries",
-        "name": "id",
-        "type": "uuid",
-        "typeSchema": null,
-        "notNull": true,
-        "dimensions": 0,
-        "default": "gen_random_uuid()",
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "billing",
-        "table": "purchase_journal_entries",
-        "name": "organization_id",
-        "type": "uuid",
-        "typeSchema": null,
-        "notNull": true,
-        "dimensions": 0,
-        "default": null,
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "billing",
-        "table": "purchase_journal_entries",
-        "name": "purchase_id",
-        "type": "uuid",
-        "typeSchema": null,
-        "notNull": true,
-        "dimensions": 0,
-        "default": null,
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "billing",
-        "table": "purchase_journal_entries",
-        "name": "journal_entry_id",
-        "type": "uuid",
-        "typeSchema": null,
-        "notNull": true,
-        "dimensions": 0,
-        "default": null,
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "billing",
-        "table": "purchase_journal_entries",
-        "name": "type",
-        "type": "purchase_journal_entry_type",
-        "typeSchema": "billing",
-        "notNull": true,
-        "dimensions": 0,
-        "default": null,
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "billing",
-        "table": "purchase_journal_entries",
-        "name": "created_at",
-        "type": "timestamp with time zone",
-        "typeSchema": null,
-        "notNull": true,
-        "dimensions": 0,
-        "default": "now()",
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "billing",
-        "table": "purchase_journal_entries",
-        "name": "updated_at",
-        "type": "timestamp with time zone",
-        "typeSchema": null,
-        "notNull": true,
-        "dimensions": 0,
-        "default": "now()",
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "billing",
-        "table": "purchase_journal_entries",
-        "name": "version",
-        "type": "integer",
-        "typeSchema": null,
-        "notNull": true,
-        "dimensions": 0,
-        "default": "1",
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
       }
     },
     {
@@ -1436,6 +1063,38 @@
       "row": {
         "schema": "billing",
         "table": "purchases",
+        "name": "journal_entry_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "billing",
+        "table": "purchases",
+        "name": "void_journal_entry_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "billing",
+        "table": "purchases",
         "name": "payment_reference",
         "type": "text",
         "typeSchema": null,
@@ -1514,84 +1173,161 @@
     {
       "op": "create",
       "row": {
-        "schema": "billing",
-        "table": "purchase_files",
-        "name": "purchase_files_purchase_sha256_uidx",
-        "nameExplicit": true,
-        "columns": [
-          {
-            "value": "purchase_id",
-            "isExpression": false,
-            "asc": true,
-            "nullsFirst": false,
-            "opclass": null
-          },
-          {
-            "value": "sha256",
-            "isExpression": false,
-            "asc": true,
-            "nullsFirst": false,
-            "opclass": null
-          }
-        ],
-        "isUnique": true,
-        "where": null,
-        "with": "",
-        "method": "btree",
-        "entityType": "indexes"
+        "schema": "ledger",
+        "table": "journal_entry_files",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
       }
     },
     {
       "op": "create",
       "row": {
-        "schema": "billing",
-        "table": "purchase_journal_entries",
-        "name": "purchase_journal_entries_journal_entry_uidx",
-        "nameExplicit": true,
-        "columns": [
-          {
-            "value": "journal_entry_id",
-            "isExpression": false,
-            "asc": true,
-            "nullsFirst": false,
-            "opclass": null
-          }
-        ],
-        "isUnique": true,
-        "where": null,
-        "with": "",
-        "method": "btree",
-        "entityType": "indexes"
+        "schema": "ledger",
+        "table": "journal_entry_files",
+        "name": "organization_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
       }
     },
     {
       "op": "create",
       "row": {
-        "schema": "billing",
-        "table": "purchase_journal_entries",
-        "name": "purchase_journal_entries_purchase_type_uidx",
-        "nameExplicit": true,
-        "columns": [
-          {
-            "value": "purchase_id",
-            "isExpression": false,
-            "asc": true,
-            "nullsFirst": false,
-            "opclass": null
-          },
-          {
-            "value": "type",
-            "isExpression": false,
-            "asc": true,
-            "nullsFirst": false,
-            "opclass": null
-          }
-        ],
-        "isUnique": true,
-        "where": null,
-        "with": "",
-        "method": "btree",
-        "entityType": "indexes"
+        "schema": "ledger",
+        "table": "journal_entry_files",
+        "name": "journal_entry_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "ledger",
+        "table": "journal_entry_files",
+        "name": "file_name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "ledger",
+        "table": "journal_entry_files",
+        "name": "content_type",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "ledger",
+        "table": "journal_entry_files",
+        "name": "size",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "ledger",
+        "table": "journal_entry_files",
+        "name": "sha256",
+        "type": "char(64)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "ledger",
+        "table": "journal_entry_files",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "ledger",
+        "table": "journal_entry_files",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "ledger",
+        "table": "journal_entry_files",
+        "name": "version",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "1",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
       }
     },
     {
@@ -1681,80 +1417,76 @@
       "op": "create",
       "row": {
         "schema": "billing",
-        "table": "purchase_files",
-        "name": "purchase_files_organization_id_organizations_id_fkey",
-        "nameExplicit": false,
-        "columns": ["organization_id"],
-        "schemaTo": "core",
-        "tableTo": "organizations",
-        "columnsTo": ["id"],
-        "onUpdate": "NO ACTION",
-        "onDelete": "CASCADE",
-        "entityType": "fks"
+        "table": "purchases",
+        "name": "purchases_journal_entry_uidx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "journal_entry_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
       }
     },
     {
       "op": "create",
       "row": {
         "schema": "billing",
-        "table": "purchase_files",
-        "name": "purchase_files_purchase_id_purchases_id_fkey",
-        "nameExplicit": false,
-        "columns": ["purchase_id"],
-        "schemaTo": "billing",
-        "tableTo": "purchases",
-        "columnsTo": ["id"],
-        "onUpdate": "NO ACTION",
-        "onDelete": "CASCADE",
-        "entityType": "fks"
+        "table": "purchases",
+        "name": "purchases_void_journal_entry_uidx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "void_journal_entry_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
       }
     },
     {
       "op": "create",
       "row": {
-        "schema": "billing",
-        "table": "purchase_journal_entries",
-        "name": "purchase_journal_entries_organization_id_organizations_id_fkey",
-        "nameExplicit": false,
-        "columns": ["organization_id"],
-        "schemaTo": "core",
-        "tableTo": "organizations",
-        "columnsTo": ["id"],
-        "onUpdate": "NO ACTION",
-        "onDelete": "CASCADE",
-        "entityType": "fks"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "billing",
-        "table": "purchase_journal_entries",
-        "name": "purchase_journal_entries_purchase_id_purchases_id_fkey",
-        "nameExplicit": false,
-        "columns": ["purchase_id"],
-        "schemaTo": "billing",
-        "tableTo": "purchases",
-        "columnsTo": ["id"],
-        "onUpdate": "NO ACTION",
-        "onDelete": "CASCADE",
-        "entityType": "fks"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "billing",
-        "table": "purchase_journal_entries",
-        "name": "purchase_journal_entries_20jK9ztzEuvs_fkey",
-        "nameExplicit": false,
-        "columns": ["journal_entry_id"],
-        "schemaTo": "ledger",
-        "tableTo": "journal_entries",
-        "columnsTo": ["id"],
-        "onUpdate": "NO ACTION",
-        "onDelete": "NO ACTION",
-        "entityType": "fks"
+        "schema": "ledger",
+        "table": "journal_entry_files",
+        "name": "journal_entry_files_entry_sha256_uidx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "journal_entry_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "sha256",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
       }
     },
     {
@@ -1889,22 +1621,64 @@
       "op": "create",
       "row": {
         "schema": "billing",
-        "table": "purchase_files",
-        "name": "purchase_files_pkey",
-        "columns": ["id"],
+        "table": "purchases",
+        "name": "purchases_journal_entry_id_journal_entries_id_fkey",
         "nameExplicit": false,
-        "entityType": "pks"
+        "columns": ["journal_entry_id"],
+        "schemaTo": "ledger",
+        "tableTo": "journal_entries",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
       }
     },
     {
       "op": "create",
       "row": {
         "schema": "billing",
-        "table": "purchase_journal_entries",
-        "name": "purchase_journal_entries_pkey",
-        "columns": ["id"],
+        "table": "purchases",
+        "name": "purchases_void_journal_entry_id_journal_entries_id_fkey",
         "nameExplicit": false,
-        "entityType": "pks"
+        "columns": ["void_journal_entry_id"],
+        "schemaTo": "ledger",
+        "tableTo": "journal_entries",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "ledger",
+        "table": "journal_entry_files",
+        "name": "journal_entry_files_organization_id_organizations_id_fkey",
+        "nameExplicit": false,
+        "columns": ["organization_id"],
+        "schemaTo": "core",
+        "tableTo": "organizations",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "ledger",
+        "table": "journal_entry_files",
+        "name": "journal_entry_files_journal_entry_id_journal_entries_id_fkey",
+        "nameExplicit": false,
+        "columns": ["journal_entry_id"],
+        "schemaTo": "ledger",
+        "tableTo": "journal_entries",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
       }
     },
     {
@@ -1932,31 +1706,12 @@
     {
       "op": "create",
       "row": {
-        "schema": "billing",
-        "table": "purchase_files",
-        "name": "purchase_files_size",
-        "value": "\"size\" > 0 AND \"size\" <= 5242880",
-        "entityType": "checks"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "billing",
-        "table": "purchase_files",
-        "name": "purchase_files_file_name",
-        "value": "length(\"file_name\") BETWEEN 1 AND 255",
-        "entityType": "checks"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "billing",
-        "table": "purchase_files",
-        "name": "purchase_files_sha256_format",
-        "value": "\"sha256\" ~ '^[0-9a-f]{64}$'",
-        "entityType": "checks"
+        "schema": "ledger",
+        "table": "journal_entry_files",
+        "name": "journal_entry_files_pkey",
+        "columns": ["id"],
+        "nameExplicit": false,
+        "entityType": "pks"
       }
     },
     {
@@ -2004,6 +1759,16 @@
       "row": {
         "schema": "billing",
         "table": "purchases",
+        "name": "purchases_void",
+        "value": "(\"status\" = 'void') = (\"void_journal_entry_id\" IS NOT NULL)",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "billing",
+        "table": "purchases",
         "name": "purchases_accounts_differ",
         "value": "\"expense_account_id\" <> \"clearing_account_id\"",
         "entityType": "checks"
@@ -2012,141 +1777,31 @@
     {
       "op": "create",
       "row": {
-        "schema": "billing",
-        "table": "purchase_files",
-        "name": "purchase_files_select_policy",
-        "as": "PERMISSIVE",
-        "for": "SELECT",
-        "roles": ["authenticated_user"],
-        "using": "\"billing\".\"purchase_files\".\"organization_id\" IN (\n  SELECT organization_id FROM core.memberships\n  WHERE user_id = auth.current_user_id()\n)",
-        "withCheck": null,
-        "entityType": "policies"
+        "schema": "ledger",
+        "table": "journal_entry_files",
+        "name": "journal_entry_files_size",
+        "value": "\"size\" > 0 AND \"size\" <= 5242880",
+        "entityType": "checks"
       }
     },
     {
       "op": "create",
       "row": {
-        "schema": "billing",
-        "table": "purchase_files",
-        "name": "purchase_files_update_policy",
-        "as": "PERMISSIVE",
-        "for": "UPDATE",
-        "roles": ["authenticated_user"],
-        "using": "\"billing\".\"purchase_files\".\"organization_id\" IN (\n  SELECT m.organization_id FROM core.memberships m\n  JOIN core.organizations o ON o.id = m.organization_id\n  WHERE m.user_id = auth.current_user_id() AND m.role IN ('admin', 'accountant') AND core.organization_is_not_deleted(o.deleted_at)\n)",
-        "withCheck": null,
-        "entityType": "policies"
+        "schema": "ledger",
+        "table": "journal_entry_files",
+        "name": "journal_entry_files_file_name",
+        "value": "length(\"file_name\") BETWEEN 1 AND 255",
+        "entityType": "checks"
       }
     },
     {
       "op": "create",
       "row": {
-        "schema": "billing",
-        "table": "purchase_files",
-        "name": "purchase_files_delete_policy",
-        "as": "PERMISSIVE",
-        "for": "DELETE",
-        "roles": ["authenticated_user"],
-        "using": "\"billing\".\"purchase_files\".\"organization_id\" IN (\n  SELECT m.organization_id FROM core.memberships m\n  JOIN core.organizations o ON o.id = m.organization_id\n  WHERE m.user_id = auth.current_user_id() AND m.role IN ('admin', 'accountant') AND core.organization_is_not_deleted(o.deleted_at)\n)",
-        "withCheck": null,
-        "entityType": "policies"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "billing",
-        "table": "purchase_files",
-        "name": "purchase_files_insert_policy",
-        "as": "PERMISSIVE",
-        "for": "INSERT",
-        "roles": ["authenticated_user"],
-        "using": null,
-        "withCheck": "\"billing\".\"purchase_files\".\"organization_id\" IN (\n  SELECT m.organization_id FROM core.memberships m\n  JOIN core.organizations o ON o.id = m.organization_id\n  WHERE m.user_id = auth.current_user_id() AND m.role IN ('admin', 'accountant') AND core.organization_is_not_deleted(o.deleted_at)\n)",
-        "entityType": "policies"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "billing",
-        "table": "purchase_files",
-        "name": "purchase_files_subscription_policy",
-        "as": "RESTRICTIVE",
-        "for": "ALL",
-        "roles": ["authenticated_user"],
-        "using": "subscription.organization_subscription_is_valid(\"billing\".\"purchase_files\".\"organization_id\")",
-        "withCheck": "subscription.organization_subscription_is_valid(\"billing\".\"purchase_files\".\"organization_id\")",
-        "entityType": "policies"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "billing",
-        "table": "purchase_journal_entries",
-        "name": "purchase_journal_entries_select_policy",
-        "as": "PERMISSIVE",
-        "for": "SELECT",
-        "roles": ["authenticated_user"],
-        "using": "\"billing\".\"purchase_journal_entries\".\"organization_id\" IN (\n  SELECT organization_id FROM core.memberships\n  WHERE user_id = auth.current_user_id()\n)",
-        "withCheck": null,
-        "entityType": "policies"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "billing",
-        "table": "purchase_journal_entries",
-        "name": "purchase_journal_entries_update_policy",
-        "as": "PERMISSIVE",
-        "for": "UPDATE",
-        "roles": ["authenticated_user"],
-        "using": "\"billing\".\"purchase_journal_entries\".\"organization_id\" IN (\n  SELECT m.organization_id FROM core.memberships m\n  JOIN core.organizations o ON o.id = m.organization_id\n  WHERE m.user_id = auth.current_user_id() AND m.role IN ('admin', 'accountant') AND core.organization_is_not_deleted(o.deleted_at)\n)",
-        "withCheck": null,
-        "entityType": "policies"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "billing",
-        "table": "purchase_journal_entries",
-        "name": "purchase_journal_entries_delete_policy",
-        "as": "PERMISSIVE",
-        "for": "DELETE",
-        "roles": ["authenticated_user"],
-        "using": "\"billing\".\"purchase_journal_entries\".\"organization_id\" IN (\n  SELECT m.organization_id FROM core.memberships m\n  JOIN core.organizations o ON o.id = m.organization_id\n  WHERE m.user_id = auth.current_user_id() AND m.role IN ('admin', 'accountant') AND core.organization_is_not_deleted(o.deleted_at)\n)",
-        "withCheck": null,
-        "entityType": "policies"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "billing",
-        "table": "purchase_journal_entries",
-        "name": "purchase_journal_entries_insert_policy",
-        "as": "PERMISSIVE",
-        "for": "INSERT",
-        "roles": ["authenticated_user"],
-        "using": null,
-        "withCheck": "\"billing\".\"purchase_journal_entries\".\"organization_id\" IN (\n  SELECT m.organization_id FROM core.memberships m\n  JOIN core.organizations o ON o.id = m.organization_id\n  WHERE m.user_id = auth.current_user_id() AND m.role IN ('admin', 'accountant') AND core.organization_is_not_deleted(o.deleted_at)\n)",
-        "entityType": "policies"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "billing",
-        "table": "purchase_journal_entries",
-        "name": "purchase_journal_entries_subscription_policy",
-        "as": "RESTRICTIVE",
-        "for": "ALL",
-        "roles": ["authenticated_user"],
-        "using": "subscription.organization_subscription_is_valid(\"billing\".\"purchase_journal_entries\".\"organization_id\")",
-        "withCheck": "subscription.organization_subscription_is_valid(\"billing\".\"purchase_journal_entries\".\"organization_id\")",
-        "entityType": "policies"
+        "schema": "ledger",
+        "table": "journal_entry_files",
+        "name": "journal_entry_files_sha256_format",
+        "value": "\"sha256\" ~ '^[0-9a-f]{64}$'",
+        "entityType": "checks"
       }
     },
     {
@@ -2288,6 +1943,168 @@
         "withCheck": "subscription.organization_subscription_is_valid(\"billing\".\"purchases\".\"organization_id\")",
         "entityType": "policies"
       }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "ledger",
+        "table": "journal_entry_files",
+        "name": "journal_entry_files_select_policy",
+        "as": "PERMISSIVE",
+        "for": "SELECT",
+        "roles": ["authenticated_user"],
+        "using": "\"ledger\".\"journal_entry_files\".\"organization_id\" IN (\n  SELECT organization_id FROM core.memberships\n  WHERE user_id = auth.current_user_id()\n)",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "ledger",
+        "table": "journal_entry_files",
+        "name": "journal_entry_files_update_policy",
+        "as": "PERMISSIVE",
+        "for": "UPDATE",
+        "roles": ["authenticated_user"],
+        "using": "\"ledger\".\"journal_entry_files\".\"organization_id\" IN (\n  SELECT m.organization_id FROM core.memberships m\n  JOIN core.organizations o ON o.id = m.organization_id\n  WHERE m.user_id = auth.current_user_id() AND m.role IN ('admin', 'accountant') AND core.organization_is_not_deleted(o.deleted_at)\n)",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "ledger",
+        "table": "journal_entry_files",
+        "name": "journal_entry_files_delete_policy",
+        "as": "PERMISSIVE",
+        "for": "DELETE",
+        "roles": ["authenticated_user"],
+        "using": "\"ledger\".\"journal_entry_files\".\"organization_id\" IN (\n  SELECT m.organization_id FROM core.memberships m\n  JOIN core.organizations o ON o.id = m.organization_id\n  WHERE m.user_id = auth.current_user_id() AND m.role IN ('admin', 'accountant') AND core.organization_is_not_deleted(o.deleted_at)\n)",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "ledger",
+        "table": "journal_entry_files",
+        "name": "journal_entry_files_insert_policy",
+        "as": "PERMISSIVE",
+        "for": "INSERT",
+        "roles": ["authenticated_user"],
+        "using": null,
+        "withCheck": "\"ledger\".\"journal_entry_files\".\"organization_id\" IN (\n  SELECT m.organization_id FROM core.memberships m\n  JOIN core.organizations o ON o.id = m.organization_id\n  WHERE m.user_id = auth.current_user_id() AND m.role IN ('admin', 'accountant') AND core.organization_is_not_deleted(o.deleted_at)\n)",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "ledger",
+        "table": "journal_entry_files",
+        "name": "journal_entry_files_subscription_policy",
+        "as": "RESTRICTIVE",
+        "for": "ALL",
+        "roles": ["authenticated_user"],
+        "using": "subscription.organization_subscription_is_valid(\"ledger\".\"journal_entry_files\".\"organization_id\")",
+        "withCheck": "subscription.organization_subscription_is_valid(\"ledger\".\"journal_entry_files\".\"organization_id\")",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "tables\u0000[\"banking\",\"movement_documents\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"banking\",\"movement_documents\",\"id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"banking\",\"movement_documents\",\"organization_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"banking\",\"movement_documents\",\"movement_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"banking\",\"movement_documents\",\"file_name\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"banking\",\"movement_documents\",\"content_type\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"banking\",\"movement_documents\",\"size\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"banking\",\"movement_documents\",\"sha256\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"banking\",\"movement_documents\",\"created_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"banking\",\"movement_documents\",\"updated_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"banking\",\"movement_documents\",\"version\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"banking\",\"movement_documents_movement_sha256_uidx\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"banking\",\"movement_documents\",\"movement_documents_organization_id_organizations_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"banking\",\"movement_documents\",\"movement_documents_movement_id_movements_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "pks\u0000[\"banking\",\"movement_documents\",\"movement_documents_pkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "checks\u0000[\"banking\",\"movement_documents\",\"movement_documents_size\"]"
+    },
+    {
+      "op": "drop",
+      "key": "checks\u0000[\"banking\",\"movement_documents\",\"movement_documents_file_name\"]"
+    },
+    {
+      "op": "drop",
+      "key": "checks\u0000[\"banking\",\"movement_documents\",\"movement_documents_sha256_format\"]"
+    },
+    {
+      "op": "drop",
+      "key": "policies\u0000[\"banking\",\"movement_documents\",\"movement_documents_select_policy\"]"
+    },
+    {
+      "op": "drop",
+      "key": "policies\u0000[\"banking\",\"movement_documents\",\"movement_documents_update_policy\"]"
+    },
+    {
+      "op": "drop",
+      "key": "policies\u0000[\"banking\",\"movement_documents\",\"movement_documents_delete_policy\"]"
+    },
+    {
+      "op": "drop",
+      "key": "policies\u0000[\"banking\",\"movement_documents\",\"movement_documents_insert_policy\"]"
+    },
+    {
+      "op": "drop",
+      "key": "policies\u0000[\"banking\",\"movement_documents\",\"movement_documents_subscription_policy\"]"
     },
     {
       "op": "alter",

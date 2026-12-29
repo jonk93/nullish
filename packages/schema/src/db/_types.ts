@@ -45,7 +45,6 @@ interface Db {
     Statements: typeof DbSchema.Banking.Statements.StatementsSchema;
     Movements: typeof DbSchema.Banking.Movements.MovementsSchema;
     MovementJournal: typeof DbSchema.Banking.MovementJournal.MovementJournalEntriesSchema;
-    MovementDocuments: typeof DbSchema.Banking.MovementDocuments.MovementDocumentsSchema;
   };
   Payroll: {
     Employees: typeof DbSchema.Payroll.Employees.EmployeesSchema;

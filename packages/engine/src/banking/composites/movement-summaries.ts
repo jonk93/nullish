@@ -24,6 +24,7 @@ import { getColumns } from "drizzle-orm";
 import type { DbCollectionStoreInitArgs, DbListArgs, DbListResult } from "../../store";
 import { getBankRelation } from "../../core/_helpers/bank-relations";
 import { loadInvoiceSummaries } from "../../billing/_helpers/invoice-summaries";
+import { matchPurchasesOfMovements } from "../../billing/_helpers/purchases";
 import { listInvoicesByPaymentReferences } from "../../billing/_helpers/invoices";
 import { listEmployeeBankRelationsByIbans } from "../../payroll/_helpers/bank-relations";
 import { listPayslipsByBankRelations } from "../../payroll/_helpers/payslips";
@@ -98,20 +99,28 @@ export class DbCollectionMovementSummaries extends DbUserContext {
           id: this.#bankRelationId,
         });
 
-        if (!isPaymentAccount(relation)) {
-          return { data: movements.map((movement) => ({ movement, suggestion: null })) };
-        }
         const { organizationId } = relation;
-        const invoicesByMovement = await this.#loadSuggestedInvoices({
-          tx,
-          organizationId,
-          movements,
-        });
 
-        const payslipsByMovement = await this.#loadSuggestedPayslips({
+        // A credit card pays purchases, but neither receives the payment of an invoice nor pays
+        // a salary.
+        const payment = isPaymentAccount(relation);
+
+        const invoicesByMovement = payment
+          ? await this.#loadSuggestedInvoices({ tx, organizationId, movements })
+          : new Map<Movement["id"], InvoiceSummary>();
+
+        const payslipsByMovement = payment
+          ? await this.#loadSuggestedPayslips({
+              tx,
+              organizationId,
+              movements: movements.filter(({ id }) => !invoicesByMovement.has(id)),
+            })
+          : new Map<Movement["id"], PayslipSummary>();
+
+        const purchasesByMovement = await matchPurchasesOfMovements({
           tx,
           organizationId,
-          movements: movements.filter(({ id }) => !invoicesByMovement.has(id)),
+          movements: movements.filter(({ id }) => !payslipsByMovement.has(id)),
         });
 
         const data = movements.map((movement) =>
@@ -120,6 +129,7 @@ export class DbCollectionMovementSummaries extends DbUserContext {
             suggestion: this.#toSuggestion({
               invoiceSummary: invoicesByMovement.get(movement.id),
               payslipSummary: payslipsByMovement.get(movement.id),
+              purchaseMatches: purchasesByMovement.get(movement.id),
             }),
           }),
         );
@@ -234,9 +244,11 @@ export class DbCollectionMovementSummaries extends DbUserContext {
   #toSuggestion({
     invoiceSummary,
     payslipSummary,
+    purchaseMatches,
   }: {
     invoiceSummary: Option<InvoiceSummary>;
     payslipSummary: Option<PayslipSummary>;
+    purchaseMatches: Option<Extract<Suggestion, { type: "purchases" }>["matches"]>;
   }): Nullable<Suggestion> {
     if (nonNullish(invoiceSummary)) {
       return { type: "invoice", invoiceSummary };
@@ -244,6 +256,10 @@ export class DbCollectionMovementSummaries extends DbUserContext {
 
     if (nonNullish(payslipSummary)) {
       return { type: "payslip", payslipSummary };
+    }
+
+    if (nonNullish(purchaseMatches) && purchaseMatches.length > 0) {
+      return { type: "purchases", matches: purchaseMatches };
     }
 
     return null;

@@ -29,12 +29,12 @@ export * from "./billing/client-billing";
 export * from "./billing/invoices";
 export * from "./billing/invoice-journal";
 export * from "./billing/purchases";
+export * from "./ledger/journal-files";
 
 export * from "./banking/_schema";
 export * from "./banking/statements";
 export * from "./banking/movements";
 export * from "./banking/movement-journal";
-export * from "./banking/movement-documents";
 
 export * from "./payroll/_schema";
 export * from "./payroll/contributions";

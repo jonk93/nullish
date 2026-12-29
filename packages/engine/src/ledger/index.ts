@@ -13,3 +13,4 @@ export * from "./reports/active-accounts";
 export * from "./services/periods/period.close";
 export * from "./services/journal/journal.create";
 export * from "./services/journal/journal.update";
+export * from "./services/journal/journal.files";

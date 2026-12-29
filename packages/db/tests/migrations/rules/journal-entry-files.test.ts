@@ -4,23 +4,21 @@ import { eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/bun-sql";
 import { envDbUrl } from "@usenullish/nullish-env";
 import { assertNonNullish } from "@usenullish/nullish-common";
-import { AccountType, DbSchema } from "@usenullish/nullish-schema/db";
+import { DbSchema } from "@usenullish/nullish-schema/db";
 import {
   causeMessage,
-  createBankMovement,
-  createBankRelation,
-  createBankStatement,
+  createJournalEntry,
   createOrganization,
-  leafAccountId,
+  createPeriod,
   resetDb,
   seedUsers,
 } from "../_test-utils";
 
 const client = new BunSQL(envDbUrl());
 const db = drizzle({ client });
-const documents = DbSchema.Banking.MovementDocuments.MovementDocumentsSchema;
+const files = DbSchema.Ledger.JournalFiles.JournalEntryFilesSchema;
 
-describe("movement documents", () => {
+describe("journal entry files", () => {
   beforeAll(async () => {
     await resetDb(db);
     await seedUsers(db);
@@ -30,43 +28,44 @@ describe("movement documents", () => {
     await client.close();
   });
 
-  test("keeps a receipt with its movement's organization and audits its lifecycle", async () => {
+  test("keeps a file with the organization of its journal entry and audits its lifecycle", async () => {
     const organizationId = await createOrganization(db);
-    const bankRelationId = await createBankRelation(db, organizationId, {
-      accountId: await leafAccountId(db, organizationId, AccountType.ASSET),
-    });
-    const statementId = await createBankStatement(db, organizationId, bankRelationId);
-    const movementId = await createBankMovement(db, {
-      organizationId,
-      bankRelationId,
-      statementId,
-    });
-    const receipt = {
-      movementId,
-      fileName: "receipt.pdf",
+    await createPeriod(db, organizationId, { startOn: new Date("2026-01-01") });
+    const journalEntryId = await createJournalEntry(db, organizationId, new Date("2026-01-15"));
+    const file = {
+      journalEntryId,
+      fileName: "invoice.pdf",
       contentType: "application/pdf",
       size: 100,
       sha256: "a".repeat(64),
     };
 
     const mismatch = await db
-      .insert(documents)
-      .values({ ...receipt, organizationId: await createOrganization(db) })
+      .insert(files)
+      .values({ ...file, organizationId: await createOrganization(db) })
       .catch((error: unknown) => error);
     expect(causeMessage(mismatch)).toContain("same organization");
 
     const [row] = await db
-      .insert(documents)
-      .values({ ...receipt, organizationId })
+      .insert(files)
+      .values({ ...file, organizationId })
       .returning();
     assertNonNullish(row);
+
     const edit = await db
-      .update(documents)
+      .update(files)
       .set({ size: 500 })
-      .where(eq(documents.id, row.id))
+      .where(eq(files.id, row.id))
       .catch((error: unknown) => error);
     expect(causeMessage(edit)).toContain("cannot be edited");
-    await db.delete(documents).where(eq(documents.id, row.id));
+
+    const twice = await db
+      .insert(files)
+      .values({ ...file, organizationId, fileName: "copy.pdf" })
+      .catch((error: unknown) => error);
+    expect(causeMessage(twice)).toContain("journal_entry_files_entry_sha256_uidx");
+
+    await db.delete(files).where(eq(files.id, row.id));
 
     const logs = await db.execute<{ operation: string }>(
       sql`SELECT operation FROM audit.logs WHERE record_id = ${row.id} ORDER BY logged_at`,

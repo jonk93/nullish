@@ -7,6 +7,7 @@ import {
 } from "./bank-movements";
 import { InvoiceSummarySchema } from "./invoice-summaries";
 import { PayslipSummarySchema } from "./payslip-summaries";
+import { PurchaseMatchSchema } from "./purchases";
 
 export const BankMovementSuggestionSchema = z.discriminatedUnion("type", [
   z.strictObject({
@@ -16,6 +17,10 @@ export const BankMovementSuggestionSchema = z.discriminatedUnion("type", [
   z.strictObject({
     type: z.literal("payslip"),
     payslipSummary: PayslipSummarySchema,
+  }),
+  z.strictObject({
+    type: z.literal("purchases"),
+    matches: z.array(PurchaseMatchSchema).min(1),
   }),
 ]);
 

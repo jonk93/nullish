@@ -35,20 +35,20 @@ interface Services {
   };
   Purchases: {
     Create: { Args: z.input<typeof ServicesSchema.PurchasesSchema.CreatePurchaseArgsSchema> };
-    File: { Args: z.infer<typeof ServicesSchema.PurchasesSchema.PurchaseFileArgsSchema> };
+    Update: { Args: z.infer<typeof ServicesSchema.PurchasesSchema.UpdatePurchaseArgsSchema> };
     List: { Args: z.infer<typeof ServicesSchema.PurchasesSchema.ListPurchasesArgsSchema> };
     Summary: z.infer<typeof ServicesSchema.PurchasesSchema.PurchaseSummarySchema>;
-    Settle: { Args: z.infer<typeof ServicesSchema.PurchasesSchema.SettlePurchasesArgsSchema> };
     Match: z.infer<typeof ServicesSchema.PurchasesSchema.PurchaseMatchSchema>;
+    MovementMatch: z.infer<typeof ServicesSchema.PurchasesSchema.MovementMatchSchema>;
+  };
+  JournalFiles: {
+    Attach: { Args: z.infer<typeof ServicesSchema.JournalFilesSchema.AttachJournalFileArgsSchema> };
   };
   Banking: {
     ImportCardTransactions: {
       Args: z.input<typeof ServicesSchema.BankingSchema.ImportCardTransactionsArgsSchema>;
       Result: z.infer<typeof ServicesSchema.BankingSchema.ImportCardTransactionsResultSchema>;
       Transaction: z.infer<typeof ServicesSchema.BankingSchema.CardTransactionSchema>;
-    };
-    AttachMovementDocument: {
-      Args: z.infer<typeof ServicesSchema.BankingSchema.AttachMovementDocumentArgsSchema>;
     };
     SyncWallet: {
       Args: z.infer<typeof ServicesSchema.BankingSchema.SyncWalletArgsSchema>;

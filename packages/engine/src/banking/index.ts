@@ -8,4 +8,3 @@ export * from "./services/movement.reconcile";
 export * from "./services/movement.ignore";
 export * from "./composites/movement-summaries";
 export * from "./services/card.import";
-export * from "./services/movement.documents";

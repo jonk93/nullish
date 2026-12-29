@@ -33,6 +33,12 @@ export const PayslipJournalSchema = z.strictObject({
   type: RecordsSchema.Payroll.PayslipJournalSchema.SelectPayslipJournalEntriesSchema.shape.type,
 });
 
+// The purchase the entry books, or reverses once the purchase is void.
+export const PurchaseJournalSchema = z.strictObject({
+  purchaseId: RecordsSchema.Billing.PurchasesSchema.SelectPurchasesSchema.shape.id,
+  type: z.enum(["booking", "void"]),
+});
+
 export const PostingManualVatPostingSchema =
   RecordsSchema.Ledger.PostingManualVatPostingsSchema.SelectPostingManualVatPostingsSchema.pick({
     postingId: true,
@@ -46,6 +52,9 @@ export const SelectJournalSummariesSchema = z.strictObject({
   movementJournal: MovementJournalSchema.nullable(),
   batchJournal: BatchJournalSchema.nullable(),
   payslipJournal: PayslipJournalSchema.nullable(),
+  purchaseJournal: PurchaseJournalSchema.nullable(),
+  // How many files justify the entry, e.g. the invoice of a supplier or a receipt.
+  fileCount: z.int().nonnegative(),
   vatPostings: z.array(PostingManualVatPostingSchema),
 });
 
