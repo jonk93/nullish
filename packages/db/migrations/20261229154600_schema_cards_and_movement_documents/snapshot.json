@@ -1,0 +1,594 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "9003ccc8-2db2-4a16-a14d-9a264bb77c06",
+  "prevIds": ["9900daaf-69c8-4fb1-bc40-96b21b813c59"],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "banking", "movement_documents"],
+      "writes": [
+        "s|tbl|banking.movement_documents",
+        "n|tbl|banking.movement_documents",
+        "e|tbl|banking.movement_documents",
+        "n|rel|banking.movement_documents",
+        "n|type|banking.movement_documents",
+        "n|rel|banking.movement_documents_pkey"
+      ],
+      "reads": ["n|sch|banking"]
+    },
+    {
+      "statementType": "drop_check",
+      "statementTarget": ["table", "core", "bank_relations"],
+      "writes": [
+        "s|ck|core.bank_relations.bank_relations_iban_or_wallet",
+        "n|ck|core.bank_relations.bank_relations_iban_or_wallet",
+        "e|ck|core.bank_relations.bank_relations_iban_or_wallet",
+        "n|con|core.bank_relations.bank_relations_iban_or_wallet"
+      ],
+      "reads": [
+        "n|tbl|core.bank_relations",
+        "n|sch|core",
+        "e|col|core.bank_relations.iban",
+        "e|col|core.bank_relations.wallet_address"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "core", "bank_relations", "card_last4"],
+      "writes": [
+        "s|col|core.bank_relations.card_last4",
+        "n|col|core.bank_relations.card_last4",
+        "e|col|core.bank_relations.card_last4"
+      ],
+      "reads": ["n|tbl|core.bank_relations", "n|sch|core"]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "banking",
+        "movement_documents",
+        "movement_documents_movement_sha256_uidx"
+      ],
+      "writes": [
+        "s|idx|banking.movement_documents_movement_sha256_uidx",
+        "n|idx|banking.movement_documents_movement_sha256_uidx",
+        "e|idx|banking.movement_documents_movement_sha256_uidx",
+        "n|rel|banking.movement_documents_movement_sha256_uidx"
+      ],
+      "reads": [
+        "n|tbl|banking.movement_documents",
+        "n|sch|banking",
+        "n|col|banking.movement_documents.movement_id",
+        "n|col|banking.movement_documents.sha256"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "banking", "movement_documents"],
+      "writes": [
+        "s|fk|banking.movement_documents.movement_documents_organization_id_organizations_id_fkey",
+        "n|fk|banking.movement_documents.movement_documents_organization_id_organizations_id_fkey",
+        "e|fk|banking.movement_documents.movement_documents_organization_id_organizations_id_fkey",
+        "n|con|banking.movement_documents.movement_documents_organization_id_organizations_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|banking.movement_documents",
+        "n|sch|banking",
+        "n|tbl|core.organizations",
+        "n|sch|core",
+        "n|col|banking.movement_documents.organization_id",
+        "n|col|core.organizations.id",
+        "e|uniqueness|core.organizations.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "banking", "movement_documents"],
+      "writes": [
+        "s|fk|banking.movement_documents.movement_documents_movement_id_movements_id_fkey",
+        "n|fk|banking.movement_documents.movement_documents_movement_id_movements_id_fkey",
+        "e|fk|banking.movement_documents.movement_documents_movement_id_movements_id_fkey",
+        "n|con|banking.movement_documents.movement_documents_movement_id_movements_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|banking.movement_documents",
+        "n|sch|banking",
+        "n|tbl|banking.movements",
+        "n|sch|banking",
+        "n|col|banking.movement_documents.movement_id",
+        "n|col|banking.movements.id",
+        "e|uniqueness|banking.movements.id"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": ["table", "core", "bank_relations"],
+      "writes": [
+        "s|ck|core.bank_relations.bank_relations_iban_wallet_or_card",
+        "n|ck|core.bank_relations.bank_relations_iban_wallet_or_card",
+        "e|ck|core.bank_relations.bank_relations_iban_wallet_or_card",
+        "n|con|core.bank_relations.bank_relations_iban_wallet_or_card"
+      ],
+      "reads": [
+        "n|tbl|core.bank_relations",
+        "n|sch|core",
+        "n|col|core.bank_relations.iban",
+        "n|col|core.bank_relations.wallet_address",
+        "n|col|core.bank_relations.card_last4"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": ["table", "core", "bank_relations"],
+      "writes": [
+        "s|ck|core.bank_relations.bank_relations_card_last4_format",
+        "n|ck|core.bank_relations.bank_relations_card_last4_format",
+        "e|ck|core.bank_relations.bank_relations_card_last4_format",
+        "n|con|core.bank_relations.bank_relations_card_last4_format"
+      ],
+      "reads": ["n|tbl|core.bank_relations", "n|sch|core", "n|col|core.bank_relations.card_last4"]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": ["table", "banking", "movement_documents"],
+      "writes": [
+        "s|pol|banking.movement_documents.movement_documents_select_policy",
+        "n|pol|banking.movement_documents.movement_documents_select_policy",
+        "e|pol|banking.movement_documents.movement_documents_select_policy"
+      ],
+      "reads": [
+        "n|tbl|banking.movement_documents",
+        "n|sch|banking",
+        "n|role|authenticated_user",
+        "e|rls|banking.movement_documents"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": ["table", "banking", "movement_documents"],
+      "writes": [
+        "s|pol|banking.movement_documents.movement_documents_update_policy",
+        "n|pol|banking.movement_documents.movement_documents_update_policy",
+        "e|pol|banking.movement_documents.movement_documents_update_policy"
+      ],
+      "reads": [
+        "n|tbl|banking.movement_documents",
+        "n|sch|banking",
+        "n|role|authenticated_user",
+        "e|rls|banking.movement_documents"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": ["table", "banking", "movement_documents"],
+      "writes": [
+        "s|pol|banking.movement_documents.movement_documents_delete_policy",
+        "n|pol|banking.movement_documents.movement_documents_delete_policy",
+        "e|pol|banking.movement_documents.movement_documents_delete_policy"
+      ],
+      "reads": [
+        "n|tbl|banking.movement_documents",
+        "n|sch|banking",
+        "n|role|authenticated_user",
+        "e|rls|banking.movement_documents"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": ["table", "banking", "movement_documents"],
+      "writes": [
+        "s|pol|banking.movement_documents.movement_documents_insert_policy",
+        "n|pol|banking.movement_documents.movement_documents_insert_policy",
+        "e|pol|banking.movement_documents.movement_documents_insert_policy"
+      ],
+      "reads": [
+        "n|tbl|banking.movement_documents",
+        "n|sch|banking",
+        "n|role|authenticated_user",
+        "e|rls|banking.movement_documents"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": ["table", "banking", "movement_documents"],
+      "writes": [
+        "s|pol|banking.movement_documents.movement_documents_subscription_policy",
+        "n|pol|banking.movement_documents.movement_documents_subscription_policy",
+        "e|pol|banking.movement_documents.movement_documents_subscription_policy"
+      ],
+      "reads": [
+        "n|tbl|banking.movement_documents",
+        "n|sch|banking",
+        "n|role|authenticated_user",
+        "e|rls|banking.movement_documents"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "banking",
+        "name": "movement_documents",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "core",
+        "table": "bank_relations",
+        "name": "card_last4",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "banking",
+        "table": "movement_documents",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "banking",
+        "table": "movement_documents",
+        "name": "organization_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "banking",
+        "table": "movement_documents",
+        "name": "movement_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "banking",
+        "table": "movement_documents",
+        "name": "file_name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "banking",
+        "table": "movement_documents",
+        "name": "content_type",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "banking",
+        "table": "movement_documents",
+        "name": "size",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "banking",
+        "table": "movement_documents",
+        "name": "sha256",
+        "type": "char(64)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "banking",
+        "table": "movement_documents",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "banking",
+        "table": "movement_documents",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "banking",
+        "table": "movement_documents",
+        "name": "version",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "1",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "banking",
+        "table": "movement_documents",
+        "name": "movement_documents_movement_sha256_uidx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "movement_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "sha256",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "banking",
+        "table": "movement_documents",
+        "name": "movement_documents_organization_id_organizations_id_fkey",
+        "nameExplicit": false,
+        "columns": ["organization_id"],
+        "schemaTo": "core",
+        "tableTo": "organizations",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "banking",
+        "table": "movement_documents",
+        "name": "movement_documents_movement_id_movements_id_fkey",
+        "nameExplicit": false,
+        "columns": ["movement_id"],
+        "schemaTo": "banking",
+        "tableTo": "movements",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "banking",
+        "table": "movement_documents",
+        "name": "movement_documents_pkey",
+        "columns": ["id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "core",
+        "table": "bank_relations",
+        "name": "bank_relations_iban_wallet_or_card",
+        "value": "num_nonnulls(\"iban\", \"wallet_address\", \"card_last4\") = 1",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "core",
+        "table": "bank_relations",
+        "name": "bank_relations_card_last4_format",
+        "value": "\"card_last4\" ~ '^[0-9]{4}$'",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "banking",
+        "table": "movement_documents",
+        "name": "movement_documents_size",
+        "value": "\"size\" > 0 AND \"size\" <= 5242880",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "banking",
+        "table": "movement_documents",
+        "name": "movement_documents_file_name",
+        "value": "length(\"file_name\") BETWEEN 1 AND 255",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "banking",
+        "table": "movement_documents",
+        "name": "movement_documents_sha256_format",
+        "value": "\"sha256\" ~ '^[0-9a-f]{64}$'",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "banking",
+        "table": "movement_documents",
+        "name": "movement_documents_select_policy",
+        "as": "PERMISSIVE",
+        "for": "SELECT",
+        "roles": ["authenticated_user"],
+        "using": "\"banking\".\"movement_documents\".\"organization_id\" IN (\n  SELECT organization_id FROM core.memberships\n  WHERE user_id = auth.current_user_id()\n)",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "banking",
+        "table": "movement_documents",
+        "name": "movement_documents_update_policy",
+        "as": "PERMISSIVE",
+        "for": "UPDATE",
+        "roles": ["authenticated_user"],
+        "using": "\"banking\".\"movement_documents\".\"organization_id\" IN (\n  SELECT m.organization_id FROM core.memberships m\n  JOIN core.organizations o ON o.id = m.organization_id\n  WHERE m.user_id = auth.current_user_id() AND m.role IN ('admin', 'accountant') AND core.organization_is_not_deleted(o.deleted_at)\n)",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "banking",
+        "table": "movement_documents",
+        "name": "movement_documents_delete_policy",
+        "as": "PERMISSIVE",
+        "for": "DELETE",
+        "roles": ["authenticated_user"],
+        "using": "\"banking\".\"movement_documents\".\"organization_id\" IN (\n  SELECT m.organization_id FROM core.memberships m\n  JOIN core.organizations o ON o.id = m.organization_id\n  WHERE m.user_id = auth.current_user_id() AND m.role IN ('admin', 'accountant') AND core.organization_is_not_deleted(o.deleted_at)\n)",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "banking",
+        "table": "movement_documents",
+        "name": "movement_documents_insert_policy",
+        "as": "PERMISSIVE",
+        "for": "INSERT",
+        "roles": ["authenticated_user"],
+        "using": null,
+        "withCheck": "\"banking\".\"movement_documents\".\"organization_id\" IN (\n  SELECT m.organization_id FROM core.memberships m\n  JOIN core.organizations o ON o.id = m.organization_id\n  WHERE m.user_id = auth.current_user_id() AND m.role IN ('admin', 'accountant') AND core.organization_is_not_deleted(o.deleted_at)\n)",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "banking",
+        "table": "movement_documents",
+        "name": "movement_documents_subscription_policy",
+        "as": "RESTRICTIVE",
+        "for": "ALL",
+        "roles": ["authenticated_user"],
+        "using": "subscription.organization_subscription_is_valid(\"banking\".\"movement_documents\".\"organization_id\")",
+        "withCheck": "subscription.organization_subscription_is_valid(\"banking\".\"movement_documents\".\"organization_id\")",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "checks\u0000[\"core\",\"bank_relations\",\"bank_relations_iban_or_wallet\"]"
+    }
+  ]
+}

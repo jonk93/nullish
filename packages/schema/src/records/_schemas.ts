@@ -20,6 +20,7 @@ import * as InvoiceJournalSchema from "./schemas/billing/invoice-journal";
 import * as StatementsSchema from "./schemas/banking/statements";
 import * as MovementsSchema from "./schemas/banking/movements";
 import * as MovementJournalSchema from "./schemas/banking/movement-journal";
+import * as MovementDocumentsSchema from "./schemas/banking/movement-documents";
 import * as AccountingSchema from "./schemas/core/accounting";
 import * as BankSchema from "./schemas/core/bank";
 import * as BillingSchema from "./schemas/core/billing";
@@ -101,6 +102,7 @@ const RecordsSchema = {
     StatementsSchema,
     MovementsSchema,
     MovementJournalSchema,
+    MovementDocumentsSchema,
   },
   Metering: {
     LlmUsagesSchema,

@@ -87,6 +87,9 @@ export const isPaymentWallet = <T extends WalletRelation>(
   relation.walletChainId !== null &&
   isWalletChainId(relation.walletChainId);
 
+export const isPaymentAccount = (relation: WalletRelation & { iban: string | null }): boolean =>
+  relation.iban !== null || isPaymentWallet(relation);
+
 export const isSavingsModule = ({
   chainId,
   address,

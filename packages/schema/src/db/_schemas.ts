@@ -16,6 +16,7 @@ import * as InvoiceJournalSchema from "./schemas/billing/invoice-journal";
 import * as StatementsSchema from "./schemas/banking/statements";
 import * as MovementsSchema from "./schemas/banking/movements";
 import * as MovementJournalSchema from "./schemas/banking/movement-journal";
+import * as MovementDocumentsSchema from "./schemas/banking/movement-documents";
 import * as EmployeesSchema from "./schemas/payroll/employees";
 import * as EmployeeBankRelationsSchema from "./schemas/payroll/bank";
 import * as EmploymentsSchema from "./schemas/payroll/employments";
@@ -100,6 +101,7 @@ const DbSchema = {
     Statements: StatementsSchema,
     Movements: MovementsSchema,
     MovementJournal: MovementJournalSchema,
+    MovementDocuments: MovementDocumentsSchema,
   },
   Payroll: {
     Employees: EmployeesSchema,

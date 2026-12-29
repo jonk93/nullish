@@ -1,3 +1,4 @@
+import * as z from "zod";
 import { createInsertSchema, createSelectSchema, createUpdateSchema } from "drizzle-orm/zod";
 import { BankRelationsSchema } from "../../../db/schemas/core/bank";
 import {
@@ -16,6 +17,10 @@ const refineBankRelations = {
   invoiceIban: IbanSchema.nullable(),
   walletAddress: WalletAddressSchema.nullable(),
   walletChainId: WalletChainIdSchema.nullable(),
+  cardLast4: z
+    .string()
+    .regex(/^[0-9]{4}$/, "The last four digits of the card")
+    .nullable(),
 };
 
 export const SelectBankRelationsSchema = createSelectSchema(
@@ -32,7 +37,13 @@ export const InsertBankRelationsSchema = createInsertSchema(
     autoReconcileBy: true,
     walletStartOn: true,
   })
-  .partial({ iban: true, invoiceIban: true, walletAddress: true, walletChainId: true });
+  .partial({
+    iban: true,
+    invoiceIban: true,
+    walletAddress: true,
+    walletChainId: true,
+    cardLast4: true,
+  });
 export const UpdateBankRelationsSchema = createUpdateSchema(
   BankRelationsSchema,
   refineBankRelations,

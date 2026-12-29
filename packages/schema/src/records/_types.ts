@@ -209,6 +209,14 @@ interface Records {
         typeof RecordsSchema.Banking.MovementJournalSchema.InsertMovementJournalEntriesSchema
       >;
     };
+    MovementDocuments: {
+      Select: z.infer<
+        typeof RecordsSchema.Banking.MovementDocumentsSchema.SelectMovementDocumentsSchema
+      >;
+      Insert: z.infer<
+        typeof RecordsSchema.Banking.MovementDocumentsSchema.InsertMovementDocumentsSchema
+      >;
+    };
   };
   Chat: {
     Conversations: {

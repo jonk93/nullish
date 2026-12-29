@@ -33,6 +33,7 @@ export * from "./banking/_schema";
 export * from "./banking/statements";
 export * from "./banking/movements";
 export * from "./banking/movement-journal";
+export * from "./banking/movement-documents";
 
 export * from "./payroll/_schema";
 export * from "./payroll/contributions";

@@ -13,6 +13,9 @@ import {
   billingSettingsRow,
   causeMessage,
   createBankRelation,
+  createBankStatement,
+  createClient,
+  createClientBillingSettings,
   createOrganization,
   leafAccountId,
   resetDb,
@@ -132,11 +135,11 @@ describe("bank relations", () => {
     });
 
     test.each([
-      ["neither an IBAN nor a wallet", { currency: "CHF" }, "bank_relations_iban_or_wallet"],
+      ["neither an IBAN nor a wallet", { currency: "CHF" }, "bank_relations_iban_wallet_or_card"],
       [
         "an IBAN and a wallet",
         { iban: "CH9300762011623852957", walletAddress, walletChainId: 1 },
-        "bank_relations_iban_or_wallet",
+        "bank_relations_iban_wallet_or_card",
       ],
       [
         "a wallet in CHF",
@@ -164,6 +167,101 @@ describe("bank relations", () => {
       const error = await insert(values).catch((e: unknown) => e);
 
       expect(causeMessage(error)).toContain(constraint);
+    });
+  });
+
+  describe("card", () => {
+    const insert = async (values: Partial<typeof bankRelations.$inferInsert>) =>
+      db
+        .insert(bankRelations)
+        .values({
+          organizationId,
+          name: "Visa",
+          currency: "CHF",
+          accountId: await leafAccountId(db, organizationId, AccountType.LIABILITY),
+          ...values,
+        })
+        .returning();
+
+    test("accepts a card with its last four digits and a liability account", async () => {
+      const [row] = await insert({ cardLast4: "1234" });
+
+      expect(row).toMatchObject({ iban: null, walletAddress: null, cardLast4: "1234" });
+    });
+
+    test.each([
+      ["more than the last four digits", { cardLast4: "4000123412341234" }],
+      ["letters", { cardLast4: "12a4" }],
+    ])("rejects %s", async (_, values) => {
+      const error = await insert(values).catch((e: unknown) => e);
+
+      expect(causeMessage(error)).toContain("bank_relations_card_last4_format");
+    });
+
+    test("keeps the card and currency of imported amounts, but allows a rename", async () => {
+      const [card] = await insert({ cardLast4: "1234" });
+      assertNonNullish(card);
+      await createBankStatement(db, organizationId, card.id);
+      const update = (values: Partial<typeof bankRelations.$inferInsert>) =>
+        db.update(bankRelations).set(values).where(eq(bankRelations.id, card.id)).returning();
+
+      for (const change of [
+        { cardLast4: "5678" },
+        { currency: "EUR" },
+        { cardLast4: null, iban: "CH9300762011623852957", accountId: assetAccountId },
+      ]) {
+        const error = await update(change).catch((e: unknown) => e);
+        expect(causeMessage(error)).toContain("already has statements");
+      }
+      expect((await update({ name: "Company card" }))[0]?.name).toBe("Company card");
+    });
+
+    test("rejects a card as a default payment account for the organization or a client", async () => {
+      const [card] = await insert({ cardLast4: "1234" });
+      assertNonNullish(card);
+      const clientId = await createClient(db, organizationId);
+      const settings = await billingSettingsRow(db, organizationId);
+      const orgError = await db
+        .update(billingSettings)
+        .set({ bankRelationId: card.id })
+        .where(eq(billingSettings.id, settings.id))
+        .catch((e: unknown) => e);
+      const clientError = await createClientBillingSettings(db, organizationId, clientId, {
+        bankRelationId: card.id,
+      }).catch((e: unknown) => e);
+
+      expect(causeMessage(orgError)).toContain("cannot receive payments");
+      expect(causeMessage(clientError)).toContain("cannot receive payments");
+    });
+
+    test("rejects a card with an IBAN", async () => {
+      const error = await insert({ cardLast4: "1234", iban: "CH9300762011623852957" }).catch(
+        (e: unknown) => e,
+      );
+
+      expect(causeMessage(error)).toContain("bank_relations_iban_wallet_or_card");
+    });
+
+    test("rejects a card on an asset account", async () => {
+      const error = await insert({ cardLast4: "1234", accountId: assetAccountId }).catch(
+        (e: unknown) => e,
+      );
+
+      expect(causeMessage(error)).toContain("is not a liability account of the organization");
+    });
+
+    test("rejects a bank account which becomes a card on its asset account", async () => {
+      const bankRelationId = await createBankRelation(db, organizationId, {
+        accountId: assetAccountId,
+      });
+
+      const error = await db
+        .update(bankRelations)
+        .set({ iban: null, cardLast4: "1234" })
+        .where(eq(bankRelations.id, bankRelationId))
+        .catch((e: unknown) => e);
+
+      expect(causeMessage(error)).toContain("is not a liability account of the organization");
     });
   });
 

@@ -16,8 +16,10 @@ export const BankRelationsSchema = CoreSchema.table(
     id: primaryKey(),
     organizationId: organizationIdReference(),
     name: pg.text().notNull(),
-    // Either an IBAN, or the address of a wallet and the EIP-155 ID of its chain.
+    // Either an IBAN, the address of a wallet and the EIP-155 ID of its chain, or the last four
+    // digits of a credit card. Never the number of the card.
     iban: pg.text(),
+    cardLast4: pg.text(),
     walletAddress: pg.text(),
     walletChainId: pg.integer(),
     // What the wallet holds in the savings modules of Frankencoin, instead of the wallet itself.
@@ -59,9 +61,10 @@ export const BankRelationsSchema = CoreSchema.table(
       .on(table.organizationId, table.walletChainId, table.walletAddress, table.walletSavings),
     pg.check("bank_relations_wallet_address_format", walletAddressFormatCheck(table.walletAddress)),
     pg.check(
-      "bank_relations_iban_or_wallet",
-      sql`num_nonnulls(${table.iban}, ${table.walletAddress}) = 1`,
+      "bank_relations_iban_wallet_or_card",
+      sql`num_nonnulls(${table.iban}, ${table.walletAddress}, ${table.cardLast4}) = 1`,
     ),
+    pg.check("bank_relations_card_last4_format", sql`${table.cardLast4} ~ '^[0-9]{4}$'`),
     pg.check(
       "bank_relations_auto_reconcile_requires_wallet",
       sql`NOT ${table.autoReconcile} OR ${table.walletAddress} IS NOT NULL`,
