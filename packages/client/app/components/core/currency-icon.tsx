@@ -1,20 +1,18 @@
-import { CURRENCY_ICONS } from "@usenullish/nullish-assets/currencies";
 import { isNullish, type Option } from "@usenullish/nullish-common";
 import type { Api } from "@usenullish/nullish-schema/server";
 
-const SOURCES = new Map(
-  Object.entries(CURRENCY_ICONS).map(([code, svg]) => [
-    code,
-    `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`,
-  ]),
-);
+// Served as files of the app itself: its content security policy only loads images from its own
+// origin, so an icon inlined as a data URI stays blank.
+const SOURCES: Readonly<Record<string, string>> = {
+  ZCHF: "/currencies/zchf.svg",
+};
 
 export const CurrencyIcon = ({
   code,
 }: {
   code: Option<Api["Currencies"]["Client"]["Currency"]["code"]>;
 }) => {
-  const src = isNullish(code) ? undefined : SOURCES.get(code);
+  const src = isNullish(code) ? undefined : SOURCES[code];
 
   if (isNullish(src)) {
     return null;
