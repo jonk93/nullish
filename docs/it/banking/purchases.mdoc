@@ -1,0 +1,35 @@
+---
+title: Acquisti
+description: Fatture dei fornitori e spese pagate, contabilizzate all'inserimento e saldate dal loro pagamento.
+head:
+  - tag: title
+    content: "Acquisti: fatture dei fornitori e spese | nullish"
+---
+
+Un acquisto è ciò che dovete per qualcosa che avete comprato: la fattura di un fornitore, o una spesa già pagata, come un conto del ristorante pagato con la carta. Entrambi funzionano allo stesso modo.
+
+## Una regola
+
+Un acquisto è contabilizzato quando lo inserite, alla data del suo documento. Il suo pagamento lo salda soltanto.
+
+1. **Inseritelo** con il file, l'importo, il conto di costo e l'aliquota IVA. nullish contabilizza il costo contro un conto transitorio.
+2. **Resta aperto** finché il suo pagamento non compare su un conto bancario, un portafoglio o una carta di credito.
+3. **Saldatelo** con quel movimento. Il movimento è contabilizzato contro il conto transitorio. Il costo non è contabilizzato una seconda volta.
+
+Un giustificativo può così essere in contabilità giorni prima dell'importazione dell'estratto della carta, nel periodo corretto.
+
+## Due conti transitori
+
+- **Le fatture da pagare** stanno sul conto creditori. Il suo saldo è ciò che dovete ai vostri fornitori.
+- **Le spese già pagate** stanno sul conto di sistema «Spese pagate in attesa del loro pagamento». Il suo saldo è ciò che attende ancora un movimento della carta o della banca. Impostatelo nei conti di sistema prima di inserire la prima.
+
+## Pagamenti
+
+- Un movimento può pagare più fatture, e una fattura può essere pagata in più parti.
+- Gli acquisti devono coprire l'intero movimento. Se alla carta è stato addebitato più del giustificativo, per esempio con una mancia, annullate l'acquisto e inseritelo di nuovo con l'importo pagato.
+- Un acquisto è saldato da un movimento nella sua stessa valuta.
+- Un acquisto che nessun movimento ha pagato può essere annullato. La sua registrazione viene stornata.
+
+## Con un assistente
+
+Per ora gli acquisti si inseriscono e si saldano tramite il [server MCP](/it/developers/mcp/): `create_purchase`, `list_purchases`, `list_purchase_matches` e `settle_purchases`. L'assistente propone quale acquisto un movimento paga, in base a riferimento, importo, data e fornitore, e lo salda quando c'è un solo candidato.

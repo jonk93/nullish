@@ -1,0 +1,35 @@
+---
+title: Achats
+description: Factures de fournisseurs et dépenses payées, comptabilisées à la saisie et soldées par leur paiement.
+head:
+  - tag: title
+    content: "Achats : factures de fournisseurs et dépenses | nullish"
+---
+
+Un achat est ce que vous devez pour quelque chose que vous avez acheté : la facture d'un fournisseur, ou une dépense déjà payée, comme une addition de restaurant réglée par carte. Les deux fonctionnent de la même manière.
+
+## Une règle
+
+Un achat est comptabilisé lorsque vous le saisissez, à la date de son document. Son paiement ne fait que le solder.
+
+1. **Saisissez-le** avec son fichier, son montant, son compte de charge et son taux de TVA. nullish comptabilise la charge contre un compte de passage.
+2. **Il reste ouvert** jusqu'à ce que son paiement apparaisse sur un compte bancaire, un portefeuille ou une carte de crédit.
+3. **Soldez-le** avec ce mouvement. Le mouvement est comptabilisé contre le compte de passage. La charge n'est pas comptabilisée une seconde fois.
+
+Un justificatif peut ainsi figurer dans la comptabilité plusieurs jours avant l'import du relevé de carte, dans la bonne période.
+
+## Deux comptes de passage
+
+- **Les factures à payer** figurent sur le compte créanciers. Son solde est ce que vous devez à vos fournisseurs.
+- **Les dépenses déjà payées** figurent sur le compte système « Dépenses payées en attente de leur paiement ». Son solde est ce qui attend encore un mouvement de carte ou de banque. Définissez-le dans les comptes système avant de saisir la première.
+
+## Paiements
+
+- Un mouvement peut payer plusieurs factures, et une facture peut être payée en plusieurs parties.
+- Les achats doivent couvrir tout le mouvement. Si la carte a été débitée d'un montant supérieur au justificatif, par exemple avec un pourboire, annulez l'achat et saisissez-le à nouveau avec le montant payé.
+- Un achat est soldé par un mouvement dans sa propre devise.
+- Un achat qu'aucun mouvement n'a payé peut être annulé. Son écriture est alors extournée.
+
+## Avec un assistant
+
+Pour l'instant, les achats sont saisis et soldés par le [serveur MCP](/fr/developers/mcp/) : `create_purchase`, `list_purchases`, `list_purchase_matches` et `settle_purchases`. L'assistant propose quel achat un mouvement paie, selon la référence, le montant, la date et le fournisseur, et le solde lorsqu'il n'y a qu'un seul candidat.

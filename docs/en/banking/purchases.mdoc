@@ -1,0 +1,35 @@
+---
+title: Purchases
+description: Supplier invoices and paid expenses, booked on entry and settled by their payment.
+head:
+  - tag: title
+    content: "Purchases: supplier invoices and expenses | nullish"
+---
+
+A purchase is what you owe for something you bought: the invoice of a supplier, or an expense you already paid, such as a restaurant bill paid by card. Both work the same way.
+
+## One rule
+
+A purchase is booked when you enter it, on the date of its document. Its payment only settles it.
+
+1. **Enter it** with its file, amount, expense account and VAT rate. nullish books the expense against a clearing account.
+2. **It stays open** until its payment shows up on a bank account, a wallet or a credit card.
+3. **Settle it** with that movement. The movement is booked against the clearing account. The expense is not booked again.
+
+So a receipt can be in the books days before the card statement is imported, in the right period.
+
+## Two clearing accounts
+
+- **Invoices to pay** are carried on the creditor account. Its balance is what you owe your suppliers.
+- **Expenses already paid** are carried on the system account "Paid expenses awaiting their payment". Its balance is what still waits for a card or bank movement. Set it under the system accounts before entering the first one.
+
+## Payments
+
+- One movement can pay several invoices, and an invoice can be paid in several parts.
+- The purchases must take the whole movement. If the card was charged more than the receipt, for example with a tip, void the purchase and enter it again with what was paid.
+- A purchase is settled by a movement in its own currency.
+- A purchase which no movement has paid can be voided. That reverses its booking.
+
+## With an assistant
+
+For now, purchases are entered and settled through the [MCP server](/en/developers/mcp/): `create_purchase`, `list_purchases`, `list_purchase_matches` and `settle_purchases`. The assistant proposes which purchase a movement pays, by reference, amount, date and supplier, and settles it when there is only one candidate.

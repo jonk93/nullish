@@ -1,0 +1,35 @@
+---
+title: Einkäufe
+description: Lieferantenrechnungen und bezahlte Ausgaben, bei der Erfassung verbucht und durch ihre Zahlung ausgeglichen.
+head:
+  - tag: title
+    content: "Einkäufe: Lieferantenrechnungen und Ausgaben | nullish"
+---
+
+Ein Einkauf ist, was Sie für etwas Gekauftes schulden: die Rechnung eines Lieferanten oder eine bereits bezahlte Ausgabe, etwa eine Restaurantrechnung, die Sie mit der Karte bezahlt haben. Beide funktionieren gleich.
+
+## Eine Regel
+
+Ein Einkauf wird verbucht, wenn Sie ihn erfassen, auf das Datum seines Belegs. Seine Zahlung gleicht ihn nur aus.
+
+1. **Erfassen** Sie ihn mit Datei, Betrag, Aufwandkonto und MWST-Satz. nullish verbucht den Aufwand gegen ein Durchlaufkonto.
+2. **Er bleibt offen**, bis seine Zahlung auf einem Bankkonto, einem Wallet oder einer Kreditkarte erscheint.
+3. **Gleichen Sie ihn aus** mit dieser Bewegung. Die Bewegung wird gegen das Durchlaufkonto verbucht. Der Aufwand wird nicht noch einmal verbucht.
+
+Ein Beleg kann so Tage vor dem Import der Kartenabrechnung in der Buchhaltung stehen, in der richtigen Periode.
+
+## Zwei Durchlaufkonten
+
+- **Zu zahlende Rechnungen** stehen auf dem Kreditorenkonto. Sein Saldo ist, was Sie Ihren Lieferanten schulden.
+- **Bereits bezahlte Ausgaben** stehen auf dem Systemkonto «Bezahlte Ausgaben ohne Zahlungszuordnung». Sein Saldo ist, was noch auf eine Karten- oder Bankbewegung wartet. Legen Sie es bei den Systemkonten fest, bevor Sie die erste erfassen.
+
+## Zahlungen
+
+- Eine Bewegung kann mehrere Rechnungen bezahlen, und eine Rechnung kann in mehreren Teilen bezahlt werden.
+- Die Einkäufe müssen die ganze Bewegung aufnehmen. Wurde die Karte mit mehr belastet als auf dem Beleg steht, etwa wegen eines Trinkgelds, stornieren Sie den Einkauf und erfassen Sie ihn mit dem bezahlten Betrag neu.
+- Ein Einkauf wird durch eine Bewegung in seiner eigenen Währung ausgeglichen.
+- Ein Einkauf, den noch keine Bewegung bezahlt hat, kann storniert werden. Das kehrt seine Buchung um.
+
+## Mit einem Assistenten
+
+Vorerst werden Einkäufe über den [MCP-Server](/de/developers/mcp/) erfasst und ausgeglichen: `create_purchase`, `list_purchases`, `list_purchase_matches` und `settle_purchases`. Der Assistent schlägt vor, welchen Einkauf eine Bewegung bezahlt, anhand von Referenz, Betrag, Datum und Lieferant, und gleicht ihn aus, wenn es nur einen Kandidaten gibt.
