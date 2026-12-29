@@ -958,7 +958,8 @@
       "create": "Crea conto bancario",
       "upload_file": "Carica un file bancario",
       "import": "Importa",
-      "sync": "Sincronizza il portafoglio"
+      "sync": "Sincronizza il portafoglio",
+      "import_card": "Importa le transazioni della carta"
     },
     "state": {
       "creating": "Creazione…",
@@ -968,7 +969,7 @@
     },
     "label": {
       "iban": "IBAN",
-      "iban_or_wallet": "IBAN / Portafoglio",
+      "iban_or_wallet": "IBAN / Portafoglio / Carta",
       "sync_start_on": "Importa dal",
       "qr_iban": "QR-IBAN",
       "account": "Conto contabile",
@@ -981,7 +982,12 @@
       "wallet_address": "Indirizzo del portafoglio",
       "wallet_chain": "Blockchain",
       "auto_reconcile": "Sincronizza automaticamente e registra i pagamenti esatti a 1 ZCHF = 1 CHF",
-      "wallet_savings": "Frankencoin Savings di questo portafoglio (depositi, prelievi e interessi)"
+      "wallet_savings": "Frankencoin Savings di questo portafoglio (depositi, prelievi e interessi)",
+      "kind": "Tipo",
+      "kind_bank": "Conto bancario",
+      "kind_card": "Carta di credito",
+      "card_last4": "Ultime 4 cifre della carta",
+      "card": "Carta"
     },
     "text": {
       "details": "Dettagli del conto",
@@ -1018,7 +1024,10 @@
       "preview_error": "Non è stato possibile leggere il file.",
       "sync_success": "{inserted} trasferimenti importati, {reconciled} registrati automaticamente.",
       "sync_nothing_new": "Nessun nuovo trasferimento. Quelli degli ultimi 30 minuti vengono importati più tardi.",
-      "sync_error": "Non è stato possibile sincronizzare il portafoglio."
+      "sync_error": "Non è stato possibile sincronizzare il portafoglio.",
+      "card_import_success": "{inserted} transazioni importate, {existing} già presenti, {skipped} righe ignorate.",
+      "card_import_error": "Non è stato possibile importare le transazioni della carta.",
+      "card_import_too_large": "Il file è troppo grande (2 MB al massimo)."
     }
   },
   "bank_movements": {

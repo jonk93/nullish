@@ -958,7 +958,8 @@
       "create": "Create bank account",
       "upload_file": "Upload bank file",
       "import": "Import",
-      "sync": "Sync wallet"
+      "sync": "Sync wallet",
+      "import_card": "Import card transactions"
     },
     "state": {
       "creating": "Creating…",
@@ -968,7 +969,7 @@
     },
     "label": {
       "iban": "IBAN",
-      "iban_or_wallet": "IBAN / Wallet",
+      "iban_or_wallet": "IBAN / Wallet / Card",
       "sync_start_on": "Import from",
       "qr_iban": "QR-IBAN",
       "account": "Ledger account",
@@ -981,7 +982,12 @@
       "wallet_address": "Wallet address",
       "wallet_chain": "Chain",
       "auto_reconcile": "Sync automatically and book exact payments at 1 ZCHF = 1 CHF",
-      "wallet_savings": "Frankencoin Savings of this wallet (deposits, withdrawals and interest)"
+      "wallet_savings": "Frankencoin Savings of this wallet (deposits, withdrawals and interest)",
+      "kind": "Type",
+      "kind_bank": "Bank account",
+      "kind_card": "Credit card",
+      "card_last4": "Last 4 digits of the card",
+      "card": "Card"
     },
     "text": {
       "details": "Account details",
@@ -1018,7 +1024,10 @@
       "preview_error": "The file could not be read.",
       "sync_success": "{inserted} transfers imported, {reconciled} booked automatically.",
       "sync_nothing_new": "No new transfer. Those of the last 30 minutes are imported later.",
-      "sync_error": "The wallet could not be synced."
+      "sync_error": "The wallet could not be synced.",
+      "card_import_success": "{inserted} transactions imported, {existing} already imported, {skipped} rows skipped.",
+      "card_import_error": "The card transactions could not be imported.",
+      "card_import_too_large": "The file is too large (2 MB at most)."
     }
   },
   "bank_movements": {

@@ -958,7 +958,8 @@
       "create": "Bankkonto erstellen",
       "upload_file": "Bankdatei hochladen",
       "import": "Importieren",
-      "sync": "Wallet synchronisieren"
+      "sync": "Wallet synchronisieren",
+      "import_card": "Kartentransaktionen importieren"
     },
     "state": {
       "creating": "Wird erstellt…",
@@ -968,7 +969,7 @@
     },
     "label": {
       "iban": "IBAN",
-      "iban_or_wallet": "IBAN / Wallet",
+      "iban_or_wallet": "IBAN / Wallet / Karte",
       "sync_start_on": "Importieren ab",
       "qr_iban": "QR-IBAN",
       "account": "Buchhaltungskonto",
@@ -981,7 +982,12 @@
       "wallet_address": "Wallet-Adresse",
       "wallet_chain": "Blockchain",
       "auto_reconcile": "Automatisch synchronisieren und exakte Zahlungen zu 1 ZCHF = 1 CHF verbuchen",
-      "wallet_savings": "Frankencoin Savings dieses Wallets (Einzahlungen, Auszahlungen und Zinsen)"
+      "wallet_savings": "Frankencoin Savings dieses Wallets (Einzahlungen, Auszahlungen und Zinsen)",
+      "kind": "Art",
+      "kind_bank": "Bankkonto",
+      "kind_card": "Kreditkarte",
+      "card_last4": "Letzte 4 Ziffern der Karte",
+      "card": "Karte"
     },
     "text": {
       "details": "Kontodetails",
@@ -1018,7 +1024,10 @@
       "preview_error": "Die Datei konnte nicht gelesen werden.",
       "sync_success": "{inserted} Überweisungen importiert, {reconciled} automatisch verbucht.",
       "sync_nothing_new": "Keine neue Überweisung. Die der letzten 30 Minuten werden später importiert.",
-      "sync_error": "Das Wallet konnte nicht synchronisiert werden."
+      "sync_error": "Das Wallet konnte nicht synchronisiert werden.",
+      "card_import_success": "{inserted} Transaktionen importiert, {existing} bereits vorhanden, {skipped} Zeilen übersprungen.",
+      "card_import_error": "Die Kartentransaktionen konnten nicht importiert werden.",
+      "card_import_too_large": "Die Datei ist zu gross (maximal 2 MB)."
     }
   },
   "bank_movements": {

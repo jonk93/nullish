@@ -4,10 +4,16 @@ import type { Api } from "@usenullish/nullish-schema/server";
 import { AccountType, WALLET_CURRENCY } from "@usenullish/nullish-schema/db";
 import { Field, FieldDescription, FieldLabel } from "~/ui/components/field";
 import { Input } from "~/ui/components/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "~/ui/components/select";
 import { WalletFields } from "~/components/banking/form/wallet-fields";
 import { CurrencyCombobox } from "~/components/core/currency-combobox";
 import { AccountCombobox } from "~/components/settings/accounts/combobox/account-combobox";
-import { useOptionalAccounts } from "~/context/contexts/accounts.context";
 import { useOptionalAccountingSettings } from "~/context/contexts/accounting-settings.context";
 import { useI18n } from "~/kit/i18n/i18n.context";
 import { replacePlaceholders } from "~/kit/i18n/i18n.utils";
@@ -27,7 +33,6 @@ export const BankRelationFields = ({
   bankRelations?: Api["BankRelations"]["Client"]["GetBankRelationsResponse"]["data"];
 }) => {
   const { i18n } = useI18n();
-  const accounts = useOptionalAccounts();
   const accountingSettings = useOptionalAccountingSettings();
   const nameId = useId();
   const ibanId = useId();
@@ -35,7 +40,6 @@ export const BankRelationFields = ({
   const currencyId = useId();
   const accountId = useId();
 
-  const [name, setName] = useState(bankRelation?.name ?? "");
   const [iban, setIban] = useState(
     isNullish(bankRelation?.iban) ? "" : formatIban(bankRelation.iban),
   );
@@ -45,6 +49,14 @@ export const BankRelationFields = ({
   const [currency, setCurrency] = useState<Option<string>>(
     bankRelation?.currency ?? accountingSettings?.baseCurrency,
   );
+  const kinds = [
+    { value: "bank", label: i18n.bank_relations.label.kind_bank },
+    { value: "card", label: i18n.bank_relations.label.kind_card },
+  ];
+  const [card, setCard] = useState(nonNullish(bankRelation?.cardLast4));
+  const kindId = useId();
+  const cardLast4Id = useId();
+  const wallet = currency === WALLET_CURRENCY;
 
   const [selectedAccountId, setSelectedAccountId] = useState(bankRelation?.accountId);
   const sharedWith = bankRelations.find(
@@ -52,9 +64,7 @@ export const BankRelationFields = ({
       id !== bankRelation?.id && usedAccountId === selectedAccountId,
   );
 
-  const notAssetAccountIds = (accounts ?? [])
-    .filter(({ type }) => type !== AccountType.ASSET)
-    .map(({ id }) => id);
+  const accountType = card ? AccountType.LIABILITY : AccountType.ASSET;
 
   return (
     <>
@@ -63,8 +73,7 @@ export const BankRelationFields = ({
         <Input
           id={nameId}
           name="name"
-          value={name}
-          onChange={($event) => setName($event.target.value)}
+          defaultValue={bankRelation?.name ?? ""}
           required
           {...testId(testIds.bankRelations.name)}
         />
@@ -76,12 +85,55 @@ export const BankRelationFields = ({
           id={currencyId}
           name="currency"
           value={currency}
+          filter={({ currency }) => !card || currency.code !== WALLET_CURRENCY}
           onValueChange={(code) => setCurrency(code ?? currency)}
         />
       </Field>
 
-      {currency === WALLET_CURRENCY ? (
+      {!wallet && isNullish(bankRelation) && (
+        <Field>
+          <FieldLabel htmlFor={kindId}>{i18n.bank_relations.label.kind}</FieldLabel>
+          <Select
+            items={kinds}
+            value={card ? "card" : "bank"}
+            onValueChange={(value) => {
+              setCard(value === "card");
+              setSelectedAccountId(undefined);
+            }}
+          >
+            <SelectTrigger id={kindId} className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {kinds.map(({ value, label }) => (
+                <SelectItem key={value} value={value}>
+                  {label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </Field>
+      )}
+
+      {wallet ? (
         <WalletFields bankRelation={bankRelation} />
+      ) : card ? (
+        <Field>
+          <FieldLabel htmlFor={cardLast4Id}>{i18n.bank_relations.label.card_last4}</FieldLabel>
+          <Input
+            id={cardLast4Id}
+            name="cardLast4"
+            defaultValue={bankRelation?.cardLast4 ?? ""}
+            placeholder="1234"
+            pattern="[0-9]{4}"
+            inputMode="numeric"
+            maxLength={4}
+            autoComplete="off"
+            data-1p-ignore
+            data-lpignore="true"
+            required
+          />
+        </Field>
       ) : (
         <>
           <Field>
@@ -115,8 +167,9 @@ export const BankRelationFields = ({
         <AccountCombobox
           id={accountId}
           name="accountId"
+          key={accountType}
           defaultAccountId={bankRelation?.accountId}
-          excludedAccountIds={notAssetAccountIds}
+          filter={({ account }) => account.type === accountType}
           postableOnly
           onAccountChange={setSelectedAccountId}
         />

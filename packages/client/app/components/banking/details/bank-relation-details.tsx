@@ -11,6 +11,7 @@ import { ImportStatements } from "~/components/banking/import/import-statements"
 import { CurrencyIcon } from "~/components/core/currency-icon";
 import { WalletExplorerLink } from "~/components/banking/wallet-explorer-link";
 import { SyncBankRelation } from "~/components/banking/sync/sync-bank-relation";
+import { ImportCardTransactions } from "~/components/banking/import/import-card-transactions";
 import { DeleteBankRelation } from "~/components/banking/delete/delete-bank-relation";
 import { WriteGuard } from "~/components/auth/guards/write-guard";
 import { useOrganization } from "~/context/contexts/organization.context";
@@ -42,6 +43,10 @@ export const BankRelationDetails = ({
     {
       label: i18n.bank_relations.label.iban,
       value: isNullish(bankRelation.iban) ? null : formatIban(bankRelation.iban),
+    },
+    {
+      label: i18n.bank_relations.label.card,
+      value: isNullish(bankRelation.cardLast4) ? null : `•••• ${bankRelation.cardLast4}`,
     },
     {
       label: i18n.bank_relations.label.wallet_address,
@@ -91,7 +96,9 @@ export const BankRelationDetails = ({
 
         <WriteGuard>
           <div className="flex flex-wrap gap-2">
-            {nonNullish(bankRelation.walletAddress) ? (
+            {nonNullish(bankRelation.cardLast4) ? (
+              <ImportCardTransactions bankRelation={bankRelation} />
+            ) : nonNullish(bankRelation.walletAddress) ? (
               <SyncBankRelation bankRelation={bankRelation} firstImport={firstImport} />
             ) : (
               <Button onClick={() => setUploadOpen(true)} {...testId(testIds.bankRelations.upload)}>

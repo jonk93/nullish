@@ -12,6 +12,7 @@ export const readBankRelationFormFields = ({ formData }: { formData: FormData })
   iban: normalizeIban(readTextFormField({ formData, key: "iban" })),
   invoiceIban: normalizeIban(readTextFormField({ formData, key: "invoiceIban" })),
   walletAddress: readTextFormField({ formData, key: "walletAddress" }),
+  cardLast4: readTextFormField({ formData, key: "cardLast4" }),
   walletChainId: readWalletChainId({ formData }),
   walletSavings: formData.get("walletSavings") === "true",
   autoReconcile: formData.get("autoReconcile") === "true",

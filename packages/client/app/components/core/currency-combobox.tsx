@@ -19,8 +19,10 @@ export const CurrencyCombobox = ({
   name,
   value,
   onValueChange,
+  filter,
 }: {
   id?: string;
+  filter?: (currency: CurrencyUi) => boolean;
   name: string;
   value: Option<Currency["code"]>;
   onValueChange: (code: Nullable<Currency["code"]>) => void;
@@ -32,7 +34,7 @@ export const CurrencyCombobox = ({
 
   return (
     <Combobox
-      items={currencies}
+      items={filter ? currencies.filter(filter) : currencies}
       filter={(currencyUi: CurrencyUi, query: string) => matches({ currencyUi, query })}
       name={name}
       value={selected}

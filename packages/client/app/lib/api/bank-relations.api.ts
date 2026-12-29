@@ -109,6 +109,37 @@ export class ApiBankRelations extends AppApi {
     return ApiSchema.BankRelationsSync.SyncBankRelationResponseSchema.parse(result);
   };
 
+  importCardTransactions = async ({
+    bankRelationId,
+    body,
+  }: {
+    body: Api["BankRelations"]["Client"]["ImportCardTransactionsBody"];
+  } & ApiBankRelationsWritableArgs): Promise<
+    Api["BankRelations"]["Client"]["ImportCardTransactionsResponse"]
+  > => {
+    const path = `/banking/relations/${bankRelationId}/card-transactions/import`;
+
+    const response = await fetch(`${this.apiUrl}${path}`, {
+      method: "POST",
+      credentials: "include",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: encodeJsonBody({
+        schema: ApiSchema.BankRelationsCardImport.ImportCardTransactionsRequestSchema,
+        body,
+      }),
+    });
+
+    if (!response.ok) {
+      return await this.throwError({ response, message: `Cannot post ${path}` });
+    }
+
+    return ApiSchema.BankRelationsCardImport.ImportCardTransactionsResponseSchema.parse(
+      await response.json(),
+    );
+  };
+
   importStatements = async ({
     bankRelationId,
     body: { file },

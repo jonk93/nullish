@@ -858,6 +858,7 @@ const I18nBank_relationsSchema = z.strictObject({
     upload_file: z.string(),
     import: z.string(),
     sync: z.string(),
+    import_card: z.string(),
   }),
   state: z.strictObject({
     creating: z.string(),
@@ -881,10 +882,13 @@ const I18nBank_relationsSchema = z.strictObject({
     wallet_chain: z.string(),
     auto_reconcile: z.string(),
     wallet_savings: z.string(),
+    kind: z.string(),
+    kind_bank: z.string(),
+    kind_card: z.string(),
+    card_last4: z.string(),
+    card: z.string(),
   }),
   text: z.strictObject({
-    account_shared: z.string(),
-    wallet_address_format: z.string(),
     details: z.string(),
     create_title: z.string(),
     edit_title: z.string(),
@@ -903,6 +907,8 @@ const I18nBank_relationsSchema = z.strictObject({
     preview_new_since: z.string(),
     preview_existing: z.string(),
     preview_already_imported: z.string(),
+    account_shared: z.string(),
+    wallet_address_format: z.string(),
   }),
   toast: z.strictObject({
     create_success: z.string(),
@@ -918,6 +924,9 @@ const I18nBank_relationsSchema = z.strictObject({
     sync_success: z.string(),
     sync_nothing_new: z.string(),
     sync_error: z.string(),
+    card_import_success: z.string(),
+    card_import_error: z.string(),
+    card_import_too_large: z.string(),
   }),
 });
 

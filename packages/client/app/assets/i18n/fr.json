@@ -958,7 +958,8 @@
       "create": "Créer un compte bancaire",
       "upload_file": "Uploader un fichier bancaire",
       "import": "Importer",
-      "sync": "Synchroniser le portefeuille"
+      "sync": "Synchroniser le portefeuille",
+      "import_card": "Importer les transactions de la carte"
     },
     "state": {
       "creating": "Création…",
@@ -968,7 +969,7 @@
     },
     "label": {
       "iban": "IBAN",
-      "iban_or_wallet": "IBAN / Portefeuille",
+      "iban_or_wallet": "IBAN / Portefeuille / Carte",
       "sync_start_on": "Importer à partir du",
       "qr_iban": "QR-IBAN",
       "account": "Compte comptable",
@@ -981,7 +982,12 @@
       "wallet_address": "Adresse du portefeuille",
       "wallet_chain": "Blockchain",
       "auto_reconcile": "Synchroniser automatiquement et comptabiliser les paiements exacts à 1 ZCHF = 1 CHF",
-      "wallet_savings": "Frankencoin Savings de ce portefeuille (dépôts, retraits et intérêts)"
+      "wallet_savings": "Frankencoin Savings de ce portefeuille (dépôts, retraits et intérêts)",
+      "kind": "Type",
+      "kind_bank": "Compte bancaire",
+      "kind_card": "Carte de crédit",
+      "card_last4": "4 derniers chiffres de la carte",
+      "card": "Carte"
     },
     "text": {
       "details": "Détails du compte",
@@ -1018,7 +1024,10 @@
       "preview_error": "Le fichier n'a pas pu être lu.",
       "sync_success": "{inserted} transferts importés, {reconciled} comptabilisés automatiquement.",
       "sync_nothing_new": "Aucun nouveau transfert. Ceux des 30 dernières minutes sont importés plus tard.",
-      "sync_error": "Le portefeuille n’a pas pu être synchronisé."
+      "sync_error": "Le portefeuille n’a pas pu être synchronisé.",
+      "card_import_success": "{inserted} transactions importées, {existing} déjà présentes, {skipped} lignes ignorées.",
+      "card_import_error": "Les transactions de la carte n'ont pas pu être importées.",
+      "card_import_too_large": "Le fichier est trop volumineux (2 Mo au maximum)."
     }
   },
   "bank_movements": {

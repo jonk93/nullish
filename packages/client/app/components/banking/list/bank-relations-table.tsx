@@ -1,4 +1,4 @@
-import { formatIban, isNullish } from "@usenullish/nullish-common";
+import { formatIban, isNullish, nonNullish } from "@usenullish/nullish-common";
 import type { Api } from "@usenullish/nullish-schema/server";
 import {
   Table,
@@ -50,9 +50,11 @@ export const BankRelationsTable = ({
             <TableRow key={bankRelation.id}>
               <TableCell className="whitespace-normal">{bankRelation.name}</TableCell>
               <TableCell className="break-all whitespace-normal tabular-nums">
-                {isNullish(bankRelation.iban)
-                  ? bankRelation.walletAddress
-                  : formatIban(bankRelation.iban)}
+                {nonNullish(bankRelation.cardLast4)
+                  ? `•••• ${bankRelation.cardLast4}`
+                  : isNullish(bankRelation.iban)
+                    ? bankRelation.walletAddress
+                    : formatIban(bankRelation.iban)}
               </TableCell>
               <TableCell>
                 <span className="inline-flex items-center gap-1.5">
