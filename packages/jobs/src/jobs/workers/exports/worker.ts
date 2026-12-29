@@ -10,7 +10,7 @@ import { DbCollectionJournal } from "@usenullish/nullish-engine/ledger";
 import { DbSchema, type PostgresDbInstance } from "@usenullish/nullish-schema/db";
 import { StoragePath, type Jobs } from "@usenullish/nullish-schema/jobs";
 import { ApiSchema } from "@usenullish/nullish-schema/server";
-import { FsStorageProvider } from "@usenullish/nullish-storage/fs";
+import { createStorage } from "@usenullish/nullish-storage/create";
 import { getTableConfig, type PgTable } from "drizzle-orm/pg-core";
 import { join } from "node:path";
 import * as z from "zod";
@@ -51,7 +51,7 @@ export class ExportsWorker {
 
       const exportId = crypto.randomUUID();
 
-      await FsStorageProvider.create().put({
+      await createStorage().put({
         key: join(StoragePath.Organizations, this.#organizationId, `${exportId}.tar.gz`),
         body: await archive.bytes(),
       });

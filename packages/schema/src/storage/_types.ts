@@ -9,6 +9,9 @@ interface Storage {
     Args: z.infer<typeof StorageSchema.StorageGetArgsSchema>;
     Result: z.infer<typeof StorageSchema.StorageGetResultSchema>;
   };
+  Remove: {
+    Args: z.infer<typeof StorageSchema.StorageRemoveArgsSchema>;
+  };
   Delete: {
     Args: z.infer<typeof StorageSchema.StorageDeleteArgsSchema>;
   };

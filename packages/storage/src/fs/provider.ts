@@ -1,9 +1,12 @@
 import { Storage, StorageProvider } from "../provider";
 import { dirname, join } from "node:path";
-import { envDataDir } from "@usenullish/nullish-env";
+import { envDataDir, envStorageDir } from "@usenullish/nullish-env";
 import { existsSync } from "node:fs";
 import { mkdir, readdir, rm, stat } from "node:fs/promises";
 import { StorageSchema, type Storage as StorageTypes } from "@usenullish/nullish-schema/storage";
+
+// The data folder of the server, or the folder set with NULLISH_STORAGE_DIR.
+const root = (): string => envStorageDir() ?? envDataDir();
 
 @StorageProvider
 export class FsStorageProvider extends Storage {
@@ -18,7 +21,7 @@ export class FsStorageProvider extends Storage {
   override async put(args: StorageTypes["Put"]["Args"]): Promise<void> {
     const { key, body } = StorageSchema.StoragePutArgsSchema.parse(args);
 
-    const filePath = join(envDataDir(), key);
+    const filePath = join(root(), key);
 
     await mkdir(dirname(filePath), { recursive: true });
 
@@ -40,7 +43,7 @@ export class FsStorageProvider extends Storage {
   override async get(args: StorageTypes["Get"]["Args"]): Promise<StorageTypes["Get"]["Result"]> {
     const { key } = StorageSchema.StorageGetArgsSchema.parse(args);
 
-    const filePath = join(envDataDir(), key);
+    const filePath = join(root(), key);
 
     const file = Bun.file(filePath);
 
@@ -54,10 +57,16 @@ export class FsStorageProvider extends Storage {
     });
   }
 
+  override async remove(args: StorageTypes["Remove"]["Args"]): Promise<void> {
+    const { key } = StorageSchema.StorageRemoveArgsSchema.parse(args);
+
+    await rm(join(root(), key), { force: true });
+  }
+
   override async delete(args: StorageTypes["Delete"]["Args"]): Promise<void> {
     const { path, modifiedBefore } = StorageSchema.StorageDeleteArgsSchema.parse(args);
 
-    const dirPath = join(envDataDir(), path);
+    const dirPath = join(root(), path);
 
     if (!existsSync(dirPath)) {
       return;

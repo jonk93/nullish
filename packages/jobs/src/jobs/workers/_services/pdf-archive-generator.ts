@@ -1,4 +1,4 @@
-import { FsStorageProvider } from "@usenullish/nullish-storage/fs";
+import { createStorage } from "@usenullish/nullish-storage/create";
 import { basename, join } from "node:path";
 import { PdfGenerator } from "./pdf-generator";
 
@@ -25,7 +25,7 @@ export class PdfArchiveGenerator {
     documents: [Document, ...Document[]];
     output: { path: string; filename: `${string}.tar.gz` };
   }): Promise<void> {
-    const storage = FsStorageProvider.create();
+    const storage = createStorage();
 
     const pagesPath = join(path, basename(filename, ".tar.gz"));
 

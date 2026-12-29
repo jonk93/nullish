@@ -24,6 +24,7 @@ const get = mock();
 class TestStorage extends Storage {
   override put = mock();
   override get = get;
+  override remove = mock();
   override delete = mock();
 }
 

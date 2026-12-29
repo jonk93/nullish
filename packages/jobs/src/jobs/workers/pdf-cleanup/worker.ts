@@ -1,5 +1,5 @@
 import { type Result, tryCatch } from "@usenullish/nullish-common";
-import { FsStorageProvider } from "@usenullish/nullish-storage/fs";
+import { createStorage } from "@usenullish/nullish-storage/create";
 import { StoragePath } from "@usenullish/nullish-schema/jobs";
 
 // A PDF can only be downloaded while the result of its job, which holds the document id, is kept (one hour).
@@ -14,7 +14,7 @@ export class PdfCleanupWorker {
 
   run(): Promise<Result<void>> {
     return tryCatch(async () => {
-      const storage = FsStorageProvider.create();
+      const storage = createStorage();
 
       const modifiedBefore = new Date(Date.now() - PDF_RETENTION_MS);
 

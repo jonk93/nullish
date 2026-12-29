@@ -1,7 +1,7 @@
 import puppeteer, { type Browser, type HTTPRequest, type Page } from "puppeteer";
 import { join } from "node:path";
 import { isNullish, type Nullish } from "@usenullish/nullish-common";
-import { FsStorageProvider } from "@usenullish/nullish-storage/fs";
+import { createStorage } from "@usenullish/nullish-storage/create";
 
 export class PdfGenerator {
   static #instance: Nullish<Promise<PdfGenerator>>;
@@ -89,7 +89,7 @@ export class PdfGenerator {
         printBackground: true,
       });
 
-      const storage = FsStorageProvider.create();
+      const storage = createStorage();
 
       await storage.put({
         key: join(outputFilepath, outputFilename),

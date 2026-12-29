@@ -5,5 +5,6 @@ export * from "./auth";
 export * from "./mail";
 export * from "./payments";
 export * from "./frankencoin";
+export * from "./storage";
 export { envDataDir } from "./data";
 export { isProd } from "./mode";

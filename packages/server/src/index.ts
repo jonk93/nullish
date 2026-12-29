@@ -2,7 +2,7 @@ import { openDb } from "@usenullish/nullish-db";
 import { defineApi } from "./api";
 import { startEvents } from "@usenullish/nullish-events";
 import { startJobs } from "@usenullish/nullish-jobs";
-import { FsStorageProvider } from "@usenullish/nullish-storage/fs";
+import { createStorage } from "@usenullish/nullish-storage/create";
 import { createMailProvider } from "@usenullish/nullish-mail";
 import { createPaymentProvider } from "@usenullish/nullish-payments";
 import { envMailEnabled, envPaymentsEnabled } from "@usenullish/nullish-env";
@@ -82,7 +82,7 @@ const {
 const { fetch: apiFetch } = defineApi({
   db,
   jobs: triggeredJobs,
-  storage: FsStorageProvider.create(),
+  storage: createStorage(),
   mail,
   payments,
   events,

@@ -31,9 +31,19 @@ export class TestJobs implements TriggerJobs {
 }
 
 export class TestStorage extends Storage {
-  readonly #files = new Map<string, string>();
+  readonly #files = new Map<string, Blob>();
 
-  override async put(_args: StorageTypes["Put"]["Args"]): Promise<void> {}
+  override async put({ key, body }: StorageTypes["Put"]["Args"]): Promise<void> {
+    this.#files.set(key, await new Response(body).blob());
+  }
+
+  override async remove({ key }: StorageTypes["Remove"]["Args"]): Promise<void> {
+    this.#files.delete(key);
+  }
+
+  has(key: string): boolean {
+    return this.#files.has(key);
+  }
 
   override async get({ key }: StorageTypes["Get"]["Args"]): Promise<StorageTypes["Get"]["Result"]> {
     const content = this.#files.get(key);
@@ -42,12 +52,12 @@ export class TestStorage extends Storage {
       throw new Error(`${key} does not exist`);
     }
 
-    return { stream: new Blob([content]).stream() };
+    return { stream: content.stream() };
   }
 
   override async delete(_args: StorageTypes["Delete"]["Args"]): Promise<void> {}
 
   seed({ key, content }: { key: string; content: string }): void {
-    this.#files.set(key, content);
+    this.#files.set(key, new Blob([content]));
   }
 }

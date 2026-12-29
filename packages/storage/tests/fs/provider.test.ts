@@ -12,6 +12,16 @@ describe("FsStorageProvider", () => {
   const key = (path: string): string => join(root, path);
   const file = (path: string): string => join(envDataDir(), root, path);
 
+  test.each(["../outside", "a/../../outside", "/root", "a\\..\\outside", ".", "C:\\temp"])(
+    "refuses a key outside the storage root: %s",
+    async (path) => {
+      await expect(provider.remove({ key: path })).rejects.toThrow("relative paths");
+      await expect(provider.delete({ path, modifiedBefore: new Date() })).rejects.toThrow(
+        "relative paths",
+      );
+    },
+  );
+
   beforeEach(() => {
     root = join("tests", "storage", crypto.randomUUID());
     provider = FsStorageProvider.create();
