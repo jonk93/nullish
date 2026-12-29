@@ -9,6 +9,7 @@ import { toJsonSchema } from "../types/json-response";
 import {
   DESTRUCTIVE_TOOL,
   READ_ONLY_TOOL,
+  UPDATE_TOOL,
   WRITE_TOOL,
   McpTools,
   type McpToolsInitArgs,
@@ -117,7 +118,7 @@ export class McpToolsPurchases extends McpTools<PurchasesArgs> {
   #registerUpdatePurchase() {
     this.registerTool({
       title: "update_purchase",
-      annotations: DESTRUCTIVE_TOOL,
+      annotations: UPDATE_TOOL,
       description:
         "Corrects a purchase, and its booking with it: the same journal entry is corrected, nothing is reversed. Give only what changes, e.g. the amount when the card was charged more than the receipt because of a tip, another expense account or VAT rate, the date, or paid to move it between the invoices to pay and the expenses already paid. Once a movement has paid a part of it, its currency, its exchange rate and its clearing account no longer change and its amount does not go below what was paid. A void purchase cannot be corrected.",
       inputSchema: z.strictObject({
