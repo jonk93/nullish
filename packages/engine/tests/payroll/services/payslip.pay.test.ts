@@ -279,6 +279,30 @@ describe("payroll/services/payslip.pay", () => {
       expect(entryPostings).toHaveLength(2);
     });
 
+    test("rejects a credit card as the source of a payroll payment", async () => {
+      const [card] = await db
+        .insert(bankRelations)
+        .values({
+          organizationId: orgId,
+          name: "Visa",
+          currency: "CHF",
+          cardLast4: "1234",
+          accountId: await systemAccountId(SystemAccountPurpose.CREDITOR),
+        })
+        .returning();
+      assertNonNullish(card);
+      const result = await payService(payslipId).pay({
+        currency: "CHF",
+        exchangeRate: 1,
+        validOn: new Date("2026-03-25"),
+        bankRelationId: card.id,
+      });
+      expect(result).toMatchObject({
+        status: "error",
+        err: { message: expect.stringContaining("payment wallet") },
+      });
+    });
+
     test("credits the account of the bank relation", async () => {
       const bankRelationId = await createBankRelation(db, orgId);
       const [bankRelation] = await db

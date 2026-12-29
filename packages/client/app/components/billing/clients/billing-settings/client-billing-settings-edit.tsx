@@ -1,3 +1,4 @@
+import { isPaymentAccount } from "@usenullish/nullish-schema/db";
 import { useActionState, useId, useState } from "react";
 import { useRevalidator } from "react-router";
 import { isNullish, nonNullish, type Option, toLocalDateString } from "@usenullish/nullish-common";
@@ -76,7 +77,7 @@ export const ClientBillingSettingsEdit = ({
   const defaultVatRate = vatRates.find(({ id }) => id === billingSettings?.vatRateId);
 
   const defaultBankRelation = bankRelations.find(
-    ({ id }) => id === billingSettings?.bankRelationId,
+    (relation) => relation.id === billingSettings?.bankRelationId && isPaymentAccount(relation),
   );
 
   const defaultIncomeAccount = accounts.find(
@@ -88,7 +89,7 @@ export const ClientBillingSettingsEdit = ({
       value: null,
       label: defaultLabel(defaultBankRelation?.name ?? i18n.billing.label.no_bank_relation),
     },
-    ...bankRelations.map(({ id, name }) => ({ value: id, label: name })),
+    ...bankRelations.filter(isPaymentAccount).map(({ id, name }) => ({ value: id, label: name })),
   ];
 
   const saveAction = buildUseClientBillingSettingsEditAction({
@@ -165,7 +166,10 @@ export const ClientBillingSettingsEdit = ({
           <Select
             items={bankRelationItems}
             name="bankRelationId"
-            defaultValue={settings?.bankRelationId ?? null}
+            defaultValue={
+              bankRelationItems.find(({ value }) => value === settings?.bankRelationId)?.value ??
+              null
+            }
           >
             <SelectTrigger
               id={bankRelationId}

@@ -1,4 +1,5 @@
 import { convertUlpsToString, isNullish, toLocalDateString } from "@usenullish/nullish-common";
+import { isPaymentAccount } from "@usenullish/nullish-schema/db";
 import { useId, useState } from "react";
 import type { Api } from "@usenullish/nullish-schema/server";
 import { Button } from "~/ui/components/button";
@@ -32,7 +33,7 @@ export const PayInvoiceForm = ({
   const { balance } = useInvoiceAmounts();
 
   const accounts = bankRelations.filter(
-    (relation) => !relation.walletSavings && relation.currency === currency,
+    (relation) => relation.currency === currency && isPaymentAccount(relation),
   );
 
   const [decimals, setDecimals] = useState(() => decimalsOf(currency));

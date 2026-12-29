@@ -8,6 +8,7 @@ import {
 import type { DbUserContextArgs, Tx } from "@usenullish/nullish-db";
 import {
   EXCHANGE_RATE_ONE,
+  isPaymentAccount,
   PayslipJournalEntryType,
   PayslipStatus,
   SystemAccountPurpose,
@@ -115,10 +116,19 @@ export abstract class PayslipWithPaymentService extends ServiceContext {
         getSystemAccounts({ tx, organizationId }),
         isNullish(bankRelationId)
           ? Promise.resolve(undefined)
-          : getBankRelation({ tx, id: bankRelationId }),
+          : getBankRelation({ tx, id: bankRelationId, lock: "share" }),
         getAccountingSetting({ tx, organizationId }),
         getCurrency({ tx, code: payslip.currency }),
       ]);
+
+    if (
+      !isNullish(bankRelation) &&
+      (bankRelation.organizationId !== organizationId || !isPaymentAccount(bankRelation))
+    ) {
+      throw new EngineError(
+        "Select a bank account or a payment wallet of the payslip's organization",
+      );
+    }
 
     const baseCurrency = await getCurrency({
       tx,

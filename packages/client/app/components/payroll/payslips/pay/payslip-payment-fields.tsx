@@ -1,3 +1,4 @@
+import { isPaymentAccount } from "@usenullish/nullish-schema/db";
 import { toLocalDateString } from "@usenullish/nullish-common";
 import { useId, useState } from "react";
 import type { Api } from "@usenullish/nullish-schema/server";
@@ -24,7 +25,7 @@ export const PayslipPaymentFields = ({
 
   const bankRelationItems = [
     { value: null, label: i18n.payslips.label.default_bank_relation },
-    ...bankRelations.map(({ id, name }) => ({ value: id, label: name })),
+    ...bankRelations.filter(isPaymentAccount).map(({ id, name }) => ({ value: id, label: name })),
   ];
 
   return (

@@ -21,6 +21,7 @@ import { type Records } from "@usenullish/nullish-schema/records";
 import type { Tx } from "@usenullish/nullish-db";
 import {
   InvoiceStatus,
+  isPaymentAccount,
   InvoiceJournalEntryType,
   SystemAccountPurpose,
   EXCHANGE_RATE_ONE,
@@ -124,6 +125,12 @@ export abstract class InvoiceWithPaymentService extends InvoiceService {
     if (nonNullish(bankRelation) && bankRelation.organizationId !== organizationId) {
       throw new InvoiceBankRelationMismatchError(
         `Bank relation ${bankRelation.id} does not belong to the organization of invoice ${invoice.id}`,
+      );
+    }
+
+    if (nonNullish(bankRelation) && !isPaymentAccount(bankRelation)) {
+      throw new InvoiceBankRelationMismatchError(
+        "Select a bank account or a payment wallet for this invoice",
       );
     }
 

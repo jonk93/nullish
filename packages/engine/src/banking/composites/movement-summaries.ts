@@ -14,6 +14,7 @@ import {
   BankMovementStatus,
   DbSchema,
   InvoiceStatus,
+  isPaymentAccount,
   PayslipStatus,
   queryArgsSchema,
 } from "@usenullish/nullish-schema/db";
@@ -92,11 +93,15 @@ export class DbCollectionMovementSummaries extends DbUserContext {
           ...queryArgs,
         });
 
-        const { organizationId } = await getBankRelation({
+        const relation = await getBankRelation({
           tx,
           id: this.#bankRelationId,
         });
 
+        if (!isPaymentAccount(relation)) {
+          return { data: movements.map((movement) => ({ movement, suggestion: null })) };
+        }
+        const { organizationId } = relation;
         const invoicesByMovement = await this.#loadSuggestedInvoices({
           tx,
           organizationId,

@@ -381,6 +381,27 @@ describe("PayInvoiceService", () => {
       );
     });
 
+    test("never books a card refund as a customer payment", async () => {
+      const invId = await openInvoice(orgId, clientId, { unitPrice: 1000n });
+      const [card] = await db
+        .insert(bankRelations)
+        .values({
+          organizationId: orgId,
+          name: "Visa",
+          currency: "CHF",
+          cardLast4: "1234",
+          accountId: await getSystemAccountId(orgId, SystemAccountPurpose.CREDITOR),
+        })
+        .returning();
+      assertNonNullish(card);
+
+      const result = await payService(invId).pay(makePayment({ bankRelationId: card.id }));
+      expect(result).toMatchObject({
+        status: "error",
+        err: { message: expect.stringContaining("payment wallet") },
+      });
+    });
+
     test("does not book a manual CHF payment as a ZCHF wallet deposit", async () => {
       const invId = await openInvoice(orgId, clientId, { unitPrice: 1000n });
       const [wallet] = await db

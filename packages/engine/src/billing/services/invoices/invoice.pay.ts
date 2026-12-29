@@ -33,10 +33,7 @@ export class PayInvoiceService extends InvoiceWithPaymentService {
           bankRelationId: args.bankRelationId,
         });
         const { bankRelation } = context;
-        if (
-          nonNullish(bankRelation) &&
-          (bankRelation.walletSavings || bankRelation.currency !== args.currency)
-        ) {
+        if (nonNullish(bankRelation) && bankRelation.currency !== args.currency) {
           throw new InvalidPaymentAccountError(
             "Select a bank account in the invoice currency or reconcile the incoming payment instead",
           );

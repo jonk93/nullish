@@ -1,7 +1,7 @@
 import type { Jobs } from "@usenullish/nullish-schema/jobs";
 import type { Records } from "@usenullish/nullish-schema/records";
 import { assertNonNullish, isNullish, nonNullish } from "@usenullish/nullish-common";
-import { InvoiceStatus, isPaymentWallet } from "@usenullish/nullish-schema/db";
+import { InvoiceStatus, isPaymentAccount, isPaymentWallet } from "@usenullish/nullish-schema/db";
 import { withDbContext } from "../../../_db";
 import { buildFrankencoinPayment } from "./_helpers/frankencoin";
 import { buildQrBill } from "./_helpers/qr-bill";
@@ -129,6 +129,9 @@ export class PdfInvoicesWorker {
       };
 
       const bankRelation = await loadRelation(this.#bankRelationId);
+      if (nonNullish(bankRelation) && !isPaymentAccount(bankRelation)) {
+        throw new Error("The selected account cannot receive invoice payments.");
+      }
       const walletRelation = await loadRelation(this.#walletRelationId);
       if (nonNullish(walletRelation) && !isPaymentWallet(walletRelation)) {
         throw new Error(`Bank relation (ID ${walletRelation.id}) is not a payment wallet.`);

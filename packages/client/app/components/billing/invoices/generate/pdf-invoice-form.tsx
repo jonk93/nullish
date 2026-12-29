@@ -1,4 +1,4 @@
-import { isNullish, nonNullish } from "@usenullish/nullish-common";
+import { nonNullish } from "@usenullish/nullish-common";
 import {
   DocumentType,
   InvoiceStatus,
@@ -42,7 +42,7 @@ export const PdfInvoiceForm = ({
     nonNullish(toWalletAmount({ currency, amount: remaining }))
       ? bankRelations.filter(isPaymentWallet)
       : [];
-  const accounts = bankRelations.filter(({ walletAddress }) => isNullish(walletAddress));
+  const accounts = bankRelations.filter(({ iban }) => nonNullish(iban));
 
   return (
     <form onSubmit={buildFormSubmit({ onAction })} className="mx-auto w-full max-w-2xl py-10">

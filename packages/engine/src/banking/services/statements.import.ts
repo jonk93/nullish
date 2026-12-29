@@ -168,7 +168,12 @@ export class ImportStatementsService extends ServiceContext {
     tx: Tx;
     statementsToImport: CamtStatement[];
   }): Promise<{ bankRelation: BankRelation; preparedStatements: StatementToImport[] }> {
-    const bankRelation = await getBankRelation({ tx, id: this.#bankRelationId });
+    const bankRelation = await getBankRelation({ tx, id: this.#bankRelationId, lock: "share" });
+    if (isNullish(bankRelation.iban)) {
+      throw new StatementBankRelationMismatchError(
+        "Bank statements require a bank account with an IBAN",
+      );
+    }
 
     for (const statement of statementsToImport) {
       this.#assertStatementOfBankRelation({ statement, bankRelation });
