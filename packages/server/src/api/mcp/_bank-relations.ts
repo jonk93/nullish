@@ -6,9 +6,12 @@ import {
   encodeAuditFieldsResponse,
 } from "@usenullish/nullish-schema/server";
 import type { Records } from "@usenullish/nullish-schema/records";
-import { nonNullish } from "@usenullish/nullish-common";
+import { encodeWithCodecs, nonNullish } from "@usenullish/nullish-common";
 import { envFrankencoinIndexerUrl } from "@usenullish/nullish-env";
-import { SyncWalletService } from "@usenullish/nullish-engine/banking";
+import {
+  ImportCardTransactionsService,
+  SyncWalletService,
+} from "@usenullish/nullish-engine/banking";
 import * as z from "zod";
 import { toJsonSchema } from "../types/json-response";
 import {
@@ -42,6 +45,7 @@ export class McpToolsBankRelations extends McpTools {
     this.#registerUpdateBankRelation();
     this.#registerDeleteBankRelation();
     this.#registerSyncBankRelation();
+    this.#registerImportCardTransactions();
   }
 
   #registerListBankRelations() {
@@ -49,7 +53,7 @@ export class McpToolsBankRelations extends McpTools {
       title: "list_bank_relations",
       annotations: READ_ONLY_TOOL,
       description:
-        'Returns the bank relations of an organization, i.e. its bank accounts at its banks, shown to users as "bank accounts": their name, IBAN, invoice IBAN, currency and the ledger account they are booked on. The IBAN is the one of the account, which the bank statements name; the optional invoice IBAN is printed on the invoices instead, e.g. a Swiss QR-IBAN (shown to users as "QR-IBAN"). Instead of an IBAN, a bank relation can hold a Frankencoin (ZCHF) wallet: its address and the ID of its chain. With walletSavings, it holds what that wallet has in Frankencoin Savings instead: its deposits and the interest collected are money in, its withdrawals money out, and sync_bank_relation imports them. A bank relation is not a ledger account: its ledger account (accountId, e.g. 1020 Bank) belongs to the chart of accounts (list_accounts). When the user talks about a bank account, it is a bank relation, unless they mean the account of the chart of accounts.',
+        'Returns the bank relations of an organization, including bank accounts, credit cards (cardLast4) and wallets: their name, IBAN, invoice IBAN, currency and the ledger account they are booked on. The IBAN is the one of the account, which the bank statements name; the optional invoice IBAN is printed on the invoices instead, e.g. a Swiss QR-IBAN (shown to users as "QR-IBAN"). Instead of an IBAN, a bank relation can hold a Frankencoin (ZCHF) wallet: its address and the ID of its chain. With walletSavings, it holds what that wallet has in Frankencoin Savings instead: its deposits and the interest collected are money in, its withdrawals money out, and sync_bank_relation imports them. A bank relation is not a ledger account: its ledger account (accountId, e.g. 1020 Bank) belongs to the chart of accounts (list_accounts). When the user talks about a bank account, it is a bank relation, unless they mean the account of the chart of accounts.',
       inputSchema: z.strictObject({
         organizationId: ApiSchema.Organizations.OrganizationSchema.shape.id,
         query: CommonSchema.Query.ListQuerySchema,
@@ -98,7 +102,7 @@ export class McpToolsBankRelations extends McpTools {
       title: "create_bank_relation",
       annotations: WRITE_TOOL,
       description:
-        "Creates a bank relation, i.e. a bank account, for an organization. It has either an IBAN, given in uppercase without spaces, or a walletAddress with its walletChainId and the currency ZCHF. The accountId is the asset account of the ledger, without child accounts, on which the money of this bank relation is booked.",
+        "Creates a bank relation, i.e. a bank account, a wallet or a credit card, for an organization. It has either an IBAN, given in uppercase without spaces, or a walletAddress with its walletChainId and the currency ZCHF, or cardLast4, the last four digits of a credit card (never the number of the card). The accountId is the ledger account, without child accounts, on which the money of this bank relation is booked: an asset account for a bank account or a wallet, a liability account for a credit card, as what was spent with it is owed to its issuer until the bill is paid.",
       inputSchema: z.strictObject({
         organizationId: ApiSchema.Organizations.OrganizationSchema.shape.id,
         values: ApiSchema.BankRelations.CreateBankRelationRequestSchema,
@@ -178,6 +182,35 @@ export class McpToolsBankRelations extends McpTools {
         }).sync(values);
 
         return this.mapResult(result, (synced) => synced);
+      },
+    });
+  }
+
+  #registerImportCardTransactions() {
+    this.registerTool({
+      title: "import_card_transactions",
+      annotations: WRITE_TOOL,
+      description:
+        "Imports the transactions of a credit card, i.e. a bank relation with cardLast4, as bank movements. The source is either the CSV export of the issuer as text (type csv; the layouts of UBS, Viseca, Swisscard and Revolut are recognized from the headings, any other file needs a date, a description and an amount column), or transactions you read yourself (type transactions), e.g. from a PDF statement or from another MCP server such as the one of ether.fi Cash. Amounts are decimal numbers as text in the currency of the card and signed for the card: negative when money was spent, positive for a refund or the payment of the bill. Supply the issuer transaction ID as reference when available. Without IDs, compare repeated purchases with the original statement after overlapping imports. Use dryRun to check what would be imported first. Then, for each movement: attach its receipt with attach_bank_movement_document and book the expense with reconcile_bank_movement (type account, with the expense account and the VAT rate of the receipt). The payment of the card bill from the bank account is booked on the bank movement, with the ledger account of the card as account.",
+      inputSchema: z.strictObject({
+        id: ApiSchema.BankRelations.GetBankRelationsRequestSchema.shape.id,
+        values: ApiSchema.BankRelationsCardImport.ImportCardTransactionsRequestSchema,
+      }),
+      outputSchema: toJsonSchema(
+        ApiSchema.BankRelationsCardImport.ImportCardTransactionsResponseSchema,
+      ),
+      fn: async ({ id, values }) => {
+        const result = await ImportCardTransactionsService.create({
+          ...this._args,
+          bankRelationId: id,
+        }).import(values);
+
+        return this.mapResult(result, (imported) =>
+          encodeWithCodecs({
+            schema: ApiSchema.BankRelationsCardImport.ImportCardTransactionsResponseSchema,
+            value: imported,
+          }),
+        );
       },
     });
   }

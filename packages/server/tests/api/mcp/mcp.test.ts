@@ -18,6 +18,7 @@ import {
 } from "@usenullish/nullish-schema/db";
 import { assertNonNullish, type Nullish } from "@usenullish/nullish-common";
 import { McpHandler } from "../../../src/api/mcp/mcp";
+import { TestStorage } from "../resources/_test-workers";
 import {
   createClient,
   createClientBillingSettings,
@@ -220,11 +221,16 @@ const EXPECTED_TOOLS = [
   "update_bank_relation",
   "delete_bank_relation",
   "sync_bank_relation",
+  "import_card_transactions",
   "list_bank_movements",
   "get_bank_movement",
   "list_bank_movement_summaries",
   "reconcile_bank_movement",
   "ignore_bank_movement",
+  "list_bank_movement_documents",
+  "get_bank_movement_document",
+  "attach_bank_movement_document",
+  "delete_bank_movement_document",
   "list_bank_relation_summaries",
   "list_currencies",
   "list_clients",
@@ -318,6 +324,7 @@ describe("mcp", () => {
         db,
         userId,
         jobs: {} as TriggerJobs,
+        storage: new TestStorage(),
         readOnly,
       }).handleRequest({ context, __useJsonResponseForTest__: true });
 

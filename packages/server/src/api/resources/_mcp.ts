@@ -17,7 +17,7 @@ export const defineMcp: DefineRawHandler<z.ZodType<Option<Response>>> = async (c
   const {
     var: {
       db: { connection },
-      workers: { jobs },
+      workers: { jobs, storage },
       caller,
     },
   } = context;
@@ -61,6 +61,7 @@ export const defineMcp: DefineRawHandler<z.ZodType<Option<Response>>> = async (c
     db: connection,
     userId,
     jobs,
+    storage,
     readOnly,
   }).handleRequest({ context });
 

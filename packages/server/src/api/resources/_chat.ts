@@ -53,7 +53,7 @@ export class ChatHandlers extends Resource {
       req,
       var: {
         db: { connection },
-        workers: { jobs },
+        workers: { jobs, storage },
         caller,
         usage,
       },
@@ -117,6 +117,7 @@ export class ChatHandlers extends Resource {
       db: connection,
       userId,
       jobs,
+      storage,
       readOnly,
     }).connect();
 

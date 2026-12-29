@@ -46,7 +46,7 @@ export class McpToolsBankMovements extends McpTools {
       title: "list_bank_movements",
       annotations: READ_ONLY_TOOL,
       description:
-        "Returns the movements of a bank relation, as imported from its bank statements. A positive amount is money that came into the account, a negative amount money that left it.",
+        "Returns the movements of a bank relation, as imported from its bank statements, its wallet or its credit card. A positive amount is money that came into the account, a negative amount money that left it. With the filter documents set to without, only the movements which miss a receipt (see attach_bank_movement_document).",
       inputSchema: z.strictObject({
         bankRelationId: ApiSchema.BankRelations.BankRelationsResponseSchema.shape.id,
         query: CommonSchema.Query.ListQuerySchema,
