@@ -1,12 +1,12 @@
 ---
 title: Purchases
-description: Supplier invoices and paid expenses, booked on entry and settled by their payment.
+description: Supplier invoices and paid expenses with their files, booked on entry and settled by their payment.
 head:
   - tag: title
-    content: "Purchases: supplier invoices and expenses | nullish"
+    content: "Purchases: supplier invoices, expenses and receipts | nullish"
 ---
 
-A purchase is what you owe for something you bought: the invoice of a supplier, or an expense you already paid, such as a restaurant bill paid by card. Both work the same way.
+A purchase is what you owe for something you bought: the invoice of a supplier, or an expense you already paid, such as a restaurant bill paid by card. Both work the same way, under **Billing → Purchases**.
 
 ## One rule
 
@@ -18,18 +18,40 @@ A purchase is booked when you enter it, on the date of its document. Its payment
 
 So a receipt can be in the books days before the card statement is imported, in the right period.
 
-## Two clearing accounts
+## The inbox
 
-- **Invoices to pay** are carried on the creditor account. Its balance is what you owe your suppliers.
-- **Expenses already paid** are carried on the system account "Paid expenses awaiting their payment". Its balance is what still waits for a card or bank movement. Set it under the system accounts before entering the first one.
+The list opens on what still waits for a payment, in two groups:
+
+- **Paid, waiting for the bank or card movement**: expenses already paid. They are carried on the system account "Paid expenses awaiting their payment". Set it once under the system accounts.
+- **Invoices to pay**: carried on the creditor account. Its balance is what you owe your suppliers.
+
+## Files
+
+The invoice or the receipt is a PDF or a photo (JPEG, PNG, WebP, HEIC) of at most 5 MB. A purchase can carry several. They belong to the journal entry which books the purchase, so you find them in the [journal](/en/accounting/journal/) too.
 
 ## Payments
 
+On the **Reconcile** screen of a bank account, a wallet or a card, nullish proposes the purchase a movement pays, by reference, amount, date and supplier. A purchase also lists the movements which could pay it. Nothing is booked before you confirm.
+
 - One movement can pay several invoices, and an invoice can be paid in several parts.
-- The purchases must take the whole movement. If the card was charged more than the receipt, for example with a tip, void the purchase and enter it again with what was paid.
-- A purchase is settled by a movement in its own currency.
-- A purchase which no movement has paid can be voided. That reverses its booking.
+- Entered a transaction first? **Enter the receipt** on the movement creates the purchase from it and settles it right away.
+
+## Differences
+
+When the movement pays more or less than the purchase, you choose what the difference is:
+
+- **Correct the amount of the purchase**, e.g. for a tip. The booking follows.
+- **Book the difference on an account**, e.g. a fee, a discount or a rounding.
+- **Book as a part payment**. The rest stays open.
+
+## Other currencies
+
+A purchase keeps the currency of its document, with its exchange rate. It can be paid from an account in another currency: a receipt in euros paid with a card in francs, for example. What the payment is worth more or less than the purchase is booked as an exchange gain or loss.
+
+## Correct or void
+
+**Edit** corrects a purchase and its booking with it: no reversal appears in the journal. Once a movement has paid a part, the currency and the kind are fixed and the amount cannot go below what was paid. A purchase which no movement has paid can be voided, which reverses its booking and keeps its files.
 
 ## With an assistant
 
-For now, purchases are entered and settled through the [MCP server](/en/developers/mcp/): `create_purchase`, `list_purchases`, `list_purchase_matches` and `settle_purchases`. The assistant proposes which purchase a movement pays, by reference, amount, date and supplier, and settles it when there is only one candidate.
+Through the [MCP server](/en/developers/mcp/): `create_purchase` with the file, `update_purchase`, `list_purchases`, `list_purchase_matches`, `list_movement_matches`, and `reconcile_bank_movement` with the type `purchases` to settle. The assistant reads the document itself and fills in the purchase.

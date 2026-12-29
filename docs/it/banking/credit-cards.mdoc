@@ -1,12 +1,12 @@
 ---
 title: Carte di credito
-description: Aggiungere una carta di credito, importarne le transazioni, allegare i giustificativi e contabilizzare le spese.
+description: Aggiungere una carta di credito, importarne le transazioni, registrare i giustificativi e contabilizzare le spese.
 head:
   - tag: title
-    content: "Carte di credito: importare le transazioni e allegare i giustificativi | nullish"
+    content: "Carte di credito: importare le transazioni e registrare i giustificativi | nullish"
 ---
 
-Una carta di credito funziona in nullish come un conto bancario: le sue transazioni arrivano come movimenti, ognuna può portare i suoi giustificativi, e la contabilizzate come costo. Ciò che spendete con la carta è dovuto all'emittente fino al pagamento della fattura. La carta è quindi tenuta su un conto del passivo.
+Una carta di credito funziona in nullish come un conto bancario: le sue transazioni arrivano come movimenti, ognuna riceve il suo giustificativo tramite un acquisto, e la contabilizzate come costo. Ciò che spendete con la carta è dovuto all'emittente fino al pagamento della fattura. La carta è quindi tenuta su un conto del passivo.
 
 {% aside type="note" %}
 nullish conserva solo le ultime quattro cifre di una carta, mai il suo numero.
@@ -43,11 +43,9 @@ I formati corrispondono a ciò che ogni emittente esportava quando sono stati re
 
 Una carta senza esportazione CSV, come ether.fi Cash, si importa tramite il [server MCP](/it/developers/mcp/): il vostro assistente legge le transazioni presso l'emittente e le passa a nullish.
 
-## Allegare i giustificativi
+## Giustificativi
 
-Aprite una transazione, o la schermata **Riconcilia** della carta, e scegliete **Aggiungi un giustificativo**. Un giustificativo è un PDF o una foto (JPEG, PNG, WebP, HEIC) di 5 MB al massimo. Una transazione può portarne diversi.
-
-Nell'elenco della carta, una spesa senza giustificativo è contrassegnata con **Nessun giustificativo**. Il filtro **Giustificativo** mostra solo le transazioni con o senza. Un giustificativo mancante non blocca mai una registrazione.
+Una transazione riceve il suo giustificativo tramite un [acquisto](/it/banking/purchases/). Giustificativo fotografato prima dell'arrivo dell'estratto? Inseriscilo come acquisto già pagato: appena la transazione è importata, nullish propone di associarli. Prima la transazione? Nella **riconciliazione**, **Registra il giustificativo** crea l'acquisto dalla transazione e lo salda. Il filtro **Giustificativo** dell'elenco mostra le transazioni con o senza giustificativo.
 
 ## Contabilizzare le spese
 
@@ -59,4 +57,4 @@ Nell'elenco della carta, una spesa senza giustificativo è contrassegnata con **
 
 ## Con un assistente
 
-Tramite il [server MCP](/it/developers/mcp/), un assistente fa tutto questo: `create_bank_relation` con `cardLast4`, `import_card_transactions`, `list_bank_movements` con il filtro `documents` su `without`, `attach_bank_movement_document` e `reconcile_bank_movement`.
+Tramite il [server MCP](/it/developers/mcp/), un assistente fa tutto questo: `create_bank_relation` con `cardLast4`, `import_card_transactions`, `list_bank_movements` con il filtro `documents` su `without`, `create_purchase` con il giustificativo, `list_movement_matches` e `reconcile_bank_movement`.

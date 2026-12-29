@@ -1,12 +1,12 @@
 ---
 title: Cartes de crédit
-description: Ajouter une carte de crédit, importer ses transactions, joindre les justificatifs et comptabiliser les dépenses.
+description: Ajouter une carte de crédit, importer ses transactions, saisir les justificatifs et comptabiliser les dépenses.
 head:
   - tag: title
-    content: "Cartes de crédit : importer les transactions et joindre les justificatifs | nullish"
+    content: "Cartes de crédit : importer les transactions et saisir les justificatifs | nullish"
 ---
 
-Une carte de crédit fonctionne dans nullish comme un compte bancaire : ses transactions arrivent comme des mouvements, chacune peut porter ses justificatifs, et vous la comptabilisez comme une charge. Ce que vous dépensez avec la carte est dû à son émetteur jusqu'au paiement de la facture. La carte est donc tenue sur un compte de passif.
+Une carte de crédit fonctionne dans nullish comme un compte bancaire : ses transactions arrivent comme des mouvements, chacune reçoit son justificatif par un achat, et vous la comptabilisez comme une charge. Ce que vous dépensez avec la carte est dû à son émetteur jusqu'au paiement de la facture. La carte est donc tenue sur un compte de passif.
 
 {% aside type="note" %}
 nullish ne conserve que les quatre derniers chiffres d'une carte, jamais son numéro.
@@ -43,11 +43,9 @@ Les formats correspondent à ce que chaque émetteur exportait au moment où ils
 
 Une carte sans export CSV, comme ether.fi Cash, s'importe par le [serveur MCP](/fr/developers/mcp/) : votre assistant lit les transactions chez l'émetteur et les transmet à nullish.
 
-## Joindre les justificatifs
+## Justificatifs
 
-Ouvrez une transaction, ou l'écran **Rapprocher** de la carte, et choisissez **Ajouter un justificatif**. Un justificatif est un PDF ou une photo (JPEG, PNG, WebP, HEIC) de 5 Mo au plus. Une transaction peut en porter plusieurs.
-
-Dans la liste de la carte, une dépense sans justificatif est marquée **Aucun justificatif**. Le filtre **Justificatif** n'affiche que les transactions avec ou sans. Un justificatif manquant n'empêche jamais une écriture.
+Une transaction reçoit son justificatif par un [achat](/fr/banking/purchases/). Justificatif photographié avant l'arrivée du relevé ? Saisis-le comme achat déjà payé : dès que la transaction est importée, nullish propose de les associer. La transaction d'abord ? Dans le **rapprochement**, **Saisir le justificatif** crée l'achat à partir de la transaction et le solde. Le filtre **Justificatif** de la liste montre les transactions avec ou sans justificatif.
 
 ## Comptabiliser les dépenses
 
@@ -59,4 +57,4 @@ Dans la liste de la carte, une dépense sans justificatif est marquée **Aucun j
 
 ## Avec un assistant
 
-Par le [serveur MCP](/fr/developers/mcp/), un assistant fait tout cela : `create_bank_relation` avec `cardLast4`, `import_card_transactions`, `list_bank_movements` avec le filtre `documents` sur `without`, `attach_bank_movement_document` et `reconcile_bank_movement`.
+Par le [serveur MCP](/fr/developers/mcp/), un assistant fait tout cela : `create_bank_relation` avec `cardLast4`, `import_card_transactions`, `list_bank_movements` avec le filtre `documents` sur `without`, `create_purchase` avec le justificatif, `list_movement_matches` et `reconcile_bank_movement`.

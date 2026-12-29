@@ -1,35 +1,57 @@
 ---
 title: Acquisti
-description: Fatture dei fornitori e spese pagate, contabilizzate all'inserimento e saldate dal loro pagamento.
+description: Fatture dei fornitori e spese pagate con i loro giustificativi, contabilizzate all'inserimento e saldate dal loro pagamento.
 head:
   - tag: title
-    content: "Acquisti: fatture dei fornitori e spese | nullish"
+    content: "Acquisti: fatture dei fornitori, spese e giustificativi | nullish"
 ---
 
-Un acquisto è ciò che dovete per qualcosa che avete comprato: la fattura di un fornitore, o una spesa già pagata, come un conto del ristorante pagato con la carta. Entrambi funzionano allo stesso modo.
+Un acquisto è ciò che devi per qualcosa che hai comprato: la fattura di un fornitore, oppure una spesa già pagata, come il conto di un ristorante pagato con la carta. Funzionano allo stesso modo, sotto **Fatturazione → Acquisti**.
 
 ## Una regola
 
-Un acquisto è contabilizzato quando lo inserite, alla data del suo documento. Il suo pagamento lo salda soltanto.
+Un acquisto viene contabilizzato quando lo inserisci, alla data del suo documento. Il pagamento lo salda soltanto.
 
-1. **Inseritelo** con il file, l'importo, il conto di costo e l'aliquota IVA. nullish contabilizza il costo contro un conto transitorio.
-2. **Resta aperto** finché il suo pagamento non compare su un conto bancario, un portafoglio o una carta di credito.
-3. **Saldatelo** con quel movimento. Il movimento è contabilizzato contro il conto transitorio. Il costo non è contabilizzato una seconda volta.
+1. **Inseriscilo** con il giustificativo, l'importo, il conto di costo e l'aliquota IVA. nullish contabilizza il costo contro un conto transitorio.
+2. **Resta aperto** finché il suo pagamento non compare su un conto bancario, un wallet o una carta di credito.
+3. **Saldalo** con quel movimento. Il movimento viene contabilizzato contro il conto transitorio. Il costo non viene contabilizzato di nuovo.
 
-Un giustificativo può così essere in contabilità giorni prima dell'importazione dell'estratto della carta, nel periodo corretto.
+Così un giustificativo può essere nei libri giorni prima dell'importazione dell'estratto della carta, nel periodo giusto.
 
-## Due conti transitori
+## La posta in arrivo
 
-- **Le fatture da pagare** stanno sul conto creditori. Il suo saldo è ciò che dovete ai vostri fornitori.
-- **Le spese già pagate** stanno sul conto di sistema «Spese pagate in attesa del loro pagamento». Il suo saldo è ciò che attende ancora un movimento della carta o della banca. Impostatelo nei conti di sistema prima di inserire la prima.
+L'elenco si apre su ciò che attende ancora un pagamento, in due gruppi:
+
+- **Pagato, in attesa del movimento bancario o della carta**: le spese già pagate. Stanno sul conto di sistema «Spese pagate in attesa del loro pagamento». Impostalo una volta nei conti di sistema.
+- **Fatture da pagare**: stanno sul conto creditori. Il suo saldo è ciò che devi ai tuoi fornitori.
+
+## Giustificativi
+
+La fattura o il giustificativo è un PDF o una foto (JPEG, PNG, WebP, HEIC) di al massimo 5 MB. Un acquisto può averne diversi. Appartengono alla registrazione che contabilizza l'acquisto, quindi li trovi anche nel [giornale](/it/accounting/journal/).
 
 ## Pagamenti
 
+Nella **riconciliazione** di un conto bancario, di un wallet o di una carta, nullish propone l'acquisto che un movimento paga, per riferimento, importo, data e fornitore. Un acquisto elenca anche i movimenti che potrebbero pagarlo. Niente viene contabilizzato prima della tua conferma.
+
 - Un movimento può pagare più fatture, e una fattura può essere pagata in più parti.
-- Gli acquisti devono coprire l'intero movimento. Se alla carta è stato addebitato più del giustificativo, per esempio con una mancia, annullate l'acquisto e inseritelo di nuovo con l'importo pagato.
-- Un acquisto è saldato da un movimento nella sua stessa valuta.
-- Un acquisto che nessun movimento ha pagato può essere annullato. La sua registrazione viene stornata.
+- Prima la transazione? **Registra il giustificativo** sul movimento crea l'acquisto da esso e lo salda subito.
+
+## Differenze
+
+Quando il movimento paga più o meno dell'acquisto, scegli che cos'è la differenza:
+
+- **Correggi l'importo dell'acquisto**, p. es. per una mancia. La registrazione segue.
+- **Registra la differenza su un conto**, p. es. una spesa, uno sconto o un arrotondamento.
+- **Registra come pagamento parziale**. Il resto rimane aperto.
+
+## Altre valute
+
+Un acquisto mantiene la valuta del suo documento, con il suo cambio. Può essere pagato da un conto in un'altra valuta: un giustificativo in euro pagato con una carta in franchi, per esempio. Ciò che il pagamento vale in più o in meno dell'acquisto viene contabilizzato come utile o perdita di cambio.
+
+## Correggere o annullare
+
+**Modifica** corregge un acquisto e la sua registrazione insieme: nel giornale non compare alcuno storno. Appena un movimento ha pagato una parte, valuta e tipo sono fissi e l'importo non può scendere sotto il pagato. Un acquisto che nessun movimento ha pagato può essere annullato: la registrazione viene stornata, i giustificativi restano.
 
 ## Con un assistente
 
-Per ora gli acquisti si inseriscono e si saldano tramite il [server MCP](/it/developers/mcp/): `create_purchase`, `list_purchases`, `list_purchase_matches` e `settle_purchases`. L'assistente propone quale acquisto un movimento paga, in base a riferimento, importo, data e fornitore, e lo salda quando c'è un solo candidato.
+Tramite il [server MCP](/it/developers/mcp/): `create_purchase` con il giustificativo, `update_purchase`, `list_purchases`, `list_purchase_matches`, `list_movement_matches` e `reconcile_bank_movement` con il tipo `purchases` per saldare. L'assistente legge da sé il documento e compila l'acquisto.

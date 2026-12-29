@@ -1,12 +1,12 @@
 ---
 title: Credit cards
-description: Add a credit card, import its transactions, attach receipts and book the expenses.
+description: Add a credit card, import its transactions, add receipts and book the expenses.
 head:
   - tag: title
-    content: "Credit cards: import transactions and attach receipts | nullish"
+    content: "Credit cards: import transactions and add receipts | nullish"
 ---
 
-A credit card works like a bank account in nullish: its transactions arrive as movements, each one can carry its receipts, and you book it as an expense. What you spend with the card is owed to its issuer until you pay the bill, so the card is booked on a liability account.
+A credit card works like a bank account in nullish: its transactions arrive as movements, each one gets its receipt through a purchase, and you book it as an expense. What you spend with the card is owed to its issuer until you pay the bill, so the card is booked on a liability account.
 
 {% aside type="note" %}
 nullish only keeps the last four digits of a card, never its number.
@@ -43,11 +43,9 @@ The layouts follow what each issuer exported when they were written. If your fil
 
 A card without CSV export, such as ether.fi Cash, is imported through the [MCP server](/en/developers/mcp/): your assistant reads the transactions from the issuer and hands them to nullish.
 
-## Attach receipts
+## Receipts
 
-Open a transaction, or the **Reconcile** screen of the card, and choose **Add a receipt**. A receipt is a PDF or a photo (JPEG, PNG, WebP, HEIC) of at most 5 MB, and a transaction can carry several.
-
-In the list of the card, an expense without receipt is marked **No receipt**. The filter **Receipt** shows only the transactions with or without one. A missing receipt never blocks a booking.
+A transaction gets its receipt through a [purchase](/en/banking/purchases/). Photographed the receipt before the statement arrived? Enter it as a purchase already paid: once the transaction is imported, nullish proposes to match the two. Transaction first? On the **Reconcile** screen, **Enter the receipt** creates the purchase from the transaction and settles it. The filter **Receipt** of the list shows the transactions with or without a file.
 
 ## Book the expenses
 
@@ -59,4 +57,4 @@ In the list of the card, an expense without receipt is marked **No receipt**. Th
 
 ## With an assistant
 
-Through the [MCP server](/en/developers/mcp/), an assistant can do all of this: `create_bank_relation` with `cardLast4`, `import_card_transactions`, `list_bank_movements` with the filter `documents` set to `without`, `attach_bank_movement_document` and `reconcile_bank_movement`.
+Through the [MCP server](/en/developers/mcp/), an assistant can do all of this: `create_bank_relation` with `cardLast4`, `import_card_transactions`, `list_bank_movements` with the filter `documents` set to `without`, `create_purchase` with the file of the receipt, `list_movement_matches` and `reconcile_bank_movement`.

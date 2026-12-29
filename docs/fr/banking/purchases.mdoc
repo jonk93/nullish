@@ -1,35 +1,57 @@
 ---
 title: Achats
-description: Factures de fournisseurs et dépenses payées, comptabilisées à la saisie et soldées par leur paiement.
+description: Factures de fournisseurs et dépenses payées avec leurs justificatifs, comptabilisées à la saisie et soldées par leur paiement.
 head:
   - tag: title
-    content: "Achats : factures de fournisseurs et dépenses | nullish"
+    content: "Achats : factures de fournisseurs, dépenses et justificatifs | nullish"
 ---
 
-Un achat est ce que vous devez pour quelque chose que vous avez acheté : la facture d'un fournisseur, ou une dépense déjà payée, comme une addition de restaurant réglée par carte. Les deux fonctionnent de la même manière.
+Un achat, c'est ce que tu dois pour quelque chose que tu as acheté : la facture d'un fournisseur, ou une dépense déjà payée, comme une addition de restaurant réglée par carte. Les deux fonctionnent de la même façon, sous **Facturation → Achats**.
 
 ## Une règle
 
-Un achat est comptabilisé lorsque vous le saisissez, à la date de son document. Son paiement ne fait que le solder.
+Un achat est comptabilisé dès que tu le saisis, à la date de son document. Son paiement ne fait que le solder.
 
-1. **Saisissez-le** avec son fichier, son montant, son compte de charge et son taux de TVA. nullish comptabilise la charge contre un compte de passage.
-2. **Il reste ouvert** jusqu'à ce que son paiement apparaisse sur un compte bancaire, un portefeuille ou une carte de crédit.
-3. **Soldez-le** avec ce mouvement. Le mouvement est comptabilisé contre le compte de passage. La charge n'est pas comptabilisée une seconde fois.
+1. **Saisis-le** avec son justificatif, son montant, son compte de charge et son taux de TVA. nullish comptabilise la charge contre un compte de passage.
+2. **Il reste ouvert** jusqu'à ce que son paiement apparaisse sur un compte bancaire, un wallet ou une carte de crédit.
+3. **Solde-le** avec ce mouvement. Le mouvement est comptabilisé contre le compte de passage. La charge n'est pas comptabilisée une seconde fois.
 
-Un justificatif peut ainsi figurer dans la comptabilité plusieurs jours avant l'import du relevé de carte, dans la bonne période.
+Un justificatif peut ainsi être dans les livres des jours avant l'import du relevé de carte, dans la bonne période.
 
-## Deux comptes de passage
+## La boîte de réception
 
-- **Les factures à payer** figurent sur le compte créanciers. Son solde est ce que vous devez à vos fournisseurs.
-- **Les dépenses déjà payées** figurent sur le compte système « Dépenses payées en attente de leur paiement ». Son solde est ce qui attend encore un mouvement de carte ou de banque. Définissez-le dans les comptes système avant de saisir la première.
+La liste s'ouvre sur ce qui attend encore un paiement, en deux groupes :
+
+- **Payé, en attente du mouvement bancaire ou de carte** : les dépenses déjà payées. Elles sont portées sur le compte système « Dépenses payées en attente de leur paiement ». Définis-le une fois dans les comptes système.
+- **Factures à payer** : portées sur le compte créanciers. Son solde est ce que tu dois à tes fournisseurs.
+
+## Justificatifs
+
+La facture ou le justificatif est un PDF ou une photo (JPEG, PNG, WebP, HEIC) de 5 Mo au plus. Un achat peut en porter plusieurs. Ils appartiennent à l'écriture qui comptabilise l'achat, tu les retrouves donc aussi dans le [journal](/fr/accounting/journal/).
 
 ## Paiements
 
-- Un mouvement peut payer plusieurs factures, et une facture peut être payée en plusieurs parties.
-- Les achats doivent couvrir tout le mouvement. Si la carte a été débitée d'un montant supérieur au justificatif, par exemple avec un pourboire, annulez l'achat et saisissez-le à nouveau avec le montant payé.
-- Un achat est soldé par un mouvement dans sa propre devise.
-- Un achat qu'aucun mouvement n'a payé peut être annulé. Son écriture est alors extournée.
+Dans le **rapprochement** d'un compte bancaire, d'un wallet ou d'une carte, nullish propose l'achat qu'un mouvement paie, par référence, montant, date et fournisseur. Un achat liste aussi les mouvements qui pourraient le payer. Rien n'est comptabilisé avant ta confirmation.
+
+- Un mouvement peut payer plusieurs factures, et une facture peut être payée en plusieurs fois.
+- La transaction d'abord ? **Saisir le justificatif** sur le mouvement crée l'achat à partir de celui-ci et le solde aussitôt.
+
+## Différences
+
+Quand le mouvement paie plus ou moins que l'achat, tu choisis ce qu'est la différence :
+
+- **Corriger le montant de l'achat**, p. ex. pour un pourboire. L'écriture suit.
+- **Comptabiliser la différence sur un compte**, p. ex. des frais, un escompte ou un arrondi.
+- **Comptabiliser comme paiement partiel**. Le reste demeure ouvert.
+
+## Autres monnaies
+
+Un achat garde la monnaie de son document, avec son cours. Il peut être payé depuis un compte dans une autre monnaie : un justificatif en euros payé avec une carte en francs, par exemple. Ce que le paiement vaut en plus ou en moins que l'achat est comptabilisé comme gain ou perte de change.
+
+## Corriger ou annuler
+
+**Modifier** corrige un achat et son écriture avec lui : aucune extourne n'apparaît dans le journal. Dès qu'un mouvement a payé une partie, la monnaie et le type sont fixés et le montant ne peut pas descendre sous ce qui a été payé. Un achat qu'aucun mouvement n'a payé peut être annulé : son écriture est extournée, ses justificatifs restent.
 
 ## Avec un assistant
 
-Pour l'instant, les achats sont saisis et soldés par le [serveur MCP](/fr/developers/mcp/) : `create_purchase`, `list_purchases`, `list_purchase_matches` et `settle_purchases`. L'assistant propose quel achat un mouvement paie, selon la référence, le montant, la date et le fournisseur, et le solde lorsqu'il n'y a qu'un seul candidat.
+Par le [serveur MCP](/fr/developers/mcp/) : `create_purchase` avec le justificatif, `update_purchase`, `list_purchases`, `list_purchase_matches`, `list_movement_matches`, et `reconcile_bank_movement` avec le type `purchases` pour solder. L'assistant lit lui-même le document et remplit l'achat.

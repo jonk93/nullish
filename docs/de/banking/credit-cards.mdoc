@@ -1,12 +1,12 @@
 ---
 title: Kreditkarten
-description: Kreditkarte erfassen, Transaktionen importieren, Belege anhängen und Ausgaben verbuchen.
+description: Kreditkarte erfassen, Transaktionen importieren, Belege erfassen und Ausgaben verbuchen.
 head:
   - tag: title
-    content: "Kreditkarten: Transaktionen importieren und Belege anhängen | nullish"
+    content: "Kreditkarten: Transaktionen importieren und Belege erfassen | nullish"
 ---
 
-Eine Kreditkarte funktioniert in nullish wie ein Bankkonto: Ihre Transaktionen kommen als Bewegungen an, jede kann ihre Belege tragen, und Sie verbuchen sie als Aufwand. Was Sie mit der Karte ausgeben, schulden Sie dem Herausgeber, bis Sie die Rechnung bezahlen. Die Karte wird deshalb auf einem Passivkonto geführt.
+Eine Kreditkarte funktioniert in nullish wie ein Bankkonto: Ihre Transaktionen kommen als Bewegungen an, jede bekommt ihren Beleg über einen Einkauf, und Sie verbuchen sie als Aufwand. Was Sie mit der Karte ausgeben, schulden Sie dem Herausgeber, bis Sie die Rechnung bezahlen. Die Karte wird deshalb auf einem Passivkonto geführt.
 
 {% aside type="note" %}
 nullish speichert nur die letzten vier Ziffern einer Karte, nie die Kartennummer.
@@ -43,11 +43,9 @@ Die Formate entsprechen dem, was jeder Herausgeber exportierte, als sie erfasst 
 
 Eine Karte ohne CSV-Export, etwa ether.fi Cash, wird über den [MCP-Server](/de/developers/mcp/) importiert: Ihr Assistent liest die Transaktionen beim Herausgeber und übergibt sie nullish.
 
-## Belege anhängen
+## Belege
 
-Öffnen Sie eine Transaktion oder die Ansicht **Abgleichen** der Karte und wählen Sie **Beleg hinzufügen**. Ein Beleg ist ein PDF oder ein Foto (JPEG, PNG, WebP, HEIC) von höchstens 5 MB. Eine Transaktion kann mehrere tragen.
-
-In der Liste der Karte ist eine Ausgabe ohne Beleg mit **Kein Beleg** markiert. Der Filter **Beleg** zeigt nur die Transaktionen mit oder ohne Beleg. Ein fehlender Beleg verhindert keine Buchung.
+Eine Transaktion bekommt ihren Beleg über einen [Einkauf](/de/banking/purchases/). Beleg fotografiert, bevor die Abrechnung da ist? Erfasse ihn als bereits bezahlten Einkauf: Sobald die Transaktion importiert ist, schlägt nullish vor, die beiden zuzuordnen. Zuerst die Transaktion? Im **Abgleich** legt **Beleg erfassen** den Einkauf aus der Transaktion an und gleicht ihn aus. Der Filter **Beleg** der Liste zeigt die Transaktionen mit oder ohne Beleg.
 
 ## Ausgaben verbuchen
 
@@ -59,4 +57,4 @@ In der Liste der Karte ist eine Ausgabe ohne Beleg mit **Kein Beleg** markiert. 
 
 ## Mit einem Assistenten
 
-Über den [MCP-Server](/de/developers/mcp/) erledigt ein Assistent all das: `create_bank_relation` mit `cardLast4`, `import_card_transactions`, `list_bank_movements` mit dem Filter `documents` auf `without`, `attach_bank_movement_document` und `reconcile_bank_movement`.
+Über den [MCP-Server](/de/developers/mcp/) erledigt ein Assistent all das: `create_bank_relation` mit `cardLast4`, `import_card_transactions`, `list_bank_movements` mit dem Filter `documents` auf `without`, `create_purchase` mit dem Beleg, `list_movement_matches` und `reconcile_bank_movement`.
