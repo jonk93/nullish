@@ -4,14 +4,22 @@ import { eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/bun-sql";
 import { envDbUrl } from "@usenullish/nullish-env";
 import { assertNonNullish } from "@usenullish/nullish-common";
-import { AccountType, DbSchema, PurchaseStatus } from "@usenullish/nullish-schema/db";
 import {
+  AccountType,
+  BankMovementStatus,
+  DbSchema,
+  PurchaseStatus,
+} from "@usenullish/nullish-schema/db";
+import {
+  bankMovementJournalEntries,
+  bankMovements,
   causeMessage,
   createBankMovement,
   createBankRelation,
   createBankStatement,
   createOrganization,
   createPeriod,
+  createVatRate,
   journalEntries,
   leafAccountId,
   postings,
@@ -31,6 +39,7 @@ describe("purchases", () => {
   let expenseAccountId: string;
   let clearingAccountId: string;
   let bankAccountId: string;
+  let bankRelationId: string;
 
   // An entry which debits the expense and credits the clearing account, and its purchase.
   const book = async (
@@ -74,17 +83,61 @@ describe("purchases", () => {
       return row;
     });
 
-  const movement = async (): Promise<string> => {
-    const bankRelationId = await createBankRelation(db, organizationId, {
-      accountId: bankAccountId,
-      iban: undefined,
-    });
+  const movement = async (amount = 9000n): Promise<string> => {
     const statementId = await createBankStatement(db, organizationId, bankRelationId);
     return createBankMovement(db, {
       organizationId,
       bankRelationId,
       statementId,
-      amount: -9000n,
+      amount: -amount,
+    });
+  };
+
+  const pay = async ({
+    purchaseId,
+    amount = 9000n,
+    applied = amount,
+  }: {
+    purchaseId: string;
+    amount?: bigint;
+    applied?: bigint;
+  }) => {
+    const movementId = await movement(amount);
+    return db.transaction(async (tx) => {
+      const [entry] = await tx
+        .insert(journalEntries)
+        .values({ organizationId, validOn: DAY })
+        .returning();
+      assertNonNullish(entry);
+      const posting = {
+        organizationId,
+        journalEntryId: entry.id,
+        currency: "CHF",
+        description: "Payment",
+      };
+      await tx.insert(postings).values([
+        { ...posting, accountId: clearingAccountId, debit: amount },
+        { ...posting, accountId: bankAccountId, credit: amount },
+      ]);
+      await tx
+        .insert(bankMovementJournalEntries)
+        .values({ organizationId, movementId, journalEntryId: entry.id });
+      await tx
+        .update(bankMovements)
+        .set({ status: BankMovementStatus.RECONCILED })
+        .where(eq(bankMovements.id, movementId));
+      if (applied === 9000n) {
+        await tx
+          .update(purchases)
+          .set({ status: PurchaseStatus.SETTLED })
+          .where(eq(purchases.id, purchaseId));
+      }
+      const [row] = await tx
+        .insert(settlements)
+        .values({ organizationId, purchaseId, movementId, amount: applied })
+        .returning();
+      assertNonNullish(row);
+      return row;
     });
   };
 
@@ -109,6 +162,7 @@ describe("purchases", () => {
     expenseAccountId = await leafAccountId(db, organizationId, AccountType.EXPENSE);
     clearingAccountId = await leafAccountId(db, organizationId, AccountType.LIABILITY);
     bankAccountId = await leafAccountId(db, organizationId, AccountType.ASSET);
+    bankRelationId = await createBankRelation(db, organizationId, { accountId: bankAccountId });
   });
 
   test("a purchase says what its journal entry books", async () => {
@@ -232,17 +286,31 @@ describe("purchases", () => {
       ),
     ).toContain("is settled when movements have paid its whole amount");
 
-    const [row] = await db.transaction(async (tx) => {
-      await tx
-        .update(purchases)
-        .set({ status: PurchaseStatus.SETTLED })
-        .where(eq(purchases.id, purchaseId));
-      return tx
-        .insert(settlements)
-        .values({ ...settlement, amount: 9000n })
-        .returning();
-    });
-    assertNonNullish(row);
+    expect(
+      await message(
+        db
+          .insert(settlements)
+          .values({ ...settlement, amount: 1000n })
+          .execute(),
+      ),
+    ).toContain("must be reconciled");
+    const row = await pay({ purchaseId });
+    expect(
+      await message(
+        db.transaction(async (tx) => {
+          await tx
+            .delete(bankMovementJournalEntries)
+            .where(eq(bankMovementJournalEntries.movementId, row.movementId));
+          await tx
+            .update(bankMovements)
+            .set({ status: BankMovementStatus.UNRECONCILED })
+            .where(eq(bankMovements.id, row.movementId));
+        }),
+      ),
+    ).toContain("cannot be unlinked");
+    expect(
+      await message(db.delete(purchases).where(eq(purchases.id, purchaseId)).execute()),
+    ).toContain("cannot be deleted");
 
     expect(
       await message(
@@ -277,18 +345,66 @@ describe("purchases", () => {
     ).toContain("purchases_void");
   });
 
+  test("a settlement cannot claim more than the bank movement cleared", async () => {
+    const { id } = await book(9000n);
+    expect(await message(pay({ purchaseId: id, amount: 4000n, applied: 6000n }))).toContain(
+      "must be reconciled",
+    );
+  });
+
+  test("a partial payment fixes the booking terms and excludes voiding", async () => {
+    const { id, journalEntryId } = await book(9000n);
+    await pay({ purchaseId: id, amount: 4000n });
+    expect(
+      await message(db.update(purchases).set({ paid: true }).where(eq(purchases.id, id)).execute()),
+    ).toContain("has fixed");
+    expect(
+      await message(
+        db
+          .update(purchases)
+          .set({ status: PurchaseStatus.VOID, voidJournalEntryId: journalEntryId })
+          .where(eq(purchases.id, id))
+          .execute(),
+      ),
+    ).toContain("with payments cannot be void");
+  });
+
+  test("a reversal must be a separate offsetting entry in the same organization", async () => {
+    const { id, journalEntryId } = await book(9000n);
+    const other = await book(9000n);
+    const foreign = await createOrganization(db);
+    await createPeriod(db, foreign, { startOn: new Date("2026-01-01") });
+    const [foreignEntry] = await db
+      .insert(journalEntries)
+      .values({ organizationId: foreign, validOn: DAY })
+      .returning();
+    assertNonNullish(foreignEntry);
+    for (const voidJournalEntryId of [journalEntryId, other.journalEntryId, foreignEntry.id]) {
+      expect(
+        await message(
+          db
+            .update(purchases)
+            .set({ status: PurchaseStatus.VOID, voidJournalEntryId })
+            .where(eq(purchases.id, id))
+            .execute(),
+        ),
+      ).toContain("separate reversal");
+    }
+  });
+
+  test("a purchase cannot reference another organization's expense account or tax rate", async () => {
+    const other = await createOrganization(db);
+    const expenseAccountId = await leafAccountId(db, other, AccountType.EXPENSE);
+    const vatRateId = await createVatRate(db, other);
+    expect(await message(book(9000n, { expenseAccountId }))).toContain(
+      "must match the purchase booking",
+    );
+    expect(await message(book(9000n, { vatRateId }))).toContain("must match the purchase booking");
+  });
+
   test("goes with its organization, settlements included", async () => {
     const { id: purchaseId } = await book(9000n);
-    const movementId = await movement();
-    await db.transaction(async (tx) => {
-      await tx
-        .update(purchases)
-        .set({ status: PurchaseStatus.SETTLED })
-        .where(eq(purchases.id, purchaseId));
-      await tx
-        .insert(settlements)
-        .values({ organizationId, purchaseId, movementId, amount: 9000n });
-    });
+    await pay({ purchaseId });
 
     const organizations = DbSchema.Core.Organizations.OrganizationsSchema;
     await db

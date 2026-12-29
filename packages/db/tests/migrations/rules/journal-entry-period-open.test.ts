@@ -76,6 +76,31 @@ describe("check_journal_entry_period_open", () => {
     expect(causeMessage(error)).toContain("No period covers date");
   });
 
+  test("both periods must be open to move an entry between years", async () => {
+    const oldYear = await createPeriod(db, organizationId, {
+      startOn: new Date("2026-01-01"),
+      endOn: new Date("2026-12-31"),
+    });
+    await createPeriod(db, organizationId, { startOn: new Date("2027-01-01") });
+    const a = new Date("2026-12-31");
+    const b = new Date("2027-01-01");
+    const id = await createJournalEntry(db, organizationId, a);
+    const move = (validOn: Date) =>
+      db.update(journalEntries).set({ validOn }).where(eq(journalEntries.id, id)).returning();
+    expect(await move(b)).toHaveLength(1);
+    expect(await move(a)).toHaveLength(1);
+    const other = await createJournalEntry(db, organizationId, b);
+    await client`UPDATE ledger.periods SET status = 'closed' WHERE id = ${oldYear}`;
+    const leave = await move(b).catch((error: unknown) => error);
+    expect(causeMessage(leave)).toContain("falls within a closed period");
+    const enter = await db
+      .update(journalEntries)
+      .set({ validOn: a })
+      .where(eq(journalEntries.id, other))
+      .catch((error: unknown) => error);
+    expect(causeMessage(enter)).toContain("falls within a closed period");
+  });
+
   test("allows deleting a journal entry within an open period", async () => {
     await createPeriod(db, organizationId, { startOn: new Date("2026-01-01") });
     const journalEntryId = await createJournalEntry(db, organizationId, new Date("2026-01-15"));
