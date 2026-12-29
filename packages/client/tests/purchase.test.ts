@@ -2,7 +2,10 @@ import { describe, expect, spyOn, test } from "bun:test";
 import { RouterContextProvider } from "react-router";
 import { authCookieContext } from "../app/context/middlewares/cookie";
 import { PurchasesServer } from "../app/context/server/purchases.server";
-import { buildUseReconcileMovementWithPurchaseAction } from "../app/context/form/reconcile-movement.form";
+import {
+  buildUseReconcileMovementWithInvoiceAction,
+  buildUseReconcileMovementWithPurchaseAction,
+} from "../app/context/form/reconcile-movement.form";
 import { BankMovementsService } from "../app/lib/services/bank-movements.services";
 import { canPayPurchase, purchaseDefaults } from "../app/lib/utils/purchase";
 import {
@@ -204,6 +207,36 @@ describe("purchase payment preview and submission", () => {
     amounts: {},
     choice: "account" as const,
   };
+
+  test("invoice and purchase reconciliation keep the exchange rate and originating stream", async () => {
+    const service = BankMovementsService.create();
+    const reconcile = spyOn(service, "reconcile").mockResolvedValue({
+      status: "error",
+      err: new Error("Conflict"),
+    });
+    using _create = spyOn(BankMovementsService, "create").mockReturnValue(service);
+    const bankMovementId = crypto.randomUUID();
+    const invoiceId = crypto.randomUUID();
+    const streamId = crypto.randomUUID();
+    const formData = new FormData();
+    formData.set("exchangeRate", "0.95");
+    const args = { prevState: { name: "init" as const }, formData, context: { streamId } };
+    await buildUseReconcileMovementWithInvoiceAction({ bankMovementId, invoiceId })(args);
+    expect(reconcile.mock.calls[0]?.[0]).toEqual({
+      bankMovementId,
+      streamId,
+      reconciliation: { type: "invoice", invoiceId, exchangeRate: 0.95 },
+    });
+    await buildUseReconcileMovementWithPurchaseAction({
+      bankMovementId,
+      payment: planPurchasePayment({ ...payment, amounts: { eur: "100" } }),
+    })(args);
+    expect(reconcile.mock.calls[1]?.[0]).toMatchObject({
+      bankMovementId,
+      streamId,
+      reconciliation: { type: "purchases", exchangeRate: 1 },
+    });
+  });
 
   test("a foreign document requires an explicit positive amount in its own currency", () => {
     for (const amount of ["", "0", "1.001", "-2", "1e4", "1000.01"]) {

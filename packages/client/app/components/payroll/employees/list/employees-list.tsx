@@ -2,6 +2,7 @@ import { startTransition, useCallback, useState } from "react";
 import { Link } from "react-router";
 import { Plus } from "lucide-react";
 import type { Api } from "@usenullish/nullish-schema/server";
+import { ListPage } from "~/components/core/list-page";
 import { MoreActions } from "~/components/core/more-actions";
 import { Pagination } from "~/components/core/pagination";
 import { FilterText, ListFilters } from "~/components/core/list-filters";
@@ -21,9 +22,11 @@ type EmployeeSummary = Api["EmployeeSummaries"]["Client"]["EmployeeSummary"];
 
 export const EmployeesList = ({
   employeeSummaries,
+  total,
   contacts,
 }: {
   employeeSummaries: EmployeeSummary[];
+  total?: number;
   contacts: Api["OrganizationContacts"]["Client"]["OrganizationContact"][];
 }) => {
   const { i18n } = useI18n();
@@ -62,7 +65,7 @@ export const EmployeesList = ({
     );
 
   return (
-    <div className="flex flex-col gap-4">
+    <ListPage>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <ListFilters>
           <FilterText name="search" label={i18n.core.label.search} />
@@ -117,7 +120,7 @@ export const EmployeesList = ({
         onToggleAll={toggleAll}
       />
 
-      <Pagination count={employeeSummaries.length} />
+      <Pagination count={employeeSummaries.length} total={total} />
 
       <IssueSalaryCertificates
         organizationId={organization.id}
@@ -134,6 +137,6 @@ export const EmployeesList = ({
         open={pdfOpen}
         onOpenChange={setPdfOpen}
       />
-    </div>
+    </ListPage>
   );
 };

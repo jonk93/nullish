@@ -26,7 +26,7 @@ export class PayInvoiceService extends InvoiceWithPaymentService {
 
   #pay(args: Services["Invoices"]["Pay"]["Args"]): Promise<Result<Invoice>> {
     return tryCatch(async () => {
-      return await this._withAuth(async (tx) => {
+      return await this._withAuthAndStream(async (tx) => {
         const context = await this._loadPaymentContext({
           tx,
           invoice: await this._loadInvoice({ tx }),

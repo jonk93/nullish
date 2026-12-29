@@ -11,6 +11,7 @@ import {
   TableHeader,
   TableRow,
 } from "~/ui/components/table";
+import { ListPage } from "~/components/core/list-page";
 import { Pagination } from "~/components/core/pagination";
 import { SortableHeader } from "~/components/core/sortable-header";
 import { FilterSelect, FilterText, ListFilters } from "~/components/core/list-filters";
@@ -18,21 +19,26 @@ import { Button } from "~/ui/components/button";
 import { useOrganization } from "~/context/contexts/organization.context";
 import { AccountingPath } from "~/navigation";
 import { useI18n } from "~/kit/i18n/i18n.context";
+import { useScrollTopOnSearch } from "~/kit/router/scroll-top.hooks";
 import { AccountActions } from "~/components/settings/accounts/list/account-actions";
 import { useAccountName } from "~/kit/data/accounts.hooks";
 import { WriteGuard } from "~/components/auth/guards/write-guard";
 
 export const AccountsTable = ({
   accounts,
+  total,
 }: {
   accounts: Api["Accounts"]["Client"]["Account"][];
+  total?: number;
 }) => {
   const { i18n } = useI18n();
   const organization = useOrganization();
   const accountName = useAccountName();
 
+  const containerRef = useScrollTopOnSearch();
+
   return (
-    <div className="flex flex-col gap-4">
+    <ListPage>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <ListFilters>
           <FilterSelect
@@ -63,7 +69,7 @@ export const AccountsTable = ({
         </WriteGuard>
       </div>
 
-      <Table>
+      <Table containerRef={containerRef}>
         <TableHeader>
           <TableRow>
             <SortableHeader field="code" label={i18n.core.label.code} />
@@ -97,7 +103,7 @@ export const AccountsTable = ({
         </TableBody>
       </Table>
 
-      <Pagination count={accounts.length} />
-    </div>
+      <Pagination count={accounts.length} total={total} />
+    </ListPage>
   );
 };

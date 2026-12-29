@@ -1,5 +1,5 @@
 import type { SelectManyFilterArgs, Tx } from "@usenullish/nullish-db";
-import { selectMany } from "@usenullish/nullish-db";
+import { countMany, selectMany } from "@usenullish/nullish-db";
 import { DbSchema } from "@usenullish/nullish-schema/db";
 import { type Records, RecordsSchema } from "@usenullish/nullish-schema/records";
 import type { LockStrength } from "drizzle-orm/pg-core";
@@ -59,3 +59,13 @@ export const listWallets = async ({
 
   return rows.map((row) => RecordsSchema.Core.BankSchema.SelectBankRelationsSchema.parse(row));
 };
+
+export const countBankRelations = async ({
+  tx,
+  organizationId,
+}: { tx: Tx } & Pick<SelectBankRelations, "organizationId">): Promise<number> =>
+  await countMany({
+    tx,
+    table: DbSchema.Core.Bank.BankRelationsSchema,
+    where: eq(DbSchema.Core.Bank.BankRelationsSchema.organizationId, organizationId),
+  });

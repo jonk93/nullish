@@ -112,6 +112,13 @@ export const testIds = {
   },
   journal: {
     posting: "text-journal-posting",
+    line: "card-journal-line",
+    reference: "input-journal-reference",
+    amount: "input-journal-amount",
+    create: "btn-journal-create",
+    save: "btn-journal-save",
+    actions: "btn-journal-actions",
+    edit: "link-journal-edit",
   },
   bankRelations: {
     actions: "btn-bank-relation-actions",
@@ -138,6 +145,11 @@ export const testIds = {
     account: "card-bank-movement-account",
     bookPayslip: "btn-bank-movement-book-payslip",
     ignore: "btn-bank-movement-ignore",
+  },
+  members: {
+    member: "text-member",
+    actions: "btn-member-actions",
+    delete: "btn-member-delete",
   },
   invitations: {
     email: "input-invitation-email",

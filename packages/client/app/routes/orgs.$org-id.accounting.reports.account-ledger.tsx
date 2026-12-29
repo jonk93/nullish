@@ -3,6 +3,7 @@ import { isNullish, nonNullish } from "@usenullish/nullish-common";
 import { AccountLedgerAccounts } from "~/components/reports/account-ledger-accounts";
 import { AccountLedgerTable } from "~/components/reports/account-ledger-table";
 import { ReportPeriodSelect } from "~/components/reports/report-period";
+import { ListPage } from "~/components/core/list-page";
 import { Pagination } from "~/components/core/pagination";
 import { useOptionalAccountingSettings } from "~/context/contexts/accounting-settings.context";
 import { useAccountsUi } from "~/kit/data/accounts.hooks";
@@ -19,7 +20,7 @@ const AccountLedgerPage = ({ loaderData }: Route.ComponentProps) => {
   const { i18n } = useI18n();
   const accountingSettings = useOptionalAccountingSettings();
   const { accounts } = useAccountsUi();
-  const { periods, period, accountIds, accountId, postings, totals } = loaderData;
+  const { periods, period, accountIds, accountId, postings, totals, total } = loaderData;
 
   if (isNullish(period)) {
     return <p className="text-xs text-muted-foreground">{i18n.periods.text.empty}</p>;
@@ -36,7 +37,7 @@ const AccountLedgerPage = ({ loaderData }: Route.ComponentProps) => {
   const current = activeAccounts.find(({ account: { id } }) => id === accountId);
 
   return (
-    <div className="flex flex-col gap-4">
+    <ListPage>
       <div className="flex flex-wrap items-center gap-2">
         <ReportPeriodSelect periods={periods} period={period} name={PERIOD_ID_KEY} />
 
@@ -55,10 +56,10 @@ const AccountLedgerPage = ({ loaderData }: Route.ComponentProps) => {
             baseCurrency={accountingSettings?.baseCurrency}
           />
 
-          <Pagination count={postings.length} />
+          <Pagination count={postings.length} total={total} />
         </>
       )}
-    </div>
+    </ListPage>
   );
 };
 

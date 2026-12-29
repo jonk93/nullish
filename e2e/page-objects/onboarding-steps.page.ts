@@ -1,8 +1,9 @@
-import { expect } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { assertNonNullish } from "../../packages/common/src/asserts/nullish";
 import type { Option } from "../../packages/common/src/option";
+import type { TestId } from "../../packages/client/app/kit/tests/test-id";
 import { testIds } from "../../packages/client/app/kit/tests/test-ids.constants";
-import { TIMEOUT_AVERAGE } from "../_e2e.constants";
+import { EVENTS_URL, TIMEOUT_AVERAGE } from "../_e2e.constants";
 import { BankingPage } from "./banking.page";
 
 type OnboardingTask = "client" | "invoice" | "bankRelation";
@@ -22,6 +23,56 @@ export class OnboardingStepsPage extends BankingPage {
     assertNonNullish(this.#organizationUrl);
 
     return this.#organizationUrl;
+  }
+
+  protected async openConnectedTab({ url }: { url: string }): Promise<Page> {
+    const tab = await this.context.newPage();
+
+    const connected = tab.waitForResponse((response) => EVENTS_URL.test(response.url()));
+
+    await tab.goto(url);
+
+    expect((await connected).ok()).toBeTruthy();
+
+    return tab;
+  }
+
+  protected async assertStaleSaveRefused({
+    input,
+    save,
+    stale,
+    current,
+  }: {
+    input: TestId;
+    save: TestId;
+    stale: string;
+    current: string;
+  }): Promise<void> {
+    await expect(this.page).toHaveURL(/\/edit$/);
+
+    const staleTab = await this.openConnectedTab({ url: this.page.url() });
+    await staleTab.getByTestId(input).fill(stale);
+
+    const reloaded = staleTab.waitForResponse((response) =>
+      new URL(response.url()).pathname.endsWith("/edit.data"),
+    );
+
+    await this.page.getByTestId(input).fill(current);
+    await this.click(save);
+
+    await expect(this.page).not.toHaveURL(/\/edit$/, TIMEOUT_AVERAGE);
+
+    await (await reloaded).finished();
+
+    await expect(staleTab.getByTestId(input)).toHaveValue(stale);
+
+    const saved = staleTab.waitForResponse((response) => response.request().method() === "PATCH");
+
+    await staleTab.getByTestId(save).click();
+
+    expect((await saved).status()).toBe(409);
+
+    await staleTab.close();
   }
 
   async openHome(): Promise<void> {

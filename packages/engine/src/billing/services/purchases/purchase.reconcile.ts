@@ -54,7 +54,7 @@ export class ReconcilePurchasesService extends ServiceContext {
   reconcile(args: ReconcileWithPurchasesArgs): Promise<Result<Movement>> {
     return this._withViewRefresh(() =>
       tryCatch(() =>
-        this._withAuth(async (tx) => {
+        this._withAuthAndStream(async (tx) => {
           const { db, userId, movementId } = this.#args;
           const movement = await lockPayment({ tx, movementId });
           return settlePurchases({ tx, db, userId, movement, args });

@@ -23,7 +23,7 @@ export const buildUseReconcileMovementWithInvoiceAction = ({
   bankMovementId: BankMovementId;
   invoiceId: InvoiceId;
 }): FormAction => {
-  const useReconcileMovementWithInvoiceAction: FormAction = async ({ formData }) => {
+  const useReconcileMovementWithInvoiceAction: FormAction = async ({ formData, context }) => {
     const result = await BankMovementsService.create().reconcile({
       bankMovementId,
       reconciliation: {
@@ -31,6 +31,7 @@ export const buildUseReconcileMovementWithInvoiceAction = ({
         invoiceId,
         exchangeRate: readExchangeRate({ formData }),
       },
+      streamId: context?.streamId,
     });
 
     if (result.status === "error") {
@@ -50,10 +51,11 @@ export const buildUseReconcileMovementWithPayslipAction = ({
   bankMovementId: BankMovementId;
   payslipId: PayslipId;
 }): FormAction => {
-  const useReconcileMovementWithPayslipAction: FormAction = async () => {
+  const useReconcileMovementWithPayslipAction: FormAction = async ({ context }) => {
     const result = await BankMovementsService.create().reconcile({
       bankMovementId,
       reconciliation: { type: "payslip", payslipId },
+      streamId: context?.streamId,
     });
 
     if (result.status === "error") {
@@ -74,7 +76,7 @@ export const buildUseReconcileMovementWithPurchaseAction =
     bankMovementId: BankMovementId;
     payment: PurchasePayment;
   }): FormAction =>
-  async ({ formData }) => {
+  async ({ formData, context }) => {
     const differenceAccountId = payment?.difference
       ? (readTextFormField({ formData, key: "differenceAccountId" }) ?? undefined)
       : undefined;
@@ -89,6 +91,7 @@ export const buildUseReconcileMovementWithPurchaseAction =
         exchangeRate: payment.exchangeRate,
         differenceAccountId,
       },
+      streamId: context?.streamId,
     });
 
     if (result.status === "error") return { name: "error", err: result.err };
@@ -109,7 +112,7 @@ export const buildUseReconcileMovementWithAccountAction = ({
 }: {
   bankMovementId: BankMovementId;
 }): FormAction => {
-  const useReconcileMovementWithAccountAction: FormAction = async ({ formData }) => {
+  const useReconcileMovementWithAccountAction: FormAction = async ({ formData, context }) => {
     const reconciliation = FormReconcileMovementWithAccountSchema.parse({
       type: "account",
       accountId: formData.get("accountId"),
@@ -121,6 +124,7 @@ export const buildUseReconcileMovementWithAccountAction = ({
     const result = await BankMovementsService.create().reconcile({
       bankMovementId,
       reconciliation,
+      streamId: context?.streamId,
     });
 
     if (result.status === "error") {
@@ -138,8 +142,11 @@ export const buildUseIgnoreMovementAction = ({
 }: {
   bankMovementId: BankMovementId;
 }): FormAction => {
-  const useIgnoreMovementAction: FormAction = async () => {
-    const result = await BankMovementsService.create().ignore({ bankMovementId });
+  const useIgnoreMovementAction: FormAction = async ({ context }) => {
+    const result = await BankMovementsService.create().ignore({
+      bankMovementId,
+      streamId: context?.streamId,
+    });
 
     if (result.status === "error") {
       return { name: "error" as const, err: result.err };

@@ -63,7 +63,8 @@ export class ReconcileInvoiceService extends InvoiceWithPaymentService {
   reconcile(args: ExactInvoiceArgs): Promise<Result<SelectMovement | undefined>>;
   reconcile(args: ReconcileInvoiceArgs & { exactOnly?: false }): Promise<Result<SelectMovement>>;
   reconcile(args: ReconcileArgs): Promise<Result<SelectMovement | undefined>> {
-    const run = () => tryCatch(() => this._withAuth((tx) => this.#reconcile({ tx, args })));
+    const run = () =>
+      tryCatch(() => this._withAuthAndStream((tx) => this.#reconcile({ tx, args })));
     return args.exactOnly && args.refresh === false ? run() : this._withViewRefresh(run);
   }
 

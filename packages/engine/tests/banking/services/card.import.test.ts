@@ -150,11 +150,15 @@ describe("banking/services/card.import", () => {
     }).list({
       pagination: { limit: 10, offset: 0 },
       sort: { field: "createdAt", direction: "asc" },
+      count: { mode: "exact" },
     });
 
     expect(summaries).toMatchObject({
       status: "success",
-      result: { data: [{ balance: { amount: -1550n, on: day("2026-11-03") } }] },
+      result: {
+        data: [{ balance: { amount: -1550n, on: day("2026-11-03") } }],
+        pagination: { total: 1 },
+      },
     });
   });
 

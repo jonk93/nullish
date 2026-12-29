@@ -5,21 +5,13 @@ import { testIds } from "../../packages/client/app/kit/tests/test-ids.constants"
 import { TIMEOUT_AVERAGE, TIMEOUT_LONG } from "../_e2e.constants";
 import { OnboardingStepsPage } from "./onboarding-steps.page";
 
-const EVENTS_URL = /\/organizations\/[0-9a-f-]{36}\/events$/;
-
 export class ClientsStreamPage extends OnboardingStepsPage {
   #otherTab: Option<Page>;
 
   async openClientsInOtherTab(): Promise<void> {
-    const otherTab = await this.context.newPage();
-
-    const connected = otherTab.waitForResponse((response) => EVENTS_URL.test(response.url()));
-
-    await otherTab.goto(`${this.organizationUrl}/billing/clients`);
-
-    expect((await connected).ok()).toBeTruthy();
-
-    this.#otherTab = otherTab;
+    this.#otherTab = await this.openConnectedTab({
+      url: `${this.organizationUrl}/billing/clients`,
+    });
   }
 
   async renameClient({ name }: { name: string }): Promise<void> {
@@ -47,6 +39,23 @@ export class ClientsStreamPage extends OnboardingStepsPage {
 
   async assertNoClientInOtherTab(): Promise<void> {
     await expect(this.#clientsInOtherTab()).toHaveCount(0, TIMEOUT_LONG);
+  }
+
+  async assertStaleClientRefused({
+    stale,
+    current,
+  }: {
+    stale: string;
+    current: string;
+  }): Promise<void> {
+    await this.click(testIds.clients.edit);
+
+    await this.assertStaleSaveRefused({
+      input: testIds.clients.name,
+      save: testIds.clients.save,
+      stale,
+      current,
+    });
   }
 
   #clientsInOtherTab(): Locator {
