@@ -4,7 +4,7 @@ import { isNullish } from "@usenullish/nullish-common";
 import { PurchasesServer } from "~/context/server/purchases.server";
 import { PurchaseDetails } from "~/components/purchases/details/purchase-details";
 import { PurchasePayments } from "~/components/purchases/details/purchase-payments";
-import { JournalEntryFiles } from "~/components/journal/files/journal-files";
+import { JournalFiles } from "~/components/journal/files/journal-files";
 import { useOrganization } from "~/context/contexts/organization.context";
 import type { BreadcrumbHandle } from "~/kit/router/route-handle";
 import { BillingPath } from "~/navigation";
@@ -31,7 +31,7 @@ const PurchasePage = ({ loaderData }: Route.ComponentProps) => {
   const { revalidate } = useRevalidator();
   const { summary, matches } = loaderData;
 
-  if (isNullish(summary)) {
+  if (isNullish(summary) || summary.purchase.organizationId !== organization.id) {
     return (
       <Navigate
         to={BillingPath.create({ organizationId: organization.id }).to({ path: "/purchases" })}
@@ -41,10 +41,12 @@ const PurchasePage = ({ loaderData }: Route.ComponentProps) => {
   }
 
   return (
-    <div className="flex flex-col gap-8">
+    <div key={summary.purchase.id} className="flex flex-col gap-8">
       <PurchaseDetails summary={summary} />
 
-      <JournalEntryFiles
+      <JournalFiles
+        key={summary.purchase.journalEntryId}
+        files={summary.files}
         journalEntryId={summary.purchase.journalEntryId}
         onChanged={() => void revalidate()}
       />

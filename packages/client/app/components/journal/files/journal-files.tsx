@@ -1,14 +1,11 @@
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useReducer, useRef, useState, useTransition } from "react";
 import { Paperclip, Trash2 } from "lucide-react";
-import { ATTACHMENT_CONTENT_TYPES, ATTACHMENT_MAX_SIZE } from "@usenullish/nullish-schema/db";
+import { ATTACHMENT_CONTENT_TYPES } from "@usenullish/nullish-schema/db";
 import { tryCatch } from "@usenullish/nullish-common";
-import { type Api, ApiSchema } from "@usenullish/nullish-schema/server";
+import type { Api } from "@usenullish/nullish-schema/server";
 import { DeleteRecord } from "~/components/core/delete-record";
 import { replacePlaceholders } from "~/kit/i18n/i18n.utils";
-import {
-  type JournalEntriesFiles,
-  useJournalFiles,
-} from "~/components/journal/files/journal-files.hooks";
+import { readJournalFile, JournalFileNotAcceptedError } from "~/context/form/_journal-file.form";
 import { WriteGuard } from "~/components/auth/guards/write-guard";
 import { ApiJournalFiles } from "~/lib/api/journal-files.api";
 import { useI18n } from "~/kit/i18n/i18n.context";
@@ -23,12 +20,12 @@ const formatSize = (size: number): string =>
 // The documents which justify a journal entry: they are listed, opened, added and removed in place.
 export const JournalFiles = ({
   journalEntryId,
-  entriesFiles: { files: filesByEntry, reload },
+  files,
   onChanged,
 }: {
   journalEntryId: JournalFile["journalEntryId"];
-  entriesFiles: JournalEntriesFiles;
-  onChanged?: () => void;
+  files: JournalFile[];
+  onChanged: () => void;
 }) => {
   const { i18n } = useI18n();
   const { notifyError } = useNotify();
@@ -36,35 +33,17 @@ export const JournalFiles = ({
   const [pending, startUpload] = useTransition();
   const [deleting, setDeleting] = useState<JournalFile>();
   const api = ApiJournalFiles.create();
-  const files = filesByEntry?.get(journalEntryId) ?? [];
-
-  const changed = () => {
-    reload();
-    onChanged?.();
-  };
 
   const attach = async (selected: File[]) => {
     let attached = false;
     for (const file of selected) {
-      const { contentType } = ApiSchema.JournalFiles.AttachJournalFileRequestSchema.shape;
-      const type = contentType.safeParse(file.type);
-      if (!type.success || file.size === 0 || file.size > ATTACHMENT_MAX_SIZE) {
-        notifyError({ msg: i18n.files.toast.not_accepted });
-        continue;
-      }
-
       const result = await tryCatch(async () =>
-        api.attach({
-          journalEntryId,
-          body: {
-            fileName: file.name,
-            contentType: type.data,
-            content: new Uint8Array(await file.arrayBuffer()).toBase64(),
-          },
-        }),
+        api.attach({ journalEntryId, body: await readJournalFile(file) }),
       );
 
-      if (result.status === "error") {
+      if (result.status === "error" && result.err instanceof JournalFileNotAcceptedError) {
+        notifyError({ msg: i18n.files.toast.not_accepted });
+      } else if (result.status === "error") {
         notifyError({ msg: i18n.files.toast.error, detail: result.err });
       } else {
         attached = true;
@@ -72,7 +51,7 @@ export const JournalFiles = ({
     }
 
     if (attached) {
-      changed();
+      onChanged();
     }
   };
 
@@ -80,14 +59,7 @@ export const JournalFiles = ({
     <div className="flex flex-col gap-2 text-xs">
       <h2 className="font-medium">{i18n.files.label.title}</h2>
 
-      {filesByEntry === null && (
-        <Button type="button" variant="link" onClick={reload}>
-          {i18n.files.action.retry}
-        </Button>
-      )}
-      {filesByEntry && files.length === 0 && (
-        <p className="text-muted-foreground">{i18n.files.text.empty}</p>
-      )}
+      {files.length === 0 && <p className="text-muted-foreground">{i18n.files.text.empty}</p>}
 
       <ul className="flex flex-col gap-1">
         {files.map((file) => (
@@ -160,7 +132,7 @@ export const JournalFiles = ({
               }}
               onDeleted={async () => {
                 setDeleting(undefined);
-                changed();
+                onChanged();
               }}
             />
           )}
@@ -173,19 +145,37 @@ export const JournalFiles = ({
 // The files of one journal entry, loaded on their own.
 export const JournalEntryFiles = ({
   journalEntryId,
-  onChanged,
 }: {
   journalEntryId: JournalFile["journalEntryId"];
-  onChanged?: () => void;
 }) => {
-  const entriesFiles = useJournalFiles({ journalEntryIds: [journalEntryId] });
+  const { i18n } = useI18n();
+  const [files, setFiles] = useState<JournalFile[] | null>();
+  const [revision, reload] = useReducer((value: number) => value + 1, 0);
 
-  return (
-    <JournalFiles
-      key={journalEntryId}
-      journalEntryId={journalEntryId}
-      entriesFiles={entriesFiles}
-      onChanged={onChanged}
-    />
-  );
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    void ApiJournalFiles.create()
+      .list({ journalEntryId, signal })
+      .then((data) => {
+        if (!signal.aborted) setFiles(data);
+      })
+      .catch((err: unknown) => {
+        if (!signal.aborted) {
+          console.error("Cannot load the files", err);
+          setFiles(null);
+        }
+      });
+    return () => controller.abort();
+  }, [journalEntryId, revision]);
+
+  if (files === null) {
+    return (
+      <Button type="button" variant="link" onClick={reload}>
+        {i18n.files.action.retry}
+      </Button>
+    );
+  }
+
+  return files && <JournalFiles journalEntryId={journalEntryId} files={files} onChanged={reload} />;
 };

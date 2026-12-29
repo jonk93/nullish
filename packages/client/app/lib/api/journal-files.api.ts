@@ -21,35 +21,19 @@ export class ApiJournalFiles extends AppApi {
   downloadUrl = ({ journalEntryId, id }: Pick<JournalFile, "journalEntryId" | "id">): string =>
     `${this.apiUrl}/accounting/journal/${journalEntryId}/files/${id}/download`;
 
-  listMany = async ({
-    journalEntryIds,
+  list = async ({
+    journalEntryId,
     signal,
   }: {
-    journalEntryIds: JournalEntryId[];
+    journalEntryId: JournalEntryId;
     signal: AbortSignal;
   }): Promise<JournalFile[]> => {
-    const { JOURNAL_FILES_MAX_ENTRIES: limit, GetJournalFilesResponseSchema } =
-      ApiSchema.JournalFiles;
-    const files: JournalFile[] = [];
-
-    for (let i = 0; i < journalEntryIds.length; i += limit) {
-      const ids = journalEntryIds.slice(i, i + limit);
-      const response = await fetch(
-        `${this.apiUrl}/accounting/journal-files?journalEntryIds=${ids.join(",")}`,
-        { credentials: "include", signal },
-      );
-
-      if (!response.ok) {
-        return await this.throwError({
-          response,
-          message: "Cannot get /accounting/journal-files",
-        });
-      }
-
-      const { data } = GetJournalFilesResponseSchema.parse(await response.json());
-      files.push(...data);
+    const path = `/accounting/journal/${journalEntryId}/files`;
+    const response = await fetch(`${this.apiUrl}${path}`, { credentials: "include", signal });
+    if (!response.ok) {
+      return await this.throwError({ response, message: `Cannot get ${path}` });
     }
-    return files;
+    return ApiSchema.JournalFiles.GetJournalFilesResponseSchema.parse(await response.json()).data;
   };
 
   attach = async ({

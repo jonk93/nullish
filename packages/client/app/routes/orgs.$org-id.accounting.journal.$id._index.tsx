@@ -41,7 +41,7 @@ const JournalEntryDetailsPage = () => {
         purchaseJournal={purchaseJournal}
       />
 
-      <JournalEntryFiles journalEntryId={entry.id} />
+      <JournalEntryFiles key={entry.id} journalEntryId={entry.id} />
 
       <PostingsTable postings={postings} vatPostings={vatPostings} />
 
