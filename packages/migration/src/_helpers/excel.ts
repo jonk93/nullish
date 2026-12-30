@@ -1,5 +1,6 @@
 import { ZipBuffer } from "node:zlib";
 import { readSheet, type SheetData } from "read-excel-file/node";
+import { EXCEL_CELL_POSITION, EXCEL_DECOMPRESSED_MAX_SIZE } from "../_constants";
 
 // TODO: Not in @types/node yet
 // @see https://bun.com/docs/runtime/nodejs-compat#node-zlib
@@ -12,12 +13,9 @@ declare module "node:zlib" {
   }
 }
 
-const DECOMPRESSED_MAX_SIZE = 20 * 1024 * 1024; // 20Mb
-const CELL_POSITION = /^(A?[A-Z])?\d{1,5}$/; // A1 to AZ99999
-
 export const readExcel = async (bytes: Uint8Array): Promise<SheetData> => {
   const files: Record<string, Uint8Array<ArrayBuffer>> = {};
-  let remaining = DECOMPRESSED_MAX_SIZE;
+  let remaining = EXCEL_DECOMPRESSED_MAX_SIZE;
 
   for (const [name, entry] of new ZipBuffer(bytes).entries()) {
     const content = await entry.content({ maxSize: remaining });
@@ -39,7 +37,7 @@ export const readExcel = async (bytes: Uint8Array): Promise<SheetData> => {
 
 const assertCellPositions = (sheet: string) => {
   for (const [, position = ""] of sheet.matchAll(/\br\s*=\s*["']([^"']*)/g)) {
-    if (!CELL_POSITION.test(position)) {
+    if (!EXCEL_CELL_POSITION.test(position)) {
       throw new Error("The Excel file has a cell too far away.");
     }
   }
