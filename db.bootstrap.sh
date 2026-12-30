@@ -6,7 +6,7 @@ PRE_DIR="./packages/db/bootstrap/pre"
 POST_DIR="./packages/db/bootstrap/post"
 OUT_DIR="./packages/db/migrations"
 
-LAST_KEPT_MIGRATION="20261230075952_trigger_check_migration_journals_limit"
+LAST_KEPT_MIGRATION="20261230125109_trigger_check_new_period_is_open"
 
 SCHEMA_NAME="${1:-schema_init}"
 
