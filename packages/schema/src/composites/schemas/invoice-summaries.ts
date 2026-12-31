@@ -9,12 +9,26 @@ export const InvoiceTotalsSchema = z.strictObject({
 });
 
 export const InvoiceBalanceSchema = z.strictObject({
+  setOff: z
+    .bigint()
+    .describe("What the set-off lines settle of the total, after VAT, without any payment"),
   paid: z.bigint(),
-  remaining: z.bigint(),
+  remaining: z
+    .bigint()
+    .describe("What remains to pay: the total minus the set-offs and the payments"),
+});
+
+// The part of the invoice charged at one VAT rate
+export const InvoiceShareSchema = z.strictObject({
+  vatRateId: RecordsSchema.Billing.InvoicesSchema.SelectInvoicesSchema.shape.vatRateId,
+  subtotal: z.bigint(),
+  vat: z.bigint(),
+  total: z.bigint(),
 });
 
 export const InvoiceAmountsSchema = z.strictObject({
   totals: InvoiceTotalsSchema,
+  shares: z.array(InvoiceShareSchema),
   balance: InvoiceBalanceSchema,
 });
 

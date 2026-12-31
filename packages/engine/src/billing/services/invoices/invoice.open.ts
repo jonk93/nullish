@@ -1,5 +1,6 @@
 import { type Tx } from "@usenullish/nullish-db";
 import {
+  assertArrayAtLeastOne,
   assertNonNullish,
   isNullish,
   nonNullish,
@@ -15,6 +16,8 @@ import {
   InvoiceJournalEntryType,
   InvoiceStatus,
   VatPaymentMethod,
+  INVOICE_CHARGE_LINE_TYPES,
+  INVOICE_LINE_VAT_TYPES,
   INVOICE_VAT_TYPES,
 } from "@usenullish/nullish-schema/db";
 import { type Composites } from "@usenullish/nullish-schema/composites";
@@ -25,11 +28,16 @@ import {
   type JournalInsertWithOrgId,
 } from "./_invoice";
 import { divideAndRoundToNearest } from "@usenullish/nullish-common";
-import { getLines } from "../../_helpers/lines";
+import { listAllLines } from "../../_helpers/lines";
 import { getVatDataValidOn, type VatData } from "../../../core/_helpers/vat";
 import { parseRate } from "../../../_utils/vat";
 import { insertInvoiceJournalEntry } from "../../_helpers/invoice-journal";
-import { computeLinesTotal, computeVat } from "../../_helpers/invoice-amounts";
+import {
+  allocate,
+  computeInvoiceBreakdown,
+  type InvoiceBreakdown,
+  type InvoiceShare,
+} from "../../_helpers/invoice-amounts";
 import { EngineError } from "../../../errors";
 
 type Invoice = Records["Billing"]["Invoices"]["Select"];
@@ -44,12 +52,22 @@ type SystemAccount = Records["Ledger"]["SystemAccounts"]["Select"];
 type SystemAccountId = Pick<SystemAccount, "accountId">;
 type SystemAccountsByPurpose = Record<SystemAccountPurpose, Option<SystemAccount>>;
 
-type Vat = VatData & { account: SystemAccount };
+type VatRate = VatData["rate"];
 
-type InvoiceVat =
-  | { type: "no-vat" } // The invoice was created without VAT
-  | { type: "zero-vat"; rate: VatData["rate"] } // The vat rates used is 0.0% for example with ULA (invoice abroad)
-  | { type: "vat"; vat: Vat };
+// The VAT methods of the organization on the issue date and the rates the lines are charged at. Without
+// methods the invoice is opened without VAT.
+interface InvoiceVat {
+  methods: Option<VatData["methods"]>;
+  rates: Map<VatRate["id"], VatRate>;
+}
+
+interface OpenAccounts {
+  incomeAccount: SystemAccountId;
+  roundingAccount: SystemAccountId;
+  accountsReceivable: SystemAccountId;
+  vatTaxDue: Option<SystemAccount>;
+  vatRemunerationReceived: Option<SystemAccount>;
+}
 
 type JournalEntrySelect = Records["Ledger"]["JournalEntries"]["Select"];
 
@@ -57,11 +75,7 @@ class InvoiceOpenNegativeTotalError extends EngineError {}
 class InvoiceUnexpectedRoundingError extends EngineError {}
 class InvoiceUndefinedVatSystemAccountError extends EngineError {}
 class InvoiceUnsupportedVatRateError extends EngineError {}
-
-interface InvoiceTotal {
-  total: bigint;
-  roundingDifference: bigint;
-}
+class InvoiceSetOffExceedsTotalError extends EngineError {}
 
 export class OpenInvoiceService extends InvoiceService {
   private constructor(args: InvoiceServiceArgs) {
@@ -96,17 +110,14 @@ export class OpenInvoiceService extends InvoiceService {
           organizationId: invoice.organizationId,
         });
 
-        // 5. Load VAT methods and rates
-        const { vatRateId } = invoice;
-        const vatData = nonNullish(vatRateId)
-          ? await this.#loadVat({ tx, ...invoice, vatRateId })
-          : undefined;
+        // 5. Load VAT methods and the rates of the invoice and of its lines
+        const vat = await this.#loadVat({ tx, invoice, lines });
 
-        // 6. Assert + map system accounts + vat + income account
+        // 6. Assert + map system accounts + income account
         const {
           accountsReceivable,
           incomeAccount: systemIncomeAccount,
-          roundingAccount,
+          ...accounts
         } = this.#assertAndMapSystemAccounts({
           systemAccounts,
           organizationId: invoice.organizationId,
@@ -118,22 +129,14 @@ export class OpenInvoiceService extends InvoiceService {
           systemIncomeAccount,
         });
 
-        const invoiceVat = this.#assertAndMapVat({
-          systemAccounts,
-          organizationId: invoice.organizationId,
-          vat: vatData,
-        });
-
         // 7. Prepare journal
-        const invoiceTotal = this.#computeInvoiceTotals({ lines });
+        const breakdown = this.#computeBreakdown({ invoice, lines, vat });
 
         const journal = this.#prepareJournal({
           invoice,
-          invoiceTotal,
-          incomeAccount,
-          accountsReceivable,
-          roundingAccount,
-          invoiceVat,
+          breakdown,
+          vat,
+          accounts: { ...accounts, incomeAccount, accountsReceivable },
         });
 
         // 8. Create journal ("insert into DB")
@@ -150,65 +153,108 @@ export class OpenInvoiceService extends InvoiceService {
         });
 
         // 10. Update invoice status to "Open"
-        return this._updateInvoiceStatus({
+        const opened = await this._updateInvoiceStatus({
           tx,
           invoiceId: invoice.id,
           status: InvoiceStatus.OPEN,
         });
+
+        // 11. Nothing remains to pay of an invoice its set-offs settle entirely
+        return breakdown.totals.payable === 0n
+          ? await this._updateInvoiceStatus({
+              tx,
+              invoiceId: invoice.id,
+              status: InvoiceStatus.PAID,
+            })
+          : opened;
       });
     });
   }
 
   async #loadLines(args: { tx: Tx; invoiceId: Invoice["id"] }): Promise<Lines> {
-    return await getLines(args);
+    const lines = await listAllLines(args);
+
+    // The lines the client is charged, a set-off alone settles nothing.
+    assertArrayAtLeastOne(lines.filter(({ type }) => INVOICE_CHARGE_LINE_TYPES.includes(type)));
+
+    return lines;
   }
 
   async #loadVat({
-    issueOn: validOn,
-    ...rest
-  }: { tx: Tx; vatRateId: NonNullable<Invoice["vatRateId"]> } & Pick<
-    Invoice,
-    "organizationId" | "issueOn"
-  >): Promise<Option<VatData>> {
-    return await getVatDataValidOn({
-      validOn,
-      ...rest,
-    });
-  }
+    tx,
+    invoice: { organizationId, issueOn: validOn, vatRateId: invoiceVatRateId },
+    lines,
+  }: {
+    tx: Tx;
+    invoice: Invoice;
+    lines: Lines;
+  }): Promise<InvoiceVat> {
+    const vatRateIds = [
+      ...new Set(
+        [invoiceVatRateId, ...lines.map(({ vatRateId }) => vatRateId)].filter((vatRateId) =>
+          nonNullish(vatRateId),
+        ),
+      ),
+    ];
 
-  #computeInvoiceTotals({ lines }: { lines: Lines }): InvoiceTotal {
-    const { total, roundingDifference, items, discounts, linesSum } = computeLinesTotal({
-      lines,
-    });
+    const vatData = await Promise.all(
+      vatRateIds.map((vatRateId) => getVatDataValidOn({ tx, organizationId, vatRateId, validOn })),
+    );
 
-    if (total < 0n) {
-      throw new InvoiceOpenNegativeTotalError(
-        `Invoice total is negative (${total}): discounts (${discounts}) exceed items (${items}).`,
-      );
-    }
-
-    if (roundingDifference < 0n) {
-      throw new InvoiceUnexpectedRoundingError(
-        `Unexpected negative rounding difference for invoice: the sum of the lines (${linesSum}) exceed its total (${total}).`,
-      );
-    }
+    const [first] = vatData;
 
     return {
-      total,
-      roundingDifference,
+      methods: first?.methods,
+      rates: new Map(
+        vatData.flatMap((data) => (isNullish(data) ? [] : [[data.rate.id, data.rate]])),
+      ),
     };
+  }
+
+  #computeBreakdown({
+    invoice,
+    lines,
+    vat: { rates },
+  }: {
+    invoice: Invoice;
+    lines: Lines;
+    vat: InvoiceVat;
+  }): InvoiceBreakdown {
+    const breakdown = computeInvoiceBreakdown({ invoice, lines, rates });
+
+    for (const { subtotal, roundingDifference } of breakdown.shares) {
+      if (subtotal < 0n) {
+        throw new InvoiceOpenNegativeTotalError(
+          `Invoice total is negative (${subtotal}): the discounts exceed the items they are deducted from.`,
+        );
+      }
+
+      if (roundingDifference < 0n) {
+        throw new InvoiceUnexpectedRoundingError(
+          `Unexpected negative rounding difference for invoice: the sum of the lines exceed its total (${subtotal}).`,
+        );
+      }
+    }
+
+    const { total, setOff } = breakdown.totals;
+
+    if (setOff > total) {
+      throw new InvoiceSetOffExceedsTotalError(
+        `The set-offs (${setOff}) exceed the total of the invoice (${total}).`,
+      );
+    }
+
+    return breakdown;
   }
 
   #prepareJournal({
     invoice,
     ...rest
   }: {
-    incomeAccount: SystemAccountId;
-    roundingAccount: SystemAccountId;
-    accountsReceivable: SystemAccountId;
-    invoiceTotal: InvoiceTotal;
     invoice: Invoice;
-    invoiceVat: InvoiceVat;
+    breakdown: InvoiceBreakdown;
+    vat: InvoiceVat;
+    accounts: OpenAccounts;
   }): JournalInsertWithOrgId {
     const { organizationId, issueOn } = invoice;
 
@@ -227,180 +273,185 @@ export class OpenInvoiceService extends InvoiceService {
     };
   }
 
+  /**
+   * One entry books the whole invoice:
+   * - per share (VAT rate): the turnover on the accounts of its lines, the VAT owed, and the receivable,
+   *   VAT included. The receivable and the VAT carry the rate of their share, so that the payments and
+   *   the VAT declaration can tell the shares apart.
+   * - the set-offs: what the client is owed settles the receivable, without any payment.
+   */
   #prepareJournalPostings({
-    invoice: { currency, exchangeRate },
-    invoiceVat,
-    ...rest
+    invoice,
+    breakdown: { shares, setOffs },
+    vat,
+    accounts,
   }: {
-    incomeAccount: SystemAccountId;
-    roundingAccount: SystemAccountId;
-    accountsReceivable: SystemAccountId;
-    invoiceTotal: InvoiceTotal;
     invoice: Invoice;
-    invoiceVat: InvoiceVat;
+    breakdown: InvoiceBreakdown;
+    vat: InvoiceVat;
+    accounts: OpenAccounts;
   }): JournalInsertPostings {
-    const postingCommon: Pick<JournalInsertPosting, "currency" | "exchangeRate"> = {
-      currency,
-      exchangeRate,
-    };
+    const {
+      accountsReceivable: { accountId: accountsReceivableId },
+    } = accounts;
 
-    switch (invoiceVat.type) {
-      case "no-vat":
-        return this.#prepareJournalPostingsWithoutVat({
-          ...rest,
-          postingCommon,
-          revenueVatRateId: null,
-        });
-      case "zero-vat":
-        return this.#prepareJournalPostingsWithoutVat({
-          ...rest,
-          postingCommon,
-          revenueVatRateId: invoiceVat.rate.id,
-        });
-      case "vat":
-        return this.#prepareJournalPostingsWithVat({
-          ...rest,
-          postingCommon,
-          vat: invoiceVat.vat,
-        });
-    }
-  }
-
-  #prepareJournalPostingsWithoutVat({
-    incomeAccount: { accountId: incomeAccountId },
-    roundingAccount: { accountId: roundingAccountId },
-    accountsReceivable: { accountId: accountsReceivableId },
-    invoiceTotal: { total: invoiceTotal, roundingDifference },
-    postingCommon,
-    revenueVatRateId,
-  }: {
-    incomeAccount: SystemAccountId;
-    roundingAccount: SystemAccountId;
-    accountsReceivable: SystemAccountId;
-    invoiceTotal: InvoiceTotal;
-    postingCommon: Pick<JournalInsertPosting, "currency" | "exchangeRate">;
-    revenueVatRateId: JournalInsertPosting["vatRateId"];
-  }): JournalInsertPostings {
-    const common: Pick<JournalInsertPosting, "currency" | "exchangeRate" | "vatRateId"> = {
-      ...postingCommon,
+    const common: Pick<
+      JournalInsertPosting,
+      "currency" | "exchangeRate" | "vatRateId" | "description"
+    > = {
+      currency: invoice.currency,
+      exchangeRate: invoice.exchangeRate,
       vatRateId: null,
-    };
-
-    const revenuePosting: JournalInsertPosting = {
-      accountId: incomeAccountId,
       description: null,
-      debit: 0n,
-      credit: invoiceTotal - roundingDifference,
-      ...common,
-      // We attach vatRateId ONLY to the revenue posting line because it defines
-      // the taxable turnover. Same as in #prepareJournalPostingsWithVat.
-      vatRateId: revenueVatRateId,
     };
 
-    const roundingDifferencePosting: JournalInsertPosting = {
-      accountId: roundingAccountId,
-      description: null,
-      debit: 0n,
-      credit: roundingDifference,
-      ...common,
-    };
+    const positive = (postings: JournalInsertPostings): JournalInsertPostings =>
+      postings.filter(({ debit, credit }) => debit > 0n || credit > 0n);
 
-    const accountReceivablePosting: JournalInsertPosting = {
-      accountId: accountsReceivableId,
-      // TODO: maybe nullable
-      description: null,
-      debit: invoiceTotal,
-      credit: 0n,
-      ...common,
-    };
+    return positive([
+      ...shares.flatMap((share) =>
+        this.#prepareSharePostings({ share, vat, accounts, common, invoice }),
+      ),
+      ...shares.map(({ vatRateId, total }) => ({
+        ...common,
+        accountId: accountsReceivableId,
+        debit: total,
+        credit: 0n,
+        vatRateId: this._shareVatRateId({ invoice, vatRateId }),
+      })),
+      ...shares.map(({ vatRateId, setOff }) => ({
+        ...common,
+        accountId: accountsReceivableId,
+        debit: 0n,
+        credit: setOff,
+        vatRateId: this._shareVatRateId({ invoice, vatRateId }),
+      })),
+      ...setOffs.map(({ accountId, description, amount }) => {
+        assertNonNullish(accountId, "A set-off line has no account");
 
-    return [
-      revenuePosting,
-      ...(roundingDifference > 0n ? [roundingDifferencePosting] : []),
-      accountReceivablePosting,
-    ];
+        return { ...common, accountId, description, debit: amount, credit: 0n };
+      }),
+    ]);
   }
 
-  #prepareJournalPostingsWithVat({
-    incomeAccount: { accountId: incomeAccountId },
-    roundingAccount: { accountId: roundingAccountId },
-    accountsReceivable: { accountId: accountsReceivableId },
-    invoiceTotal: { total: invoiceTotal, roundingDifference },
-    vat: {
-      methods: { paymentMethod },
-      rate: { id: revenueVatRateId, rate, netRate },
-      account: { accountId: vatAccountId },
+  #prepareSharePostings({
+    share: {
+      vatRateId,
+      accounts: shareAccounts,
+      roundingDifference,
+      vat: clientVat,
+      total,
+      setOff,
     },
-    postingCommon,
+    vat: { methods, rates },
+    accounts: {
+      incomeAccount: { accountId: incomeAccountId },
+      roundingAccount: { accountId: roundingAccountId },
+      vatTaxDue,
+      vatRemunerationReceived,
+    },
+    common,
+    invoice,
   }: {
-    incomeAccount: SystemAccountId;
-    roundingAccount: SystemAccountId;
-    accountsReceivable: SystemAccountId;
-    invoiceTotal: InvoiceTotal;
-    vat: Vat;
-    postingCommon: Pick<JournalInsertPosting, "currency" | "exchangeRate">;
+    share: InvoiceShare;
+    vat: InvoiceVat;
+    accounts: OpenAccounts;
+    common: Pick<JournalInsertPosting, "currency" | "exchangeRate" | "vatRateId" | "description">;
+    invoice: Invoice;
   }): JournalInsertPostings {
-    const common: Pick<JournalInsertPosting, "currency" | "exchangeRate" | "vatRateId"> = {
-      ...postingCommon,
-      vatRateId: null,
-    };
+    const rate = isNullish(vatRateId) ? undefined : rates.get(vatRateId);
 
-    // TODO: refactor computeVat and #computeVatDue patterns
-    const clientVat = computeVat({ amount: invoiceTotal, rate });
+    if (nonNullish(rate) && nonNullish(methods)) {
+      this.#assertVatRate({ rate, methods, invoice });
+    }
 
-    // Montant taxe comprise facturé au client
-    const invoiceTotalPlusVat = invoiceTotal + clientVat;
+    // The VAT owed to the tax administration: what the client is charged with the effective method, the
+    // net rate applied to the total, VAT included, with the net rate method.
+    const vatDue =
+      isNullish(rate) || isNullish(methods) || rate.rate === 0
+        ? 0n
+        : this.#computeVatDue({
+            paymentMethod: methods.paymentMethod,
+            netRate: rate.netRate,
+            clientVat,
+            invoiceTotalPlusVat: total,
+          });
 
-    const vatDue = this.#computeVatDue({
-      paymentMethod,
-      netRate,
-      clientVat,
-      invoiceTotalPlusVat,
+    // With the net rate method the client is charged more VAT than what is owed: the difference is
+    // turnover, spread over the accounts of the lines.
+    const turnovers = allocate({
+      amount: clientVat - vatDue,
+      weights: shareAccounts.map(({ amount }) => amount),
+    }).map((extra, index) => (shareAccounts[index]?.amount ?? 0n) + extra);
+
+    // We attach vatRateId to the revenue posting lines because they define the taxable turnover.
+    const revenuePostings: JournalInsertPostings = shareAccounts.map(({ accountId }, index) => {
+      const turnover = turnovers[index] ?? 0n;
+
+      return {
+        ...common,
+        accountId: accountId ?? incomeAccountId,
+        debit: turnover < 0n ? -turnover : 0n,
+        credit: turnover > 0n ? turnover : 0n,
+        vatRateId,
+      };
     });
 
-    const revenuePosting: JournalInsertPosting = {
-      accountId: incomeAccountId,
-      description: null,
-      debit: 0n,
-      credit: invoiceTotalPlusVat - vatDue - roundingDifference,
-      ...common,
-      // We attach vatRateId ONLY to the revenue posting line because it defines
-      // the taxable turnover. Attaching vatRateId to Accounts Receivable, VAT Payable,
-      // or Rounding would duplicate tax metadata across non-income lines and break
-      // AGREED/RECEIVED aggregation queries (vat-declaration).
-      vatRateId: revenueVatRateId,
-    };
-
-    const vatPosting: JournalInsertPosting = {
-      accountId: vatAccountId,
-      description: null,
-      debit: 0n,
-      credit: vatDue,
-      ...common,
-    };
-
     const roundingDifferencePosting: JournalInsertPosting = {
+      ...common,
       accountId: roundingAccountId,
-      description: null,
       debit: 0n,
       credit: roundingDifference,
-      ...common,
     };
 
-    const accountReceivablePosting: JournalInsertPosting = {
-      accountId: accountsReceivableId,
-      description: null,
-      debit: invoiceTotalPlusVat,
-      credit: 0n,
-      ...common,
-    };
+    // On received basis (prestations reçues) the VAT is only owed once the client settles: it waits on the
+    // unrealized VAT account, except the part the set-offs settle right away.
+    const [vatSettled = 0n] =
+      methods?.remunerationMethod === VatRemunerationMethod.RECEIVED
+        ? allocate({ amount: vatDue, weights: [setOff, total - setOff] })
+        : [vatDue];
 
-    return [
-      revenuePosting,
-      ...(roundingDifference > 0n ? [roundingDifferencePosting] : []),
-      vatPosting,
-      accountReceivablePosting,
-    ];
+    const vatPostings: JournalInsertPostings = [
+      { account: vatRemunerationReceived, credit: vatDue - vatSettled },
+      { account: vatTaxDue, credit: vatSettled },
+    ]
+      .filter(({ credit }) => credit > 0n)
+      .map(({ account, credit }) => {
+        if (isNullish(account)) {
+          throw new InvoiceUndefinedVatSystemAccountError(
+            `Organization ${invoice.organizationId} has no VAT system account`,
+          );
+        }
+
+        return {
+          ...common,
+          accountId: account.accountId,
+          debit: 0n,
+          credit,
+          vatRateId: this._shareVatRateId({ invoice, vatRateId }),
+        };
+      });
+
+    return [...revenuePostings, roundingDifferencePosting, ...vatPostings];
+  }
+
+  // The rate of the invoice is a turnover. A line can also name a non-consideration of its own.
+  #assertVatRate({
+    rate: { id, type },
+    methods: { paymentMethod },
+    invoice: { vatRateId: invoiceVatRateId },
+  }: {
+    rate: VatRate;
+    methods: VatData["methods"];
+    invoice: Invoice;
+  }) {
+    const types = id === invoiceVatRateId ? INVOICE_VAT_TYPES : INVOICE_LINE_VAT_TYPES;
+
+    if (!types[paymentMethod].includes(type)) {
+      throw new InvoiceUnsupportedVatRateError(
+        `VAT rates type ${type} is not supported for the ${paymentMethod} payment method`,
+      );
+    }
   }
 
   #computeVatDue({
@@ -460,6 +511,8 @@ export class OpenInvoiceService extends InvoiceService {
       debtor: accountsReceivable,
       default_income: incomeAccount,
       rounding_differences: roundingAccount,
+      vat_remuneration_received: vatRemunerationReceived,
+      vat_tax_due: vatTaxDue,
     },
     organizationId,
   }: {
@@ -468,7 +521,7 @@ export class OpenInvoiceService extends InvoiceService {
     accountsReceivable: SystemAccount;
     incomeAccount: Option<SystemAccount>;
     roundingAccount: SystemAccount;
-  } {
+  } & Pick<OpenAccounts, "vatTaxDue" | "vatRemunerationReceived"> {
     assertNonNullish(
       accountsReceivable,
       `Organization ${organizationId} has no debtor system account`,
@@ -483,48 +536,9 @@ export class OpenInvoiceService extends InvoiceService {
       accountsReceivable,
       incomeAccount,
       roundingAccount,
+      vatTaxDue,
+      vatRemunerationReceived,
     };
-  }
-
-  #assertAndMapVat({
-    systemAccounts: {
-      vat_remuneration_received: vatRemunerationReceivedAccount,
-      vat_tax_due: vatTaxDueAccount,
-    },
-    organizationId,
-    vat,
-  }: {
-    systemAccounts: SystemAccountsByPurpose;
-    vat: Option<VatData>;
-  } & Pick<Invoice, "organizationId">): InvoiceVat {
-    if (isNullish(vat)) {
-      return { type: "no-vat" };
-    }
-
-    const expectedTypes = INVOICE_VAT_TYPES[vat.methods.paymentMethod];
-
-    if (!expectedTypes.includes(vat.rate.type)) {
-      throw new InvoiceUnsupportedVatRateError(
-        `VAT rates type ${vat.rate.type} is not supported for the ${vat.methods.paymentMethod} payment method`,
-      );
-    }
-
-    if (vat.rate.rate === 0) {
-      return { type: "zero-vat", rate: vat.rate };
-    }
-
-    const vatAccount =
-      vat.methods.remunerationMethod === VatRemunerationMethod.RECEIVED
-        ? vatRemunerationReceivedAccount
-        : vatTaxDueAccount;
-
-    if (isNullish(vatAccount)) {
-      throw new InvoiceUndefinedVatSystemAccountError(
-        `Organization ${organizationId} has no VAT system account`,
-      );
-    }
-
-    return { type: "vat", vat: { account: vatAccount, ...vat } };
   }
 
   async #recordOpen(args: {

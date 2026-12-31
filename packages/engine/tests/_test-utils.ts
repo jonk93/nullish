@@ -412,7 +412,13 @@ export const createLine = async (
   db: TestDb,
   invoiceId: string,
   description = "Test line",
-  overrides: { type?: InvoiceLineType; quantity?: number; unitPrice?: bigint } = {},
+  overrides: {
+    type?: InvoiceLineType;
+    quantity?: number;
+    unitPrice?: bigint;
+    vatRateId?: string;
+    accountId?: string;
+  } = {},
 ): Promise<string> => {
   const [row] = await db
     .insert(lines)
@@ -423,6 +429,8 @@ export const createLine = async (
       description,
       quantity: overrides.quantity ?? 1,
       unitPrice: overrides.unitPrice ?? 1000n,
+      vatRateId: overrides.vatRateId,
+      accountId: overrides.accountId,
     })
     .returning();
   assertNonNullish(row);

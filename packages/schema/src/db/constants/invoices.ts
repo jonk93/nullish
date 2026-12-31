@@ -11,4 +11,13 @@ export enum InvoiceStatus {
 export enum InvoiceLineType {
   ITEM = "item",
   DISCOUNT = "discount",
+  // A set-off (Verrechnung): an amount the client is owed, settled against the invoice after VAT. It
+  // lowers what remains to pay, never the turnover nor the VAT.
+  SETOFF = "setoff",
 }
+
+// The lines the client is charged: they make the turnover and the VAT of the invoice.
+export const INVOICE_CHARGE_LINE_TYPES: InvoiceLineType[] = [
+  InvoiceLineType.ITEM,
+  InvoiceLineType.DISCOUNT,
+];

@@ -398,11 +398,11 @@ describe("core/_helpers/vat-declaration", () => {
     });
 
     describe("received method", () => {
-      test("counts the asset postings of the payment entries with the rate of their invoice", async () => {
+      test("counts the credits of the receivable in the payment entries with the rate of their invoice", async () => {
         const rows = await incomes(VatRemunerationMethod.RECEIVED, "2026-04-01", "2026-04-30");
 
         expect(totals(rows)).toEqual([
-          { type: VatType.NET_RATE_TAX, totalDebit: 60_000n, totalCredit: 60_000n },
+          { type: VatType.NET_RATE_TAX, totalDebit: 0n, totalCredit: 60_000n },
         ]);
       });
 

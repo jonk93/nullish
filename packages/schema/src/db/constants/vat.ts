@@ -59,6 +59,20 @@ export const INVOICE_VAT_TYPES: Record<VatPaymentMethod, VatType[]> = {
   [VatPaymentMethod.EFFECTIVE]: [VatType.SALES_TAX_DUE, VatType.NON_TAXABLE_TURNOVER],
 };
 
+// A line of an invoice can also be a non-consideration (Nicht-Entgelt, e.g. damages or a deposit passed
+// on): it is charged without VAT and is no turnover. Booked on an income account it is declared with the
+// non-considerations, on a balance sheet account (a pass-through item) it is not declared at all.
+export const INVOICE_LINE_VAT_TYPES: Record<VatPaymentMethod, VatType[]> = {
+  [VatPaymentMethod.NET_RATE]: [
+    ...INVOICE_VAT_TYPES[VatPaymentMethod.NET_RATE],
+    VatType.NON_CONSIDERATION,
+  ],
+  [VatPaymentMethod.EFFECTIVE]: [
+    ...INVOICE_VAT_TYPES[VatPaymentMethod.EFFECTIVE],
+    VatType.NON_CONSIDERATION,
+  ],
+};
+
 // The VAT types for which the journal generates VAT postings when they are used on a posting:
 // - input tax (e.g. VM81): the VAT included in the expense is recovered on 1170 or 1171.
 // - acquisition tax (e.g. BZM81): the tax owed on a purchase from abroad is booked on 2203. It is

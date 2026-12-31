@@ -1,6 +1,7 @@
 import type { Tx } from "@usenullish/nullish-db";
 import { isArrayAtLeastOne, type Result, tryCatch } from "@usenullish/nullish-common";
 import { type Records } from "@usenullish/nullish-schema/records";
+import { INVOICE_CHARGE_LINE_TYPES } from "@usenullish/nullish-schema/db";
 import { type Services, ServicesSchema } from "@usenullish/nullish-schema/services";
 import { InvoiceService, type InvoiceServiceArgs } from "./_invoice";
 import { insertInvoice } from "../../_helpers/invoices";
@@ -48,13 +49,18 @@ export class CopyInvoiceService extends InvoiceService {
           values: { organizationId, clientId, issueOn, currency, exchangeRate, ...settings },
         });
 
-        // 5. Copy the lines
-        const linesToInsert = lines.map(({ type, description, quantity, unitPrice }) => ({
-          type,
-          description,
-          quantity,
-          unitPrice,
-        }));
+        // 5. Copy the lines the client is charged, with their VAT rate and account. A set-off settles
+        // what the client was owed once, it is not copied.
+        const linesToInsert = lines
+          .filter(({ type }) => INVOICE_CHARGE_LINE_TYPES.includes(type))
+          .map(({ type, description, quantity, unitPrice, vatRateId, accountId }) => ({
+            type,
+            description,
+            quantity,
+            unitPrice,
+            vatRateId,
+            accountId,
+          }));
 
         if (isArrayAtLeastOne(linesToInsert)) {
           await insertLines({ tx, invoice, values: linesToInsert });

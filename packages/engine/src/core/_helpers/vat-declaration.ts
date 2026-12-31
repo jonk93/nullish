@@ -9,7 +9,7 @@ import {
   VatRemunerationMethod,
   VatType,
 } from "@usenullish/nullish-schema/db";
-import { eq, and, exists, gte, inArray, lte, not, or, type SQL } from "drizzle-orm";
+import { eq, and, exists, gt, gte, inArray, lte, not, or, sql, type SQL } from "drizzle-orm";
 import type { PgAsyncSelect } from "drizzle-orm/pg-core";
 import * as z from "zod";
 import { type Records, RecordsSchema } from "@usenullish/nullish-schema/records";
@@ -37,6 +37,23 @@ const baseCurrencyCreditSql = baseCurrencySql.sum({
   amount: DbSchema.Ledger.Journal.PostingsSchema.credit,
   exchangeRate: DbSchema.Ledger.Journal.PostingsSchema.exchangeRate,
 });
+
+// The VAT rate of a posting of an invoice entry: a receivable carries the rate of its share of the invoice
+// (an invoice has one share per VAT rate of its lines), without one it follows the rate of the invoice.
+const invoicePostingVatRateIdSql = sql`COALESCE(${DbSchema.Ledger.Journal.PostingsSchema.vatRateId}, ${DbSchema.Billing.Invoices.InvoicesSchema.vatRateId})`;
+
+// The debits or the credits of the postings of the invoice entries of some types only
+const invoiceEntriesSumSql = ({
+  amount,
+  types,
+}: {
+  amount: "debit" | "credit";
+  types: [InvoiceJournalEntryType, ...InvoiceJournalEntryType[]];
+}): SQL =>
+  baseCurrencySql.sum({
+    amount: sql`CASE WHEN ${inArray(DbSchema.Billing.InvoiceJournal.InvoiceJournalEntriesSchema.type, types)} THEN ${DbSchema.Ledger.Journal.PostingsSchema[amount]} ELSE 0 END`,
+    exchangeRate: DbSchema.Ledger.Journal.PostingsSchema.exchangeRate,
+  });
 
 interface SelectTotalColumns {
   debit: SQL;
@@ -347,7 +364,7 @@ export const getVatDeclarationManualIncomes = async ({
 
 /**
  * Retrieve the BAD DEBTS of the agreed method: the invoices written off as uncollectible in the period,
- * grouped by the VAT rate of the invoice. Their turnover was declared when they were opened, the loss
+ * grouped by the VAT rate of their share of the invoice. Their turnover was declared when they were opened, the loss
  * reduces it (Box 235). The write-off credits the receivable with the unpaid gross amount, VAT included,
  * the asset credits are therefore the loss.
  *
@@ -400,20 +417,23 @@ export const getVatDeclarationBadDebts = async ({
         )
         .innerJoin(
           DbSchema.Core.Vat.VatRatesSchema,
-          eq(
-            DbSchema.Billing.Invoices.InvoicesSchema.vatRateId,
-            DbSchema.Core.Vat.VatRatesSchema.id,
-          ),
+          eq(invoicePostingVatRateIdSql, DbSchema.Core.Vat.VatRatesSchema.id),
         ),
     where: eq(DbSchema.Ledger.Accounts.AccountsSchema.type, AccountType.ASSET),
   });
 
 /**
- * Retrieve INCOMES based on postings linked to invoices, grouped by the VAT rate of the invoice, according to their remuneration method:
+ * Retrieve INCOMES based on postings linked to invoices, grouped by the VAT rate of their share of the invoice,
+ * according to their remuneration method:
  * - AGREED: the receivable of the invoice issue entries ("open" entries), debits = gross amount incl. VAT,
  *   minus its credits in the entries cancelling them ("void" entries). Only the receivable is read, so a VAT
  *   posting inside the entry (e.g. a migrated sale entry) does not count as turnover.
- * - RECEIVED: linked to invoice payment dates ("payment" entries).
+ * - RECEIVED: the credits of the receivable, i.e. what the client settled: on the payment dates ("payment"
+ *   entries) and, for the set-offs, when the invoice is issued ("open" entries), minus the set-offs taken
+ *   back by the entries cancelling them (debits of the "void" entries).
+ *
+ * A set-off settles the receivable against a liability account, never an asset, so reading the assets reads
+ * the receivable.
  */
 export const getVatDeclarationIncomes = async ({
   tx,
@@ -437,6 +457,10 @@ export const getVatDeclarationIncomes = async ({
       organizationId,
       startOn,
       endOn,
+      totals: {
+        debit: invoiceEntriesSumSql({ amount: "debit", types: [InvoiceJournalEntryType.OPEN] }),
+        credit: invoiceEntriesSumSql({ amount: "credit", types: [InvoiceJournalEntryType.VOID] }),
+      },
       join: (query) =>
         query
           .innerJoin(
@@ -468,10 +492,7 @@ export const getVatDeclarationIncomes = async ({
           )
           .innerJoin(
             DbSchema.Core.Vat.VatRatesSchema,
-            eq(
-              DbSchema.Billing.Invoices.InvoicesSchema.vatRateId,
-              DbSchema.Core.Vat.VatRatesSchema.id,
-            ),
+            eq(invoicePostingVatRateIdSql, DbSchema.Core.Vat.VatRatesSchema.id),
           ),
       where: eq(DbSchema.Ledger.Accounts.AccountsSchema.type, AccountType.ASSET),
     });
@@ -486,6 +507,13 @@ export const getVatDeclarationIncomes = async ({
     organizationId,
     startOn,
     endOn,
+    totals: {
+      debit: invoiceEntriesSumSql({ amount: "debit", types: [InvoiceJournalEntryType.VOID] }),
+      credit: invoiceEntriesSumSql({
+        amount: "credit",
+        types: [InvoiceJournalEntryType.PAYMENT, InvoiceJournalEntryType.OPEN],
+      }),
+    },
     join: (query) =>
       query
         .innerJoin(
@@ -495,10 +523,11 @@ export const getVatDeclarationIncomes = async ({
               DbSchema.Billing.InvoiceJournal.InvoiceJournalEntriesSchema.journalEntryId,
               DbSchema.Ledger.Journal.JournalEntriesSchema.id,
             ),
-            eq(
-              DbSchema.Billing.InvoiceJournal.InvoiceJournalEntriesSchema.type,
+            inArray(DbSchema.Billing.InvoiceJournal.InvoiceJournalEntriesSchema.type, [
               InvoiceJournalEntryType.PAYMENT,
-            ),
+              InvoiceJournalEntryType.OPEN,
+              InvoiceJournalEntryType.VOID,
+            ]),
           ),
         )
         .innerJoin(
@@ -517,11 +546,31 @@ export const getVatDeclarationIncomes = async ({
         )
         .innerJoin(
           DbSchema.Core.Vat.VatRatesSchema,
-          eq(
-            DbSchema.Billing.Invoices.InvoicesSchema.vatRateId,
-            DbSchema.Core.Vat.VatRatesSchema.id,
-          ),
+          eq(invoicePostingVatRateIdSql, DbSchema.Core.Vat.VatRatesSchema.id),
         ),
-    where: eq(DbSchema.Ledger.Accounts.AccountsSchema.type, AccountType.ASSET),
+    where: and(
+      eq(DbSchema.Ledger.Accounts.AccountsSchema.type, AccountType.ASSET),
+      // An invoice issued or cancelled without set-offs settles nothing
+      or(
+        eq(
+          DbSchema.Billing.InvoiceJournal.InvoiceJournalEntriesSchema.type,
+          InvoiceJournalEntryType.PAYMENT,
+        ),
+        and(
+          eq(
+            DbSchema.Billing.InvoiceJournal.InvoiceJournalEntriesSchema.type,
+            InvoiceJournalEntryType.OPEN,
+          ),
+          gt(DbSchema.Ledger.Journal.PostingsSchema.credit, 0n),
+        ),
+        and(
+          eq(
+            DbSchema.Billing.InvoiceJournal.InvoiceJournalEntriesSchema.type,
+            InvoiceJournalEntryType.VOID,
+          ),
+          gt(DbSchema.Ledger.Journal.PostingsSchema.debit, 0n),
+        ),
+      ),
+    ),
   });
 };

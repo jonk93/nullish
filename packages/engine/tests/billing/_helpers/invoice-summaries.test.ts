@@ -165,7 +165,8 @@ describe("loadInvoiceSummaries", () => {
       expect(invoice.id).toBe(invoiceId);
       expect(amounts).toEqual({
         totals: { roundingDifference: 0n, subtotal: 1000n, vat: 0n, total: 1000n },
-        balance: { paid: 0n, remaining: 1000n },
+        shares: [{ vatRateId: null, subtotal: 1000n, vat: 0n, total: 1000n }],
+        balance: { setOff: 0n, paid: 0n, remaining: 1000n },
       });
     });
 

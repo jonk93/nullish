@@ -7,7 +7,7 @@ import {
   VatRemunerationMethod,
 } from "@usenullish/nullish-schema/db";
 import {
-  assertNonNullish,
+  assertArrayAtLeastOne,
   isNullish,
   nonNullish,
   type Nullable,
@@ -18,7 +18,7 @@ import { getJournalEntry, listPostings } from "../../../ledger/_helpers/journal"
 import { type Composites } from "@usenullish/nullish-schema/composites";
 import { getInvoice, updateInvoice } from "../../_helpers/invoices";
 import { getSystemAccounts } from "../../../ledger/_helpers/accounts-system";
-import { getVatRate, getVatMethods, type VatData } from "../../../core/_helpers/vat";
+import { getVatMethods, type VatData } from "../../../core/_helpers/vat";
 import {
   getInvoiceJournalEntryForInvoice,
   listInvoiceJournalEntries,
@@ -52,7 +52,7 @@ type PaymentsSelect = PaymentSelect[];
 type SystemAccount = Records["Ledger"]["SystemAccounts"]["Select"];
 type SystemAccountsByPurpose = Record<SystemAccountPurpose, Option<SystemAccount>>;
 
-type InvoiceVatData = Omit<VatData, "methods"> & { methods: Option<VatData["methods"]> };
+type VatMethods = VatData["methods"];
 
 export type InvoiceServiceArgs = DbUserStreamContextArgs & { invoiceId: InvoiceId };
 
@@ -63,7 +63,6 @@ export interface VatSystemAccounts {
 
 export type InvoiceVatAccounts =
   | { type: "no-vat" }
-  | { type: "zero-vat" }
   | { type: "vat-agreed" }
   | { type: "vat-received"; accounts: VatSystemAccounts };
 
@@ -74,13 +73,22 @@ export interface InvoiceSystemAccounts {
 export interface InvoiceDataVat {
   due: bigint;
   alreadyReceivedAmount: bigint;
-  accounts: VatSystemAccounts;
+}
+
+// A share of the invoice as it is booked: the receivable of one VAT rate, what the client still had to pay
+// of it once the invoice was opened, what was received since, and its VAT waiting to be realized.
+export interface InvoiceDataShare {
+  vatRateId: Invoice["vatRateId"];
+  total: bigint;
+  alreadyReceivedPaymentsTotal: bigint;
+  vat: InvoiceDataVat;
 }
 
 export interface InvoiceData {
   invoiceTotal: bigint;
   alreadyReceivedPaymentsTotal: bigint;
-  vat: Nullish<InvoiceDataVat>;
+  shares: InvoiceDataShare[];
+  vat: Nullish<{ accounts: VatSystemAccounts }>;
 }
 
 class InvoiceInvalidStatusError extends EngineError {}
@@ -135,21 +143,29 @@ export abstract class InvoiceService extends ServiceContext {
     return await getSystemAccounts(args);
   }
 
-  protected async _loadVatData({
+  protected async _loadVatMethods({
     tx,
     invoice: { organizationId, issueOn },
-    vatRateId,
   }: {
     tx: Tx;
     invoice: Invoice;
-    vatRateId: VatData["rate"]["id"];
-  }): Promise<InvoiceVatData> {
-    const [methods, rate] = await Promise.all([
-      getVatMethods({ tx, organizationId, validOn: issueOn }),
-      getVatRate({ tx, id: vatRateId, organizationId }),
-    ]);
+  }): Promise<Option<VatMethods>> {
+    return await getVatMethods({ tx, organizationId, validOn: issueOn });
+  }
 
-    return { methods, rate };
+  /**
+   * The VAT rate a posting on the receivable or on a VAT account carries. An invoice has one share per VAT
+   * rate of its lines: the postings of a share carry its rate, except the share at the rate of the invoice,
+   * whose postings stay without one. Read back, a posting without a rate follows the rate of the invoice.
+   */
+  protected _shareVatRateId({
+    invoice: { vatRateId: invoiceVatRateId },
+    vatRateId,
+  }: {
+    invoice: Pick<Invoice, "vatRateId">;
+    vatRateId: Invoice["vatRateId"];
+  }): Invoice["vatRateId"] {
+    return vatRateId === invoiceVatRateId ? null : vatRateId;
   }
 
   protected async _createJournal({
@@ -246,30 +262,33 @@ export abstract class InvoiceService extends ServiceContext {
       vat_tax_due: vatTaxDueAccount,
     },
     organizationId,
-    vatData,
+    methods,
     invoice: { vatRateId: invoiceVatRateId, id: invoiceId },
+    postings: { invoice: invoicePostings },
   }: {
     systemAccounts: SystemAccountsByPurpose;
-    vatData: Nullish<InvoiceVatData>;
+    methods: Option<VatMethods>;
     invoice: Invoice;
+    postings: { invoice: PostingsSelect };
   } & Pick<Invoice, "organizationId">): InvoiceVatAccounts {
-    if (isNullish(vatData?.methods)) {
-      if (nonNullish(invoiceVatRateId)) {
-        throw new InvoiceUndefinedVatMethodsError(
-          `Invoice ${invoiceId} has a vatRateId but organization ${organizationId} has no VAT methods for its issue date`,
-        );
-      }
+    // The invoice has VAT when it has a rate or one of its lines had one, which its postings carry.
+    const withVat =
+      nonNullish(invoiceVatRateId) ||
+      invoicePostings.some(({ vatRateId }) => nonNullish(vatRateId));
 
+    if (!withVat) {
       return { type: "no-vat" };
     }
 
-    if (vatData.rate.rate === 0) {
-      return { type: "zero-vat" };
+    if (isNullish(methods)) {
+      throw new InvoiceUndefinedVatMethodsError(
+        `Invoice ${invoiceId} has a vatRateId but organization ${organizationId} has no VAT methods for its issue date`,
+      );
     }
 
     // On agreed basis (prestations convenues), VAT was already claimed/booked upon invoice issuance,
     // so no unrealized VAT account needs to be processed.
-    if (vatData.methods.remunerationMethod === VatRemunerationMethod.AGREED) {
+    if (methods.remunerationMethod === VatRemunerationMethod.AGREED) {
       return { type: "vat-agreed" };
     }
 
@@ -294,82 +313,103 @@ export abstract class InvoiceService extends ServiceContext {
     };
   }
 
+  /**
+   * Reads the invoice back from its postings, share by share (see _shareVatRateId).
+   */
   protected _assertAndMapInvoiceData({
-    invoiceAccounts,
-    invoiceId,
+    invoiceAccounts: {
+      receivable: { accountId: accountsReceivableId },
+    },
+    invoice: { id: invoiceId, vatRateId: invoiceVatRateId },
     postings: { invoice: invoicePostings, payments: paymentsPostings },
     vatAccounts,
   }: {
     invoiceAccounts: InvoiceSystemAccounts;
-    invoiceId: Invoice["id"];
+    invoice: Invoice;
     postings: { invoice: PostingsSelect; payments: PostingsSelect };
     vatAccounts: InvoiceVatAccounts;
   }): InvoiceData {
-    const buildInvoiceTotal = (): bigint => {
-      const {
-        receivable: { accountId: accountsReceivableId },
-      } = invoiceAccounts;
+    const vat = vatAccounts.type === "vat-received" ? { accounts: vatAccounts.accounts } : null;
 
-      const accountsReceivablePosting = invoicePostings.find(
-        ({ accountId }) => accountId === accountsReceivableId,
-      );
+    const receivablePostings = invoicePostings.filter(
+      ({ accountId }) => accountId === accountsReceivableId,
+    );
 
-      assertNonNullish(
-        accountsReceivablePosting,
-        `No debtor posting found on invoice ${invoiceId}'s journal entry`,
-      );
+    assertArrayAtLeastOne(
+      receivablePostings,
+      `No debtor posting found on invoice ${invoiceId}'s journal entry`,
+    );
 
-      const { debit: invoiceTotal } = accountsReceivablePosting;
+    const sum = ({
+      postings,
+      accountId,
+      vatRateId,
+    }: {
+      postings: PostingsSelect;
+      accountId: Option<PostingSelect["accountId"]>;
+      vatRateId: Invoice["vatRateId"];
+    }): { debit: bigint; credit: bigint } =>
+      postings
+        .filter(
+          (posting) =>
+            posting.accountId === accountId &&
+            (posting.vatRateId ?? invoiceVatRateId) === vatRateId,
+        )
+        .reduce(
+          (total, { debit, credit }) => ({
+            debit: total.debit + debit,
+            credit: total.credit + credit,
+          }),
+          { debit: 0n, credit: 0n },
+        );
 
-      return invoiceTotal;
-    };
+    const vatRateIds = [
+      ...new Set(receivablePostings.map(({ vatRateId }) => vatRateId ?? invoiceVatRateId)),
+    ];
 
-    const buildAlreadyPaid = (): bigint => {
-      const {
-        receivable: { accountId: accountsReceivableId },
-      } = invoiceAccounts;
+    const shares = vatRateIds.map((vatRateId): InvoiceDataShare => {
+      // What the client owed when the invoice was opened: the total of the share minus its set-offs.
+      const receivable = sum({
+        postings: invoicePostings,
+        accountId: accountsReceivableId,
+        vatRateId,
+      });
 
       // We cumulate the amount using the debtor credits rather than bank debits,
       // so overpayments stored in short-term debts don't count as invoice payments.
-      return paymentsPostings
-        .filter(({ accountId }) => accountId === accountsReceivableId)
-        .reduce((sum, { credit }) => sum + credit, 0n);
-    };
-
-    const buildVat = (
-      vatAccounts: VatSystemAccounts,
-    ): {
-      due: bigint;
-      alreadyReceivedAmount: bigint;
-    } => {
-      const sourceVatPosting = invoicePostings.find(
-        ({ accountId }) => accountId === vatAccounts.remunerationReceived.accountId,
-      );
-
-      assertNonNullish(
-        sourceVatPosting,
-        `No vat_remuneration_received posting found on invoice ${invoiceId}'s journal entry`,
-      );
-
-      const alreadyReceivedAmount = paymentsPostings
-        .filter(({ accountId }) => accountId === vatAccounts.taxDue.accountId)
-        .reduce((sum, { credit }) => sum + credit, 0n);
-
-      const { credit: vatDue } = sourceVatPosting;
+      const received = sum({
+        postings: paymentsPostings,
+        accountId: accountsReceivableId,
+        vatRateId,
+      });
 
       return {
-        due: vatDue,
-        alreadyReceivedAmount,
+        vatRateId,
+        total: receivable.debit - receivable.credit,
+        alreadyReceivedPaymentsTotal: received.credit,
+        vat: {
+          due: sum({
+            postings: invoicePostings,
+            accountId: vat?.accounts.remunerationReceived.accountId,
+            vatRateId,
+          }).credit,
+          alreadyReceivedAmount: sum({
+            postings: paymentsPostings,
+            accountId: vat?.accounts.taxDue.accountId,
+            vatRateId,
+          }).credit,
+        },
       };
-    };
+    });
 
     return {
-      invoiceTotal: buildInvoiceTotal(),
-      alreadyReceivedPaymentsTotal: buildAlreadyPaid(),
-      vat:
-        vatAccounts.type === "vat-received"
-          ? { ...buildVat(vatAccounts.accounts), accounts: vatAccounts.accounts }
-          : null,
+      invoiceTotal: shares.reduce((total, share) => total + share.total, 0n),
+      alreadyReceivedPaymentsTotal: shares.reduce(
+        (total, share) => total + share.alreadyReceivedPaymentsTotal,
+        0n,
+      ),
+      shares,
+      vat,
     };
   }
 }

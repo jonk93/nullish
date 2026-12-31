@@ -1,0 +1,193 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "ddf165df-ec9d-4005-8cd9-f06bf22e1e4d",
+  "prevIds": [
+    "82f13c0e-890e-4e77-952d-ef7470708bcb",
+    "70599163-87f9-495e-bc89-fe2b0b77d778"
+  ],
+  "footprints": [
+    {
+      "statementType": "alter_enum",
+      "statementTarget": [
+        "enum",
+        "billing",
+        "line_type"
+      ],
+      "writes": [
+        "s|enum|billing.line_type"
+      ],
+      "reads": [
+        "n|sch|billing"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "billing",
+        "lines",
+        "vat_rate_id"
+      ],
+      "writes": [
+        "s|col|billing.lines.vat_rate_id",
+        "n|col|billing.lines.vat_rate_id",
+        "e|col|billing.lines.vat_rate_id"
+      ],
+      "reads": [
+        "n|tbl|billing.lines",
+        "n|sch|billing"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "billing",
+        "lines",
+        "account_id"
+      ],
+      "writes": [
+        "s|col|billing.lines.account_id",
+        "n|col|billing.lines.account_id",
+        "e|col|billing.lines.account_id"
+      ],
+      "reads": [
+        "n|tbl|billing.lines",
+        "n|sch|billing"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "billing",
+        "lines"
+      ],
+      "writes": [
+        "s|fk|billing.lines.lines_vat_rate_id_vat_rates_id_fkey",
+        "n|fk|billing.lines.lines_vat_rate_id_vat_rates_id_fkey",
+        "e|fk|billing.lines.lines_vat_rate_id_vat_rates_id_fkey",
+        "n|con|billing.lines.lines_vat_rate_id_vat_rates_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|billing.lines",
+        "n|sch|billing",
+        "n|tbl|core.vat_rates",
+        "n|sch|core",
+        "n|col|billing.lines.vat_rate_id",
+        "n|col|core.vat_rates.id",
+        "e|uniqueness|core.vat_rates.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "billing",
+        "lines"
+      ],
+      "writes": [
+        "s|fk|billing.lines.lines_account_id_accounts_id_fkey",
+        "n|fk|billing.lines.lines_account_id_accounts_id_fkey",
+        "e|fk|billing.lines.lines_account_id_accounts_id_fkey",
+        "n|con|billing.lines.lines_account_id_accounts_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|billing.lines",
+        "n|sch|billing",
+        "n|tbl|ledger.accounts",
+        "n|sch|ledger",
+        "n|col|billing.lines.account_id",
+        "n|col|ledger.accounts.id",
+        "e|uniqueness|ledger.accounts.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "billing",
+        "table": "lines",
+        "name": "vat_rate_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "billing",
+        "table": "lines",
+        "name": "account_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "billing",
+        "table": "lines",
+        "name": "lines_vat_rate_id_vat_rates_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "vat_rate_id"
+        ],
+        "schemaTo": "core",
+        "tableTo": "vat_rates",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "billing",
+        "table": "lines",
+        "name": "lines_account_id_accounts_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "account_id"
+        ],
+        "schemaTo": "ledger",
+        "tableTo": "accounts",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "enums\u0000[\"billing\",\"line_type\"]",
+      "set": {
+        "values": [
+          "item",
+          "discount",
+          "setoff"
+        ]
+      }
+    }
+  ]
+}

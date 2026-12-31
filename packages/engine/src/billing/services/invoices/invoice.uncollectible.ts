@@ -1,6 +1,5 @@
 import {
   type InvoiceData,
-  type InvoiceDataVat,
   InvoiceService,
   type InvoiceServiceArgs,
   type InvoiceSystemAccounts,
@@ -11,9 +10,6 @@ import {
 import {
   assertNonNullish,
   isNullish,
-  nonNullish,
-  type Nullable,
-  type Nullish,
   type Option,
   type Result,
   tryCatch,
@@ -43,9 +39,8 @@ interface UncollectibleSystemAccounts extends InvoiceSystemAccounts {
   badDebts: SystemAccount;
 }
 
-interface UncollectibleData extends Omit<InvoiceData, "vat"> {
+interface UncollectibleData extends InvoiceData {
   accounts: UncollectibleSystemAccounts;
-  vat: Nullish<InvoiceDataVat & { unrealizedVatToReverse: bigint }>;
 }
 
 interface PrepareUncollectibleJournalArgs {
@@ -88,18 +83,12 @@ export class UncollectibleInvoiceService extends InvoiceService {
         });
 
         // 4. Load system accounts & VAT methods and rate
-        const [systemAccounts, vatData] = await Promise.all([
+        const [systemAccounts, methods] = await Promise.all([
           this._loadSystemAccounts({
             tx,
             organizationId: invoice.organizationId,
           }),
-          nonNullish(invoice.vatRateId)
-            ? this._loadVatData({
-                tx,
-                invoice,
-                vatRateId: invoice.vatRateId,
-              })
-            : Promise.resolve(null),
+          this._loadVatMethods({ tx, invoice }),
         ]);
 
         // 5. Assert & map uncollectible & VAT system accounts separately
@@ -111,8 +100,9 @@ export class UncollectibleInvoiceService extends InvoiceService {
         const vatAccounts = this._assertAndMapVatSystemAccounts({
           systemAccounts,
           organizationId: invoice.organizationId,
-          vatData,
+          methods,
           invoice,
+          postings,
         });
 
         // 6. Map uncollectible balances & remaining unrealized VAT
@@ -175,7 +165,7 @@ export class UncollectibleInvoiceService extends InvoiceService {
   }
 
   #assertAndMapUncollectibleData({
-    invoice: { id: invoiceId },
+    invoice,
     uncollectibleAccounts,
     vatAccounts,
     postings,
@@ -185,27 +175,14 @@ export class UncollectibleInvoiceService extends InvoiceService {
     vatAccounts: InvoiceVatAccounts;
     postings: { invoice: PostingsSelect; payments: PostingsSelect };
   }): UncollectibleData {
-    const { vat: invoiceDataVat, ...invoiceDataRest } = this._assertAndMapInvoiceData({
-      invoiceId,
-      invoiceAccounts: uncollectibleAccounts,
-      postings,
-      vatAccounts,
-    });
-
-    const vat = isNullish(invoiceDataVat)
-      ? invoiceDataVat
-      : {
-          ...invoiceDataVat,
-          unrealizedVatToReverse:
-            invoiceDataVat.due > invoiceDataVat.alreadyReceivedAmount
-              ? invoiceDataVat.due - invoiceDataVat.alreadyReceivedAmount
-              : 0n,
-        };
-
     return {
-      ...invoiceDataRest,
+      ...this._assertAndMapInvoiceData({
+        invoice,
+        invoiceAccounts: uncollectibleAccounts,
+        postings,
+        vatAccounts,
+      }),
       accounts: uncollectibleAccounts,
-      vat,
     };
   }
 
@@ -233,68 +210,79 @@ export class UncollectibleInvoiceService extends InvoiceService {
     };
   }
 
+  /**
+   * Each share (VAT rate) of the invoice is written off on its own: what remains of its receivable is
+   * cleared and its VAT not yet realized is taken back. The loss is what is left, VAT excluded.
+   */
   #prepareJournalPostings({
     invoice,
-    uncollectibleData,
-  }: PrepareUncollectibleJournalArgs): JournalInsertPostings {
-    const {
-      invoiceTotal,
-      alreadyReceivedPaymentsTotal,
+    uncollectibleData: {
+      shares,
       accounts: {
         receivable: { accountId: accountsReceivableId },
         badDebts: { accountId: badDebtsAccountId },
       },
       vat,
-    } = uncollectibleData;
-
-    const { vatRateId, currency, exchangeRate } = invoice;
-
-    const unrealizedVatToReverse = vat?.unrealizedVatToReverse ?? 0n;
-
-    const remainingReceivable =
-      invoiceTotal > alreadyReceivedPaymentsTotal
-        ? invoiceTotal - alreadyReceivedPaymentsTotal
-        : 0n;
-
-    const netBadDebtLoss = remainingReceivable - unrealizedVatToReverse;
-
-    const clearReceivablePosting: JournalInsertPosting = {
-      accountId: accountsReceivableId,
+    },
+  }: PrepareUncollectibleJournalArgs): JournalInsertPostings {
+    const common: Pick<JournalInsertPosting, "description" | "currency" | "exchangeRate"> = {
       description: null,
-      debit: 0n,
-      credit: remainingReceivable,
-      vatRateId: null,
-      currency,
-      exchangeRate,
+      currency: invoice.currency,
+      exchangeRate: invoice.exchangeRate,
     };
 
+    const writeOffs = shares.map(
+      ({
+        vatRateId,
+        total,
+        alreadyReceivedPaymentsTotal,
+        vat: { due, alreadyReceivedAmount },
+      }) => ({
+        vatRateId,
+        remainingReceivable:
+          total > alreadyReceivedPaymentsTotal ? total - alreadyReceivedPaymentsTotal : 0n,
+        unrealizedVatToReverse: due > alreadyReceivedAmount ? due - alreadyReceivedAmount : 0n,
+      }),
+    );
+
+    const netBadDebtLoss = writeOffs.reduce(
+      (loss, { remainingReceivable, unrealizedVatToReverse }) =>
+        loss + remainingReceivable - unrealizedVatToReverse,
+      0n,
+    );
+
+    const clearReceivablePostings: JournalInsertPostings = writeOffs.map(
+      ({ vatRateId, remainingReceivable }) => ({
+        ...common,
+        accountId: accountsReceivableId,
+        debit: 0n,
+        credit: remainingReceivable,
+        vatRateId: this._shareVatRateId({ invoice, vatRateId }),
+      }),
+    );
+
     const badDebtExpensePosting: JournalInsertPosting = {
+      ...common,
       accountId: badDebtsAccountId,
-      description: null,
       debit: netBadDebtLoss,
       credit: 0n,
       vatRateId: null,
-      currency,
-      exchangeRate,
     };
 
-    const reverseUnrealizedVatPosting: Nullable<JournalInsertPosting> =
-      nonNullish(vat?.accounts) && unrealizedVatToReverse > 0n
-        ? {
-            accountId: vat.accounts.remunerationReceived.accountId,
-            description: null,
-            debit: unrealizedVatToReverse,
-            credit: 0n,
-            vatRateId,
-            currency,
-            exchangeRate,
-          }
-        : null;
+    const reverseUnrealizedVatPostings: JournalInsertPostings = isNullish(vat)
+      ? []
+      : writeOffs.map(({ vatRateId, unrealizedVatToReverse }) => ({
+          ...common,
+          accountId: vat.accounts.remunerationReceived.accountId,
+          debit: unrealizedVatToReverse,
+          credit: 0n,
+          vatRateId,
+        }));
 
     return [
-      clearReceivablePosting,
+      ...clearReceivablePostings,
       badDebtExpensePosting,
-      ...(nonNullish(reverseUnrealizedVatPosting) ? [reverseUnrealizedVatPosting] : []),
-    ];
+      ...reverseUnrealizedVatPostings,
+    ].filter(({ debit, credit }) => debit > 0n || credit > 0n);
   }
 }

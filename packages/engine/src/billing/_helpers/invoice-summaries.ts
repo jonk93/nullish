@@ -9,7 +9,7 @@ import {
 import { type Records } from "@usenullish/nullish-schema/records";
 import { type Composites, CompositesSchema } from "@usenullish/nullish-schema/composites";
 import { and, eq, inArray } from "drizzle-orm";
-import { computeLinesTotal, computeVat } from "./invoice-amounts";
+import { computeInvoiceBreakdown } from "./invoice-amounts";
 
 type Invoice = Records["Billing"]["Invoices"]["Select"];
 type InvoiceSummary = Composites["InvoiceSummaries"]["Select"];
@@ -30,9 +30,6 @@ export const loadInvoiceSummaries = async ({
 }): Promise<InvoiceSummary[]> => {
   const invoiceIds = invoices.map(({ id }) => id);
   const clientIds = [...new Set(invoices.map(({ clientId }) => clientId))];
-  const vatRateIds = [
-    ...new Set(invoices.flatMap(({ vatRateId }) => (isNullish(vatRateId) ? [] : [vatRateId]))),
-  ];
 
   const linesTable = DbSchema.Billing.Invoices.LinesSchema;
   const clientsTable = DbSchema.Billing.Clients.ClientsSchema;
@@ -42,8 +39,16 @@ export const loadInvoiceSummaries = async ({
   const invoiceJournalTable = DbSchema.Billing.InvoiceJournal.InvoiceJournalEntriesSchema;
   const postingsTable = DbSchema.Ledger.Journal.PostingsSchema;
 
-  const [lines, clients, rates, [accountsReceivable]] = await Promise.all([
-    tx.select().from(linesTable).where(inArray(linesTable.invoiceId, invoiceIds)),
+  const lines = await tx.select().from(linesTable).where(inArray(linesTable.invoiceId, invoiceIds));
+
+  // The rates of the invoices and of their lines
+  const vatRateIds = [
+    ...new Set(
+      [...invoices, ...lines].flatMap(({ vatRateId }) => (isNullish(vatRateId) ? [] : [vatRateId])),
+    ),
+  ];
+
+  const [clients, rates, [accountsReceivable]] = await Promise.all([
     tx
       .select({
         id: clientsTable.id,
@@ -93,7 +98,7 @@ export const loadInvoiceSummaries = async ({
           ),
         );
 
-  const ratesById = new Map(rates.map(({ id, rate }) => [id, rate]));
+  const ratesById = new Map(rates.map(({ id, rate }) => [id, { rate }]));
   const clientsById = new Map(
     clients.map(({ id, name, billingSettings }) => [
       id,
@@ -102,17 +107,16 @@ export const loadInvoiceSummaries = async ({
   );
 
   const summarize = (invoice: Invoice): InvoiceAmounts => {
-    const { total: subtotal, roundingDifference } = computeLinesTotal({
-      lines: lines.filter(({ invoiceId }) => invoiceId === invoice.id),
-    });
-
-    const rate = isNullish(invoice.vatRateId) ? undefined : ratesById.get(invoice.vatRateId);
-
-    // The VAT the client is charged at the rate of the invoice, not the net-rate VAT due to the tax
+    // The VAT the client is charged at the rates of the invoice, not the net-rate VAT due to the tax
     // authority that opening the invoice books.
-    const vat = isNullish(rate) ? 0n : computeVat({ amount: subtotal, rate });
-
-    const total = subtotal + vat;
+    const {
+      shares,
+      totals: { roundingDifference, subtotal, vat, total, setOff },
+    } = computeInvoiceBreakdown({
+      invoice,
+      lines: lines.filter(({ invoiceId }) => invoiceId === invoice.id),
+      rates: ratesById,
+    });
 
     const paid = sum(
       payments.filter(({ invoiceId }) => invoiceId === invoice.id).map(({ credit }) => credit),
@@ -120,9 +124,16 @@ export const loadInvoiceSummaries = async ({
 
     return {
       totals: { roundingDifference, subtotal, vat, total },
+      shares: shares.map(({ vatRateId, subtotal, vat, total }) => ({
+        vatRateId,
+        subtotal,
+        vat,
+        total,
+      })),
       balance: {
+        setOff,
         paid,
-        remaining: CLOSED_STATUSES.includes(invoice.status) ? 0n : total - paid,
+        remaining: CLOSED_STATUSES.includes(invoice.status) ? 0n : total - setOff - paid,
       },
     };
   };

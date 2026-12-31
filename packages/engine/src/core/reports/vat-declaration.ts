@@ -120,7 +120,7 @@ export class VatDeclarationReport extends DbUserContext {
         // Gross turnover / Income, VAT included
         // Base de chiffre d'affaires / Umsatzbasis
         // - invoices: their receivable. Agreed: debited when opened, credited back when voided.
-        //   Received: credited by the payments.
+        //   Received: credited by the payments and the set-offs, the latter debited back when voided.
         // - manual entries: the credits of the income accounts, minus their debits (e.g. a refund).
         const turnovers = [
           ...incomePostings.map(({ totalCredit, totalDebit, ...row }) => ({
@@ -128,7 +128,7 @@ export class VatDeclarationReport extends DbUserContext {
             grossTurnover:
               methods.remunerationMethod === VatRemunerationMethod.AGREED
                 ? (totalDebit ?? 0n) - (totalCredit ?? 0n)
-                : (totalCredit ?? 0n),
+                : (totalCredit ?? 0n) - (totalDebit ?? 0n),
           })),
           ...manualIncomePostings.map(({ totalCredit, totalDebit, ...row }) => ({
             ...row,

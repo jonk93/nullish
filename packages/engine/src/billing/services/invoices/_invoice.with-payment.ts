@@ -29,6 +29,7 @@ import {
 import type { Composites } from "@usenullish/nullish-schema/composites";
 import { type Services, ServicesSchema } from "@usenullish/nullish-schema/services";
 import { insertInvoiceJournalEntry } from "../../_helpers/invoice-journal";
+import { allocate } from "../../_helpers/invoice-amounts";
 import { getAccountingSetting } from "../../../core/_helpers/accounting-settings";
 import { getBankRelation } from "../../../core/_helpers/bank-relations";
 import { getCurrency } from "@usenullish/nullish-queries";
@@ -108,16 +109,14 @@ export abstract class InvoiceWithPaymentService extends InvoiceService {
     this._assertInvoiceStatus({ invoice, status: InvoiceStatus.OPEN });
 
     const { organizationId } = invoice;
-    const [bankRelation, postings, systemAccounts, vatData, accountingSetting, currency] =
+    const [bankRelation, postings, systemAccounts, methods, accountingSetting, currency] =
       await Promise.all([
         isNullish(bankRelationId)
           ? undefined
           : getBankRelation({ tx, id: bankRelationId, lock: "share" }),
         this._loadPostings({ tx, invoiceId: invoice.id }),
         this._loadSystemAccounts({ tx, organizationId }),
-        nonNullish(invoice.vatRateId)
-          ? this._loadVatData({ tx, invoice, vatRateId: invoice.vatRateId })
-          : null,
+        this._loadVatMethods({ tx, invoice }),
         getAccountingSetting({ tx, organizationId }),
         getCurrency({ tx, code: invoice.currency }),
       ]);
@@ -143,15 +142,16 @@ export abstract class InvoiceWithPaymentService extends InvoiceService {
     const vatAccounts = this._assertAndMapVatSystemAccounts({
       systemAccounts,
       organizationId,
-      vatData,
+      methods,
       invoice,
+      postings,
     });
 
     const payData = this.#assertAndMapPayData({
       payAccounts: invoiceAccounts,
       bankRelation,
       vatAccounts,
-      invoiceId: invoice.id,
+      invoice,
       postings,
       accountingSetting,
       decimalsShift: baseCurrency.decimals - currency.decimals,
@@ -287,7 +287,7 @@ export abstract class InvoiceWithPaymentService extends InvoiceService {
   #assertAndMapPayData({
     payAccounts: { bank, ...payAccounts },
     bankRelation,
-    invoiceId,
+    invoice,
     postings,
     vatAccounts,
     accountingSetting,
@@ -295,7 +295,7 @@ export abstract class InvoiceWithPaymentService extends InvoiceService {
   }: {
     payAccounts: PaySystemAccounts;
     bankRelation: Option<BankRelation>;
-    invoiceId: Invoice["id"];
+    invoice: Invoice;
     postings: { invoice: PostingsSelect; payments: PostingsSelect };
     vatAccounts: InvoiceVatAccounts;
     accountingSetting: AccountingSettings;
@@ -303,7 +303,7 @@ export abstract class InvoiceWithPaymentService extends InvoiceService {
   }): PayData {
     return {
       ...this._assertAndMapInvoiceData({
-        invoiceId,
+        invoice,
         invoiceAccounts: payAccounts,
         postings,
         vatAccounts,
@@ -351,7 +351,6 @@ export abstract class InvoiceWithPaymentService extends InvoiceService {
   }): JournalInsertPostings {
     switch (vatAccounts.type) {
       case "no-vat":
-      case "zero-vat":
       case "vat-agreed":
         return this.#prepareJournalPostingsWithoutVat({
           payData: { vat, ...payDataRest },
@@ -387,34 +386,50 @@ export abstract class InvoiceWithPaymentService extends InvoiceService {
     };
     vatAccounts: VatSystemAccounts;
   }): JournalInsertPostings {
-    const {
-      invoiceTotal,
-      alreadyReceivedPaymentsTotal,
-      vat: { due: vatDue, alreadyReceivedAmount: alreadyReceivedVatDueAmount },
-    } = payData;
-
-    const { amount: paymentAmount } = payment;
-
-    const totalReceivedAfterThisPayment = alreadyReceivedPaymentsTotal + paymentAmount;
-
     // Under Swiss cash-basis VAT (prestations reçues), VAT becomes due strictly proportional
     // to cumulative payments received: (Cumulative Received * Total Invoice VAT) / Total Invoice TTC.
+    // Each share (VAT rate) of the invoice follows the rule with the part of the payment settling it.
     //
     // Example: Invoice 108 CHF TTC (100 HT + 8 VAT)
     // - Payment of 5 CHF   => (5 * 8) / 108 = 0.37 CHF VAT due
     // - Payment of 50 CHF  => (50 * 8) / 108 = 3.70 CHF VAT due
     // - Overpayment 120 CHF => Capped at 8.00 CHF VAT maximum
-    const vatDueCumulative = divideAndRoundToNearest({
-      value: totalReceivedAfterThisPayment * vatDue,
-      divisor: invoiceTotal,
-    });
+    const vatPostings = this.#sharePayments({ payData, payment }).flatMap(
+      ({
+        share: {
+          vatRateId,
+          total,
+          alreadyReceivedPaymentsTotal,
+          vat: { due: vatDue, alreadyReceivedAmount: alreadyReceivedVatDueAmount },
+        },
+        amount,
+      }) => {
+        if (total === 0n) {
+          return [];
+        }
 
-    const cappedVatDueCumulative = vatDueCumulative > vatDue ? vatDue : vatDueCumulative;
+        const vatDueCumulative = divideAndRoundToNearest({
+          value: (alreadyReceivedPaymentsTotal + amount) * vatDue,
+          divisor: total,
+        });
 
-    const remainingVatDue =
-      cappedVatDueCumulative > alreadyReceivedVatDueAmount
-        ? cappedVatDueCumulative - alreadyReceivedVatDueAmount
-        : 0n;
+        const cappedVatDueCumulative = vatDueCumulative > vatDue ? vatDue : vatDueCumulative;
+
+        const remainingVatDue =
+          cappedVatDueCumulative > alreadyReceivedVatDueAmount
+            ? cappedVatDueCumulative - alreadyReceivedVatDueAmount
+            : 0n;
+
+        return remainingVatDue > 0n
+          ? this.#prepareVatPostings({
+              vatAmountDue: remainingVatDue,
+              vatAccounts,
+              vatRateId,
+              payment,
+            })
+          : [];
+      },
+    );
 
     return [
       ...this.#preparePaymentPostings({
@@ -423,15 +438,28 @@ export abstract class InvoiceWithPaymentService extends InvoiceService {
         payData,
         payment,
       }),
-      ...(remainingVatDue > 0n
-        ? this.#prepareVatPostings({
-            vatAmountDue: remainingVatDue,
-            vatAccounts,
-            invoice,
-            payment,
-          })
-        : []),
+      ...vatPostings,
     ];
+  }
+
+  /**
+   * Spreads what a payment settles of the receivable over the shares of the invoice, along what remains
+   * to pay of each. A payment beyond the invoice is not spread: it is booked as an overpayment.
+   */
+  #sharePayments({ payData, payment }: Pick<PreparePaymentPostingsArgs, "payment" | "payData">): {
+    share: PayData["shares"][number];
+    amount: bigint;
+  }[] {
+    const excess = this.#prepareOverpaymentPosting({ payment, payData })?.credit ?? 0n;
+
+    const amounts = allocate({
+      amount: payment.amount - excess,
+      weights: payData.shares.map(({ total, alreadyReceivedPaymentsTotal }) =>
+        total > alreadyReceivedPaymentsTotal ? total - alreadyReceivedPaymentsTotal : 0n,
+      ),
+    });
+
+    return payData.shares.map((share, index) => ({ share, amount: amounts[index] ?? 0n }));
   }
 
   #prepareVatPostings({
@@ -439,11 +467,12 @@ export abstract class InvoiceWithPaymentService extends InvoiceService {
       taxDue: { accountId: vatTaxDueAccountId },
       remunerationReceived: { accountId: vatRemunerationReceivedAccountId },
     },
-    invoice: { vatRateId },
+    vatRateId,
     payment: { exchangeRate: paymentExchangeRate, currency: paymentCurrency },
     vatAmountDue,
-  }: Pick<PreparePaymentPostingsArgs, "invoice" | "payment"> & {
+  }: Pick<PreparePaymentPostingsArgs, "payment"> & {
     vatAccounts: VatSystemAccounts;
+    vatRateId: Invoice["vatRateId"];
     vatAmountDue: bigint;
   }): JournalInsertPostings {
     const vatRemunerationReceivedPosting: JournalInsertPosting = {
@@ -532,9 +561,21 @@ export abstract class InvoiceWithPaymentService extends InvoiceService {
             excessAmountPosting,
           });
 
+    // The receivable is credited share by share, each posting carrying the VAT rate of its share.
+    const accountsReceivablePostings: JournalInsertPostings = this.#sharePayments({
+      payData,
+      payment,
+    })
+      .filter(({ amount }) => amount > 0n)
+      .map(({ share: { vatRateId }, amount }) => ({
+        ...accountsReceivablePosting,
+        credit: amount,
+        vatRateId: this._shareVatRateId({ invoice, vatRateId }),
+      }));
+
     return [
       bankPosting,
-      accountsReceivablePosting,
+      ...accountsReceivablePostings,
       ...(nonNullish(excessAmountPosting) ? [excessAmountPosting] : []),
       ...(nonNullish(exchangeRateRelatedPostings) ? exchangeRateRelatedPostings : []),
     ];
