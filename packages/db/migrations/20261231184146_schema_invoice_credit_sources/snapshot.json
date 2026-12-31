@@ -1,0 +1,201 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "d6341854-aabb-4503-9209-39c636835e27",
+  "prevIds": ["f49eca23-17aa-407d-be6b-bd1c5c153da9"],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "ledger", "postings", "client_id"],
+      "writes": [
+        "s|col|ledger.postings.client_id",
+        "n|col|ledger.postings.client_id",
+        "e|col|ledger.postings.client_id"
+      ],
+      "reads": ["n|tbl|ledger.postings", "n|sch|ledger"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "billing", "lines", "set_off_posting_id"],
+      "writes": [
+        "s|col|billing.lines.set_off_posting_id",
+        "n|col|billing.lines.set_off_posting_id",
+        "e|col|billing.lines.set_off_posting_id"
+      ],
+      "reads": ["n|tbl|billing.lines", "n|sch|billing"]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "ledger", "postings", "postings_client_idx"],
+      "writes": [
+        "s|idx|ledger.postings_client_idx",
+        "n|idx|ledger.postings_client_idx",
+        "e|idx|ledger.postings_client_idx",
+        "n|rel|ledger.postings_client_idx"
+      ],
+      "reads": ["n|tbl|ledger.postings", "n|sch|ledger", "n|col|ledger.postings.client_id"]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "billing", "lines", "lines_set_off_posting_idx"],
+      "writes": [
+        "s|idx|billing.lines_set_off_posting_idx",
+        "n|idx|billing.lines_set_off_posting_idx",
+        "e|idx|billing.lines_set_off_posting_idx",
+        "n|rel|billing.lines_set_off_posting_idx"
+      ],
+      "reads": ["n|tbl|billing.lines", "n|sch|billing", "n|col|billing.lines.set_off_posting_id"]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "ledger", "postings"],
+      "writes": [
+        "s|fk|ledger.postings.postings_client_id_clients_id_fkey",
+        "n|fk|ledger.postings.postings_client_id_clients_id_fkey",
+        "e|fk|ledger.postings.postings_client_id_clients_id_fkey",
+        "n|con|ledger.postings.postings_client_id_clients_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|ledger.postings",
+        "n|sch|ledger",
+        "n|tbl|billing.clients",
+        "n|sch|billing",
+        "n|col|ledger.postings.client_id",
+        "n|col|billing.clients.id",
+        "e|uniqueness|billing.clients.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "billing", "lines"],
+      "writes": [
+        "s|fk|billing.lines.lines_set_off_posting_id_postings_id_fkey",
+        "n|fk|billing.lines.lines_set_off_posting_id_postings_id_fkey",
+        "e|fk|billing.lines.lines_set_off_posting_id_postings_id_fkey",
+        "n|con|billing.lines.lines_set_off_posting_id_postings_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|billing.lines",
+        "n|sch|billing",
+        "n|tbl|ledger.postings",
+        "n|sch|ledger",
+        "n|col|billing.lines.set_off_posting_id",
+        "n|col|ledger.postings.id",
+        "e|uniqueness|ledger.postings.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "ledger",
+        "table": "postings",
+        "name": "client_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "billing",
+        "table": "lines",
+        "name": "set_off_posting_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "ledger",
+        "table": "postings",
+        "name": "postings_client_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "client_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"client_id\" IS NOT NULL",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "billing",
+        "table": "lines",
+        "name": "lines_set_off_posting_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "set_off_posting_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"set_off_posting_id\" IS NOT NULL",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "ledger",
+        "table": "postings",
+        "name": "postings_client_id_clients_id_fkey",
+        "nameExplicit": false,
+        "columns": ["client_id"],
+        "schemaTo": "billing",
+        "tableTo": "clients",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "billing",
+        "table": "lines",
+        "name": "lines_set_off_posting_id_postings_id_fkey",
+        "nameExplicit": false,
+        "columns": ["set_off_posting_id"],
+        "schemaTo": "ledger",
+        "tableTo": "postings",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    }
+  ]
+}

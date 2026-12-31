@@ -4,6 +4,7 @@ import { organizationIdReference } from "../core/organizations";
 import * as pg from "drizzle-orm/pg-core";
 import { auditFields } from "../_audit";
 import { organizationPolicies } from "../_policies";
+import { postingIdReferenceOptional } from "../ledger/journal";
 import { accountIdReferenceOptional } from "../ledger/accounts";
 import { clientIdReference } from "./clients";
 import { currencyValue } from "../_currency";
@@ -80,6 +81,7 @@ export const LinesSchema = BillingSchema.table(
     // The ledger account the line is booked on, of any type. Without it, an item or a discount follows the
     // income account of its invoice. A set-off always names the account it settles.
     accountId: accountIdReferenceOptional(),
+    setOffPostingId: postingIdReferenceOptional(),
     ...auditFields(),
   },
   (table) => [
@@ -87,6 +89,10 @@ export const LinesSchema = BillingSchema.table(
       organizationId: table.organizationId,
       tableName: "lines",
     }),
+    pg
+      .index("lines_set_off_posting_idx")
+      .on(table.setOffPostingId)
+      .where(sql`${table.setOffPostingId} IS NOT NULL`),
     pg.check("lines_quantity_non_negative", sql`${table.quantity} >= 0`),
     pg.check("lines_unit_price_non_negative", sql`${table.unitPrice} >= 0`),
   ],

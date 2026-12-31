@@ -37,11 +37,8 @@ export const ClientsSchema = BillingSchema.table(
   ],
 );
 
-export const clientIdReference = () =>
-  pg
-    .uuid()
-    .references(() => ClientsSchema.id)
-    .notNull();
+export const clientIdReferenceOptional = () => pg.uuid().references(() => ClientsSchema.id);
+export const clientIdReference = () => clientIdReferenceOptional().notNull();
 
 export const clientIdCascadeReference = () =>
   pg

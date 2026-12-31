@@ -8,6 +8,7 @@ import { primaryKey } from "../_common";
 import { organizationPolicies } from "../_policies";
 import { currencyValue } from "../_currency";
 import { monetaryFields } from "../_monetary";
+import { clientIdReferenceOptional } from "../billing/clients";
 import { date } from "../_temporal";
 
 export const JournalEntriesSchema = LedgerSchema.table(
@@ -50,6 +51,7 @@ export const PostingsSchema = LedgerSchema.table(
     organizationId: organizationIdReference(),
     journalEntryId: journalEntryIdReference(),
     accountId: accountIdReference(),
+    clientId: clientIdReferenceOptional(),
     description: pg.text(),
     debit: currencyValue().notNull().default(0n),
     credit: currencyValue().notNull().default(0n),
@@ -63,7 +65,13 @@ export const PostingsSchema = LedgerSchema.table(
       organizationId: table.organizationId,
       tableName: "postings",
     }),
+    pg
+      .index("postings_client_idx")
+      .on(table.clientId)
+      .where(sql`${table.clientId} IS NOT NULL`),
     pg.index("postings_journal_entry_account_idx").on(table.accountId, table.journalEntryId),
     pg.index("postings_journal_entry_idx").on(table.journalEntryId),
   ],
 );
+
+export const postingIdReferenceOptional = () => pg.uuid().references(() => PostingsSchema.id);

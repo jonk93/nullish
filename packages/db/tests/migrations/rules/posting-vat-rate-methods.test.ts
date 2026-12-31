@@ -66,6 +66,7 @@ const postWithVatRate = async ({
   const debitAccountId = await leafAccountId(db, organizationId, AccountType.ASSET);
   const creditAccountId = await leafAccountId(db, organizationId, AccountType.INCOME);
 
+  // Use one cent so the tax rounds to zero and only the method check can fail.
   return await db.transaction((tx) =>
     tx.insert(postings).values([
       {
@@ -73,7 +74,7 @@ const postWithVatRate = async ({
         journalEntryId,
         accountId: debitAccountId,
         description: "debit leg",
-        debit: 1000n,
+        debit: 1n,
         currency: "CHF",
         exchangeRate: EXCHANGE_RATE_ONE,
       },
@@ -82,7 +83,7 @@ const postWithVatRate = async ({
         journalEntryId,
         accountId: creditAccountId,
         description: "credit leg",
-        credit: 1000n,
+        credit: 1n,
         currency: "CHF",
         exchangeRate: EXCHANGE_RATE_ONE,
         vatRateId,
@@ -100,6 +101,28 @@ describe("check_posting_vat_rate_methods", () => {
   afterAll(async () => {
     await resetDb(db);
     await client.close();
+  });
+
+  test("checks the final postings when a temporary row was removed", async () => {
+    const organizationId = await createOrganizationWithMethods({ paymentMethod: null });
+    const journalEntryId = await createJournalEntry(db, organizationId, new Date("2026-06-15"));
+    const vatRateId = await createVatRate(db, organizationId);
+    const accountId = await leafAccountId(db, organizationId, AccountType.INCOME);
+    await db.transaction(async (tx) => {
+      await tx.insert(postings).values({
+        organizationId,
+        journalEntryId,
+        accountId,
+        vatRateId,
+        credit: 1n,
+        currency: "CHF",
+        exchangeRate: EXCHANGE_RATE_ONE,
+      });
+      await tx.delete(postings).where(eq(postings.journalEntryId, journalEntryId));
+    });
+    expect(
+      await db.select().from(postings).where(eq(postings.journalEntryId, journalEntryId)),
+    ).toEqual([]);
   });
 
   test("rejects a VAT rate in a year without VAT methods", async () => {

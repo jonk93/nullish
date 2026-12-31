@@ -20,12 +20,14 @@ export const SelectJournalSchema = z.strictObject({
 const InsertJournalPostingSchema = RecordsSchema.Ledger.PostingsSchema.SelectPostingsSchema.omit({
   ...INSERT_OMIT_FIELDS,
   journalEntryId: true,
-});
+}).partial({ clientId: true });
 
 const UpdateJournalPostingSchema = RecordsSchema.Ledger.PostingsSchema.SelectPostingsSchema.omit({
   ...postingsUpdate,
   journalEntryId: true,
-}).required(UPDATE_REQUIRED_FIELDS);
+})
+  .partial({ clientId: true })
+  .required(UPDATE_REQUIRED_FIELDS);
 
 export const InsertJournalSchema = z.strictObject({
   entry: RecordsSchema.Ledger.JournalEntriesSchema.SelectJournalEntriesSchema.omit({
