@@ -5,6 +5,9 @@ export const TITLE_AND_VERSION = `Nullish CLI ${grey(`v${version}`)}`;
 
 export const OPTION_HELP = `${yellow("-h, --help")}           Output usage information`;
 
+export const UPGRADE_DESCRIPTION =
+  "Check the database migration history and list pending migrations";
+
 export const USER_DESCRIPTION = "Manage users";
 export const USER_LIST_DESCRIPTION = "List the users";
 

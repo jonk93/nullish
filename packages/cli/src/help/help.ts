@@ -4,6 +4,7 @@ import {
   ORGANIZATION_DESCRIPTION,
   SUBSCRIPTION_DESCRIPTION,
   TITLE_AND_VERSION,
+  UPGRADE_DESCRIPTION,
   USER_DESCRIPTION,
 } from "../_constants";
 
@@ -16,6 +17,7 @@ Commands:
   ${cyan("instance")}            ${INSTANCE_DESCRIPTION}
   ${cyan("organization")}        ${ORGANIZATION_DESCRIPTION}
   ${cyan("subscription")}        ${SUBSCRIPTION_DESCRIPTION}
+  ${cyan("upgrade")}             ${UPGRADE_DESCRIPTION}
   ${cyan("user")}                ${USER_DESCRIPTION}
   ${cyan("help")}                Display help information
 `;

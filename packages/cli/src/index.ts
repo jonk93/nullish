@@ -7,6 +7,7 @@ import { helpUser, user } from "./commands/user";
 import { helpOrganization, organization } from "./commands/organization";
 import { helpSubscription, subscription } from "./commands/subscription";
 import { helpInstance, instance } from "./commands/instance";
+import { helpUpgrade, upgrade } from "./commands/upgrade";
 
 // https://zod.dev/blog/zod-4-5#zcompile
 import "zod/compile";
@@ -44,6 +45,9 @@ export const run = async () => {
       case "instance":
         helpInstance(args);
         break;
+      case "upgrade":
+        helpUpgrade();
+        break;
       default:
         error("Unknown command.");
         log(help);
@@ -63,6 +67,9 @@ export const run = async () => {
       break;
     case "instance":
       await instance(args);
+      break;
+    case "upgrade":
+      await upgrade(args);
       break;
     case "help":
       log(help);
