@@ -48,7 +48,7 @@ pronto per la prossima.
 Una riga segue l'**Aliquota IVA** e il conto dei ricavi della sua fattura. Quando la aggiungi, puoi dargliene di propri:
 
 - **Aliquota IVA**: lascia **Come la fattura** o scegli un'altra aliquota, p. es. `UR26` per un libro accanto a una consulenza a `UN81`, o `CEX` per un'esportazione. L'IVA è calcolata per aliquota, e ogni aliquota finisce nella sua cifra del [rendiconto IVA](/it/accounting/vat/).
-- **Conto**: qualsiasi conto del tuo piano dei conti, anche un conto di bilancio. Un deposito che ti limiti a trasmettere (posta transitoria) è un caso così: dai alla riga l'aliquota `SPE` e un conto del passivo. Non è cifra d'affari e la riga resta fuori dal rendiconto.
+- **Conto** può essere anche un conto di bilancio. I conti di sistema per i debitori e l’IVA sono riservati. Per un deposito che trasferisci a terzi, scegli il codice `SPE` e un conto del passivo. Il deposito resta escluso dalla cifra d’affari e dal rendiconto IVA.
 
 Con il metodo delle aliquote saldo ogni aliquota mantiene la propria aliquota saldo: al cliente è fatturata l'aliquota legale, e tu devi l'aliquota saldo sul totale IVA inclusa.
 
@@ -56,7 +56,11 @@ Uno sconto riduce le righe della propria aliquota IVA. Senza aliquota propria, r
 
 ## Compensare ciò che devi al cliente
 
-Il cliente ha versato un acconto o ha un credito da una fattura precedente? Aggiungi una riga del tipo **Compensazione**, con l'importo e il **Conto compensato**: il conto del passivo dove si trova quel credito.
+Aggiungi una riga di tipo **Compensazione**, scegli il **Credito del cliente** e inserisci l’importo da compensare. Puoi usare anche solo una parte del credito. L’elenco mostra i crediti del cliente nella valuta della fattura, registrati entro la data di emissione.
+
+Nullish assegna automaticamente al cliente i pagamenti in eccesso. Per una registrazione manuale nel giornale, seleziona **Cliente per la compensazione (facoltativo)** sulla registrazione in avere del conto del passivo. Sono ammessi solo crediti senza codice IVA.
+
+Una bozza non riserva il credito. Al momento dell’emissione, Nullish verifica di nuovo l’importo disponibile. Se il credito è già stato usato su un’altra fattura, modifica la compensazione prima dell’emissione.
 
 Una compensazione è dedotta dopo l'IVA. La cifra d'affari e l'IVA restano quelle dell'intera fattura, scende solo l'importo da pagare:
 
@@ -69,7 +73,7 @@ Una compensazione è dedotta dopo l'IVA. La cifra d'affari e l'IVA restano quell
 | Credito       |      -100.00 |
 | **Da pagare** | **1'812.00** |
 
-All'emissione le compensazioni sono contabilizzate contro il credito, senza pagamento bancario. Il PDF, la QR-fattura e il link Frankencoin chiedono l'importo da pagare. Una fattura interamente compensata diventa subito **Pagata**, senza QR-fattura.
+All’emissione il credito viene compensato con la fattura senza alcun pagamento bancario. Il PDF, la QR-fattura e il link Frankencoin indicano il saldo dopo le compensazioni e i pagamenti. Una fattura interamente compensata diventa subito **Pagata**, senza QR-fattura.
 
 Usa uno **Sconto** quando è il prezzo a scendere: uno sconto riduce la cifra d'affari e l'IVA.
 
@@ -110,7 +114,7 @@ Comunque tu faccia:
 
 ## Quando qualcosa va storto
 
-- **Annulla**: la fattura non doveva esistere, per esempio è finita al cliente sbagliato. Le sue registrazioni vengono stornate. Si può fare solo finché non è arrivato nessun pagamento. Le sue compensazioni vengono riprese.
+- **Annulla** storna la registrazione e libera i crediti utilizzati. Puoi annullare una fattura interamente compensata anche se risulta **Pagata**. Un pagamento registrato impedisce l’annullamento.
 - **Stralcia**: il cliente non pagherà più. L'importo aperto, dedotte le compensazioni, va a perdita su crediti e la fattura diventa **Inesigibile**.
 
 {% aside type="caution" %}Tutte e due sono definitive: non si torna indietro.{% /aside %}

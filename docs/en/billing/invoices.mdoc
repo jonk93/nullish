@@ -48,7 +48,7 @@ ready for the next one.
 A line follows the **VAT rate** and the income account of its invoice. When you add a line, you can give it its own:
 
 - **VAT rate**: leave **As the invoice**, or pick another rate, e.g. `UR26` for a book next to consulting at `UN81`, or `CEX` for an export. The VAT is calculated per rate, and each rate lands in its own box of the [VAT declaration](/en/accounting/vat/).
-- **Account**: any account of your chart, also a balance sheet account. A deposit you only pass on is such a case: give its line the rate `SPE` and a liability account. It's then no turnover and stays out of the declaration.
+- **Account** can be a posting account from your chart, including a balance sheet account. The debtor and VAT control accounts are reserved. For a deposit you pass on, use the code `SPE` and a liability account. The deposit stays out of turnover and the VAT declaration.
 
 With the net tax rate method each rate keeps its own net rate: the client is charged the statutory rate, and you owe the net rate on the total including VAT.
 
@@ -56,7 +56,11 @@ A discount lowers the lines of its own VAT rate. Without a rate of its own, it l
 
 ## Set off what you owe the client
 
-The client paid in advance, or has a credit from an earlier invoice? Add a line of the type **Set-off**, with the amount and the **Account settled**: the liability account where that credit sits.
+Add a **Set-off** line, choose the **Client credit** and enter how much to apply. You can use part of the credit. The list shows credits for this client in the invoice currency, booked on or before the issue date.
+
+Overpayments are linked to the client automatically. For a manual credit, choose **Client for set-off (optional)** on the liability credit in the journal. Only credit postings without a VAT code qualify.
+
+Saving a draft leaves the credit available for other invoices. When you issue the invoice, Nullish checks the available amount again. If another invoice has used it, adjust the set-off before issuing.
 
 A set-off is deducted after VAT. The turnover and the VAT stay those of the whole invoice, only what remains to pay goes down:
 
@@ -69,7 +73,7 @@ A set-off is deducted after VAT. The turnover and the VAT stay those of the whol
 | Credit          |      -100.00 |
 | **Amount due**  | **1'812.00** |
 
-When you open the invoice, the set-offs are booked against the receivable, without any bank payment. The PDF, the QR-bill and the Frankencoin link ask for the amount due. An invoice settled entirely by its set-offs becomes **Paid** right away, without a QR-bill.
+Issuing the invoice applies the credit against the receivable without a bank payment. The PDF, QR-bill and Frankencoin link use the balance after set-offs and payments. A fully offset invoice becomes **Paid** immediately and has no QR-bill.
 
 Use a **Discount** instead when the price itself goes down: a discount lowers the turnover and the VAT.
 
@@ -110,7 +114,7 @@ Either way:
 
 ## When things go wrong
 
-- **Void**: the invoice shouldn't exist, for example it was sent to the wrong client. Its bookings are reversed. Only possible before any payment. Its set-offs are taken back with it.
+- **Void** reverses the journal entry and releases the applied credits. You can void an invoice settled entirely by set-offs, even when it shows **Paid**. A recorded payment prevents voiding.
 - **Write off**: the client won't pay. The open amount, set-offs deducted, is booked as a loss on receivables and the invoice becomes **Uncollectible**.
 
 {% aside type="caution" %}Both are final. There's no undo.{% /aside %}

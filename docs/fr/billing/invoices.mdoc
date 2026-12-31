@@ -48,7 +48,7 @@ reste ouvert, prêt pour la suivante.
 Une ligne suit le **Taux TVA** et le compte de produits de sa facture. En l'ajoutant, tu peux lui donner les siens :
 
 - **Taux TVA** : laisse **Comme la facture** ou choisis un autre taux, p. ex. `UR26` pour un livre à côté d'un conseil à `UN81`, ou `CEX` pour une exportation. La TVA est calculée par taux, et chaque taux arrive sous son chiffre du [décompte TVA](/fr/accounting/vat/).
-- **Compte** : n'importe quel compte de ton plan comptable, aussi un compte de bilan. Un dépôt que tu ne fais que transmettre (poste transitoire) en est un exemple : donne à sa ligne le taux `SPE` et un compte de passif. Ce n'est alors pas du chiffre d'affaires et la ligne reste hors du décompte.
+- **Compte** peut aussi être un compte de bilan. Les comptes système des débiteurs et de la TVA sont réservés. Pour un dépôt que tu ne fais que transmettre, choisis le code `SPE` et un compte de passif. Le dépôt reste hors du chiffre d’affaires et du décompte TVA.
 
 Avec la méthode des taux de la dette fiscale nette, chaque taux garde son propre taux net : le client est facturé au taux légal, et tu dois le taux net sur le total TVA comprise.
 
@@ -56,7 +56,11 @@ Un rabais réduit les lignes de son propre taux de TVA. Sans taux propre, il ré
 
 ## Compenser ce que tu dois au client
 
-Le client a versé un acompte ou a un avoir d'une facture précédente ? Ajoute une ligne du type **Compensation**, avec le montant et le **Compte compensé** : le compte de passif où se trouve cet avoir.
+Ajoute une ligne de type **Compensation**, choisis l’**Avoir du client** et saisis le montant à déduire. Tu peux utiliser une partie de l’avoir. La liste présente les avoirs de ce client dans la devise de la facture, comptabilisés au plus tard à la date de la facture.
+
+Nullish attribue automatiquement les trop-perçus au client. Pour une écriture manuelle dans le journal, renseigne **Client pour la compensation (facultatif)** sur l’écriture au crédit du compte de passif. Seuls les avoirs sans code TVA sont admis.
+
+Un brouillon ne réserve pas l’avoir. À l’émission, Nullish vérifie à nouveau le montant disponible. Si une autre facture a utilisé cet avoir, adapte la compensation avant d’émettre la facture.
 
 Une compensation est déduite après la TVA. Le chiffre d'affaires et la TVA restent ceux de toute la facture, seul le montant à payer baisse :
 
@@ -69,7 +73,7 @@ Une compensation est déduite après la TVA. Le chiffre d'affaires et la TVA res
 | Avoir       |      -100.00 |
 | **À payer** | **1'812.00** |
 
-À l'émission, les compensations sont comptabilisées contre la créance, sans paiement bancaire. Le PDF, la QR-facture et le lien Frankencoin demandent le montant à payer. Une facture entièrement compensée passe tout de suite à **Payée**, sans QR-facture.
+À l’émission, l’avoir est compensé avec la créance sans paiement bancaire. Le PDF, la QR-facture et le lien Frankencoin indiquent le solde après compensations et paiements. Une facture entièrement compensée passe immédiatement à **Payée**, sans QR-facture.
 
 Utilise un **Rabais** quand c'est le prix qui baisse : un rabais réduit le chiffre d'affaires et la TVA.
 
@@ -110,7 +114,7 @@ Dans les deux cas :
 
 ## Quand ça coince
 
-- **Annuler** : la facture n'aurait jamais dû exister, par exemple envoyée au mauvais client. Ses écritures sont extournées. Possible seulement avant tout paiement. Ses compensations sont alors reprises.
+- **Annuler** extourne l’écriture et libère les avoirs utilisés. Tu peux annuler une facture entièrement compensée même si elle affiche **Payée**. Un paiement enregistré empêche l’annulation.
 - **Passer en perte** : le client ne paiera pas. Le montant ouvert, compensations déduites, est comptabilisé en perte sur débiteurs et la facture passe à **Irrécouvrable**.
 
 {% aside type="caution" %}Les deux sont définitifs. Pas de retour en arrière.{% /aside %}

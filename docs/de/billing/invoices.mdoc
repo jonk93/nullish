@@ -48,7 +48,7 @@ bleibt offen, bereit für die nächste.
 Eine Position übernimmt den **MWST-Satz** und das Ertragskonto ihrer Rechnung. Beim Hinzufügen kannst du ihr eigene geben:
 
 - **MWST-Satz**: Lass **Wie die Rechnung** stehen oder wähle einen anderen Satz, z. B. `UR26` für ein Buch neben einer Beratung zu `UN81`, oder `CEX` für einen Export. Die MWST wird pro Satz gerechnet, und jeder Satz landet in seiner Ziffer der [MWST-Abrechnung](/de/accounting/vat/).
-- **Konto**: jedes Konto deines Kontenplans, auch ein Bilanzkonto. Ein Depot, das du nur weiterleitest (durchlaufender Posten), ist so ein Fall: Gib der Position den Satz `SPE` und ein Passivkonto. Sie ist dann kein Umsatz und erscheint nicht in der Abrechnung.
+- **Konto** kann auch ein Bilanzkonto sein. Debitoren- und MWST-Systemkonten sind reserviert. Für ein Depot, das du nur weiterleitest, wählst du den Code `SPE` und ein Passivkonto. Das Depot zählt damit nicht zum Umsatz und erscheint nicht in der MWST-Abrechnung.
 
 Mit der Saldosteuersatzmethode behält jeder Satz seinen eigenen Saldosteuersatz: Dem Kunden wird der gesetzliche Satz verrechnet, und du schuldest den Saldosteuersatz auf dem Total inklusive MWST.
 
@@ -56,7 +56,11 @@ Ein Rabatt senkt die Positionen seines eigenen MWST-Satzes. Ohne eigenen Satz se
 
 ## Ein Guthaben des Kunden verrechnen
 
-Der Kunde hat eine Akontozahlung geleistet oder hat ein Guthaben aus einer früheren Rechnung? Füge eine Position vom Typ **Verrechnung** hinzu, mit dem Betrag und dem **Verrechneten Konto**: dem Passivkonto, auf dem das Guthaben liegt.
+Füge eine Position vom Typ **Verrechnung** hinzu, wähle das **Kundenguthaben** und gib den Betrag ein. Du kannst auch einen Teilbetrag verrechnen. Zur Auswahl stehen Guthaben dieses Kunden in der Rechnungswährung, die spätestens am Rechnungsdatum gebucht wurden.
+
+Überzahlungen ordnet Nullish automatisch dem Kunden zu. Bei einer manuellen Buchung wählst du im Journal bei der Habenbuchung auf dem Passivkonto **Kunde für Verrechnung (optional)**. Nur Guthaben ohne MWST-Code können verrechnet werden.
+
+Ein Entwurf reserviert das Guthaben nicht. Beim Ausstellen prüft Nullish den verfügbaren Betrag erneut. Falls eine andere Rechnung das Guthaben inzwischen beansprucht hat, passe die Verrechnung vor dem Ausstellen an.
 
 Eine Verrechnung wird nach der MWST abgezogen. Umsatz und MWST bleiben die der ganzen Rechnung, nur der offene Betrag sinkt:
 
@@ -69,7 +73,7 @@ Eine Verrechnung wird nach der MWST abgezogen. Umsatz und MWST bleiben die der g
 | Gutschrift      |      -100.00 |
 | **Zu bezahlen** | **1'812.00** |
 
-Beim Ausstellen werden die Verrechnungen gegen die Forderung gebucht, ohne Bankzahlung. PDF, QR-Rechnung und Frankencoin-Link verlangen den zu bezahlenden Betrag. Eine Rechnung, die ganz verrechnet ist, ist sofort **Bezahlt** und hat keine QR-Rechnung.
+Beim Ausstellen wird das Guthaben ohne Bankzahlung mit der Forderung verrechnet. PDF, QR-Rechnung und Frankencoin-Link zeigen den offenen Betrag nach Verrechnungen und Zahlungen. Eine vollständig verrechnete Rechnung ist sofort **Bezahlt** und hat keine QR-Rechnung.
 
 Nimm einen **Rabatt**, wenn der Preis selbst sinkt: Ein Rabatt senkt Umsatz und MWST.
 
@@ -110,7 +114,7 @@ So oder so:
 
 ## Wenn etwas schiefläuft
 
-- **Stornieren**: Die Rechnung hätte es nie geben sollen, etwa weil sie an den falschen Kunden ging. Ihre Buchungen werden rückgängig gemacht. Geht nur, solange noch nichts bezahlt ist. Ihre Verrechnungen werden dabei zurückgenommen.
+- **Stornieren** macht die Buchung rückgängig und gibt die verrechneten Guthaben wieder frei. Du kannst eine vollständig verrechnete Rechnung auch mit dem Status **Bezahlt** stornieren. Sobald eine Zahlung verbucht ist, ist keine Stornierung mehr möglich.
 - **Abschreiben**: Der Kunde zahlt nicht mehr. Der offene Betrag, Verrechnungen abgezogen, wird als Debitorenverlust gebucht, und die Rechnung ist **Uneinbringlich**.
 
 {% aside type="caution" %}Beides ist endgültig und lässt sich nicht rückgängig machen.{% /aside %}
