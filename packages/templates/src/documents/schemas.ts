@@ -72,12 +72,31 @@ export const InvoiceTemplateDataSchema = z.strictObject({
       vat: z
         .string()
         .nullable()
-        .describe("VAT, formatted with its currency, null without VAT rate"),
+        .describe("VAT of all rates, formatted with its currency, null without VAT rate"),
       vatRate: z
         .string()
         .nullable()
-        .describe("VAT rate in percent, e.g. 8.1 %, null without VAT rate"),
+        .describe(
+          "VAT rate in percent, e.g. 8.1 %, null without VAT rate or when the lines have several, see vats",
+        ),
+      vats: z
+        .array(
+          z.strictObject({
+            rate: z.string().describe("VAT rate in percent, e.g. 8.1 %"),
+            subtotal: z
+              .string()
+              .describe("Total of the lines at this rate without VAT, formatted with its currency"),
+            amount: z.string().describe("VAT at this rate, formatted with its currency"),
+          }),
+        )
+        .describe("VAT by rate: a line follows the rate of the invoice or its own"),
       total: z.string().describe("Total including VAT, formatted with its currency"),
+      payable: z
+        .string()
+        .nullable()
+        .describe(
+          "What remains to pay once the set-offs are deducted from the total, formatted with its currency, null without set-off",
+        ),
     }),
     lines: z.array(
       z.strictObject({
@@ -90,6 +109,16 @@ export const InvoiceTemplateDataSchema = z.strictObject({
           .describe("Amount of the line, negative for a discount, formatted with its currency"),
       }),
     ),
+    setOffs: z
+      .array(
+        z.strictObject({
+          description: SelectLinesSchema.shape.description,
+          amount: z.string().describe("Amount set off, negative, formatted with its currency"),
+        }),
+      )
+      .describe(
+        "What the client is owed and is settled against the total, after VAT. Not part of the lines",
+      ),
     frankencoin: z
       .strictObject({
         icon: z.string().describe("SVG of the Frankencoin coin, to insert unescaped with | raw"),

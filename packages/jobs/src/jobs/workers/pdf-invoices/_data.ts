@@ -9,6 +9,7 @@ import {
 } from "@usenullish/nullish-common";
 import type { Composites } from "@usenullish/nullish-schema/composites";
 import {
+  InvoiceLineType,
   QUANTITY_DECIMALS,
   RATE_DECIMALS,
   CurrencyType,
@@ -36,26 +37,26 @@ type Address = "careOf" | "address" | "postalCode" | "city" | "country";
 export const buildInvoiceTemplateData = ({
   language,
   invoice,
-  amounts: { totals },
+  amounts: { totals, shares, balance },
   organization,
   client,
   bankRelation,
   currency,
   lines,
-  vatRate,
+  vatRates,
   vatSettings,
   qrBill,
   frankencoin,
 }: {
   language: TemplateContent["language"];
   invoice: Pick<Invoice, "number" | "status" | "issueOn" | "dueOn" | "currency">;
-  amounts: Pick<Amounts, "totals">;
+  amounts: Amounts;
   organization: Pick<Organization, "name" | Address | "email" | "phone" | "website">;
   client: Pick<Client, "name" | Address>;
   bankRelation: Option<Pick<BankRelation, "iban">>;
   currency: Pick<Currency, "code" | "decimals" | "type">;
   lines: LineSummary[];
-  vatRate: Option<Pick<VatRate, "rate">>;
+  vatRates: Pick<VatRate, "id" | "rate">[];
   vatSettings: Option<Pick<VatSettings, "vatNumber">>;
   qrBill: Option<string>;
   frankencoin?: Nullable<FrankencoinPayment>;
@@ -85,6 +86,20 @@ export const buildInvoiceTemplateData = ({
 
     return formatted;
   };
+
+  const toRate = (rate: VatRate["rate"]): string =>
+    `${toDecimal({ value: `${rate}`, maximumFractionDigits: RATE_DECIMALS })} %`;
+
+  // The VAT by rate: one share of the invoice per rate of its lines
+  const vats = shares.flatMap(({ vatRateId, subtotal, vat }) => {
+    const rate = vatRates.find(({ id }) => id === vatRateId)?.rate;
+
+    return isNullish(rate)
+      ? []
+      : [{ rate: toRate(rate), subtotal: toAmount(subtotal), amount: toAmount(vat) }];
+  });
+
+  const [singleVat, ...otherVats] = vats;
 
   return InvoiceTemplateDataSchema.parse({
     nullish: {
@@ -118,22 +133,27 @@ export const buildInvoiceTemplateData = ({
         roundingDifference:
           totals.roundingDifference === 0n ? null : toAmount(totals.roundingDifference),
         subtotal: toAmount(totals.subtotal),
-        vat: isNullish(vatRate) ? null : toAmount(totals.vat),
-        vatRate: isNullish(vatRate)
-          ? null
-          : `${toDecimal({ value: `${vatRate.rate}`, maximumFractionDigits: RATE_DECIMALS })} %`,
+        vat: isNullish(singleVat) ? null : toAmount(totals.vat),
+        vatRate: isNullish(singleVat) || otherVats.length > 0 ? null : singleVat.rate,
+        vats,
         total: toAmount(totals.total),
+        payable: balance.setOff === 0n ? null : toAmount(totals.total - balance.setOff),
       },
-      lines: lines.map(({ type, description, quantity, unitPrice, amount }) => ({
-        type,
-        description,
-        quantity: toDecimal({
-          value: `${quantity}`,
-          maximumFractionDigits: QUANTITY_DECIMALS,
-        }),
-        unitPrice: toAmount(unitPrice),
-        amount: toAmount(amount),
-      })),
+      setOffs: lines
+        .filter(({ type }) => type === InvoiceLineType.SETOFF)
+        .map(({ description, amount }) => ({ description, amount: toAmount(amount) })),
+      lines: lines
+        .filter(({ type }) => type !== InvoiceLineType.SETOFF)
+        .map(({ type, description, quantity, unitPrice, amount }) => ({
+          type,
+          description,
+          quantity: toDecimal({
+            value: `${quantity}`,
+            maximumFractionDigits: QUANTITY_DECIMALS,
+          }),
+          unitPrice: toAmount(unitPrice),
+          amount: toAmount(amount),
+        })),
       frankencoin: isNullish(frankencoin)
         ? null
         : {

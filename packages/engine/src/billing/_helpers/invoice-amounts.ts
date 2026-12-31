@@ -178,8 +178,12 @@ export const computeInvoiceBreakdown = ({
       amount: -1n * computeLineAmount({ line }),
     }));
 
+  // An invoice without lines yet is one empty share at its own rate
   const vatRateIds = [
-    ...new Set(chargeLines.map(({ vatRateId }) => vatRateId ?? invoice.vatRateId)),
+    ...new Set([
+      ...(chargeLines.length === 0 ? [invoice.vatRateId] : []),
+      ...chargeLines.map(({ vatRateId }) => vatRateId ?? invoice.vatRateId),
+    ]),
   ];
 
   const sharesWithoutSetOff = vatRateIds.map((vatRateId): Omit<InvoiceShare, "setOff"> => {

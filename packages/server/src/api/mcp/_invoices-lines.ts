@@ -84,7 +84,8 @@ export class McpToolsInvoicesLines extends McpTools {
     this.registerTool({
       title: "create_invoice_line",
       annotations: WRITE_TOOL,
-      description: "Creates an invoice line for an invoice.",
+      description:
+        "Creates a line of a draft invoice. An item or a discount is charged with VAT, at the rate of the invoice or its own (vatRateId), and booked on the income account of the invoice or its own (accountId). A set-off (Verrechnung) settles what the client is owed against the total after VAT: it lowers what remains to pay, never the turnover nor the VAT, and names the liability account it settles (accountId).",
       inputSchema: z.strictObject({
         invoiceId: ApiSchema.Invoices.InvoiceSchema.shape.id,
         values: ApiSchema.Lines.CreateLineRequestSchema,

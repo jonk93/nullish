@@ -13,8 +13,20 @@ const InvoiceTotalsSchema = z.strictObject({
 });
 
 const InvoiceBalanceSchema = z.strictObject({
+  setOff: BigIntCodec.describe(
+    "What the set-off lines settle of the total, after VAT, without any payment",
+  ),
   paid: BigIntCodec,
-  remaining: BigIntCodec,
+  remaining: BigIntCodec.describe(
+    "What remains to pay: the total minus the set-offs and the payments",
+  ),
+});
+
+const InvoiceShareSchema = z.strictObject({
+  vatRateId: CompositesSchema.InvoiceSummariesSchema.InvoiceShareSchema.shape.vatRateId,
+  subtotal: BigIntCodec,
+  vat: BigIntCodec,
+  total: BigIntCodec,
 });
 
 export const InvoiceSummarySchema = z.strictObject({
@@ -23,6 +35,9 @@ export const InvoiceSummarySchema = z.strictObject({
   clientBillingSettings: ClientBillingSettingsResponseSchema.nullable(),
   amounts: z.strictObject({
     totals: InvoiceTotalsSchema,
+    shares: z
+      .array(InvoiceShareSchema)
+      .describe("The totals by VAT rate: a line follows the rate of the invoice or its own"),
     balance: InvoiceBalanceSchema,
   }),
 });

@@ -33,9 +33,20 @@ const invoice = {
   currency: "USD",
 };
 
+const VAT_RATE_ID = "33333333-3333-4333-8333-333333333333";
+const REDUCED_VAT_RATE_ID = "44444444-4444-4444-8444-444444444444";
+
 const amounts = {
   totals: { roundingDifference: 0n, subtotal: 100000n, vat: 8100n, total: 108100n },
+  shares: [{ vatRateId: VAT_RATE_ID, subtotal: 100000n, vat: 8100n, total: 108100n }],
+  balance: { setOff: 0n, paid: 0n, remaining: 108100n },
 };
+
+const withoutVat = (total: bigint, roundingDifference = 0n) => ({
+  totals: { roundingDifference, subtotal: total, vat: 0n, total },
+  shares: [{ vatRateId: null, subtotal: total, vat: 0n, total }],
+  balance: { setOff: 0n, paid: 0n, remaining: total },
+});
 
 const USD = { code: "USD", decimals: 2, type: CurrencyType.FIAT };
 
@@ -49,6 +60,8 @@ const lines = [
     createdAt: new Date(Date.UTC(2026, 2, 1)),
     updatedAt: new Date(Date.UTC(2026, 2, 1)),
     version: 1,
+    vatRateId: null,
+    accountId: null,
     amount: 3125n,
   },
   {
@@ -60,6 +73,8 @@ const lines = [
     createdAt: new Date(Date.UTC(2026, 2, 1)),
     updatedAt: new Date(Date.UTC(2026, 2, 1)),
     version: 1,
+    vatRateId: null,
+    accountId: null,
     amount: -500n,
   },
 ];
@@ -74,7 +89,7 @@ const build = (args: Partial<Parameters<typeof buildInvoiceTemplateData>[0]> = {
     bankRelation,
     currency: USD,
     lines,
-    vatRate: { rate: 8.1 },
+    vatRates: [{ id: VAT_RATE_ID, rate: 8.1 }],
     vatSettings: { vatNumber: "CHE-123.456.789 MWST" },
     qrBill: "<svg></svg>",
     ...args,
@@ -195,10 +210,79 @@ describe("buildInvoiceTemplateData", () => {
   });
 
   test("returns no VAT nor VAT rate when the invoice has no VAT rate", () => {
-    const { vat, vatRate } = build({ vatRate: undefined }).nullish.invoice;
+    const { vat, vatRate } = build({ amounts: withoutVat(100000n), vatRates: [] }).nullish.invoice;
 
     expect(vat).toBeNull();
     expect(vatRate).toBeNull();
+  });
+
+  test("returns the VAT by rate and no single rate when the lines have several", () => {
+    const { vat, vatRate, vats } = build({
+      amounts: {
+        totals: { roundingDifference: 0n, subtotal: 150000n, vat: 9400n, total: 159400n },
+        shares: [
+          { vatRateId: VAT_RATE_ID, subtotal: 100000n, vat: 8100n, total: 108100n },
+          { vatRateId: REDUCED_VAT_RATE_ID, subtotal: 50000n, vat: 1300n, total: 51300n },
+        ],
+        balance: { setOff: 0n, paid: 0n, remaining: 159400n },
+      },
+      vatRates: [
+        { id: VAT_RATE_ID, rate: 8.1 },
+        { id: REDUCED_VAT_RATE_ID, rate: 2.6 },
+      ],
+    }).nullish.invoice;
+
+    expect(vat).toBe("$94.00");
+    expect(vatRate).toBeNull();
+    expect(vats).toEqual([
+      { rate: "8.1 %", subtotal: "$1,000.00", amount: "$81.00" },
+      { rate: "2.6 %", subtotal: "$500.00", amount: "$13.00" },
+    ]);
+  });
+
+  test("returns the VAT of a single rate in the list too", () => {
+    expect(build().nullish.invoice.vats).toEqual([
+      { rate: "8.1 %", subtotal: "$1,000.00", amount: "$81.00" },
+    ]);
+  });
+
+  test("returns nothing to pay apart without set-off", () => {
+    const { invoice, setOffs } = build().nullish;
+
+    expect(invoice.payable).toBeNull();
+    expect(setOffs).toEqual([]);
+  });
+
+  test("keeps the set-offs out of the lines and returns what remains to pay", () => {
+    const [line] = lines;
+    const {
+      invoice,
+      setOffs,
+      lines: charged,
+    } = build({
+      amounts: { ...amounts, balance: { setOff: 35000n, paid: 0n, remaining: 73100n } },
+      lines: [
+        ...lines,
+        {
+          id: "55555555-5555-4555-8555-555555555555",
+          createdAt: new Date(Date.UTC(2026, 2, 1)),
+          updatedAt: new Date(Date.UTC(2026, 2, 1)),
+          version: 1,
+          vatRateId: null,
+          accountId: "66666666-6666-4666-8666-666666666666",
+          type: InvoiceLineType.SETOFF,
+          description: "Advance payment",
+          quantity: 1,
+          unitPrice: 35000n,
+          amount: -35000n,
+        },
+      ],
+    }).nullish;
+
+    expect(charged).toHaveLength(2);
+    expect(setOffs).toEqual([{ description: "Advance payment", amount: "-$350.00" }]);
+    expect(invoice.total).toBe("$1,081.00");
+    expect(invoice.payable).toBe("$731.00");
   });
 
   test("formats the quantity, the unit price and the amount of the lines in their order", () => {
@@ -226,7 +310,7 @@ describe("buildInvoiceTemplateData", () => {
 
   test("formats the rounding difference with the currency", () => {
     const data = build({
-      amounts: { totals: { roundingDifference: 1n, subtotal: 2n, vat: 0n, total: 2n } },
+      amounts: withoutVat(2n, 1n),
     });
 
     expect(data.nullish.invoice.roundingDifference).toBe("$0.01");
@@ -235,11 +319,9 @@ describe("buildInvoiceTemplateData", () => {
   test("appends the code of a currency that is not ISO 4217", () => {
     const data = build({
       invoice: { ...invoice, currency: "BTC" },
-      amounts: {
-        totals: { roundingDifference: 0n, subtotal: 150000000n, vat: 0n, total: 150000000n },
-      },
+      amounts: withoutVat(150000000n),
       currency: { code: "BTC", decimals: 8, type: CurrencyType.CRYPTO },
-      vatRate: undefined,
+      vatRates: [],
     });
 
     expect(data.nullish.invoice.total).toBe("1.5 BTC");

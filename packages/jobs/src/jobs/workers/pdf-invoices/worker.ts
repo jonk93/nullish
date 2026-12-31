@@ -147,15 +147,22 @@ export class PdfInvoicesWorker {
         return linesResult;
       }
 
-      const vatRateResult = isNullish(invoice.vatRateId)
-        ? { status: "success" as const, result: undefined }
-        : await DbVatRates.create({
-            userId: this.#userId,
-            db: dbContext.connection,
-          }).find({ pKey: invoice.vatRateId });
+      // The VAT rates of the shares of the invoice: its own and those of its lines
+      const vatRates = DbVatRates.create({
+        userId: this.#userId,
+        db: dbContext.connection,
+      });
 
-      if (vatRateResult.status === "error") {
-        return vatRateResult;
+      const vatRateResults = await Promise.all(
+        amounts.shares.flatMap(({ vatRateId }) =>
+          isNullish(vatRateId) ? [] : [vatRates.find({ pKey: vatRateId })],
+        ),
+      );
+
+      const vatRateError = vatRateResults.find(({ status }) => status === "error");
+
+      if (vatRateError?.status === "error") {
+        return vatRateError;
       }
 
       const vatSettingsResult = await DbCollectionVatSettings.create({
@@ -189,7 +196,9 @@ export class PdfInvoicesWorker {
           bankRelation,
           walletRelation,
           lines: linesResult.result,
-          vatRate: vatRateResult.result,
+          vatRates: vatRateResults.flatMap((result) =>
+            result.status === "success" && nonNullish(result.result) ? [result.result] : [],
+          ),
           vatSettings,
         },
       };
@@ -209,7 +218,7 @@ export class PdfInvoicesWorker {
       bankRelation,
       walletRelation,
       lines,
-      vatRate,
+      vatRates,
       vatSettings,
     } = result.result;
 
@@ -225,13 +234,6 @@ export class PdfInvoicesWorker {
       currency,
       `Unexpected error while preparing PDF: Currency (code ${invoice.currency}) not found.`,
     );
-
-    if (nonNullish(invoice.vatRateId)) {
-      assertNonNullish(
-        vatRate,
-        `Unexpected error while preparing PDF: VAT rate (ID ${invoice.vatRateId}) not found.`,
-      );
-    }
 
     const { remaining } = amounts.balance;
     const payable = invoice.status === InvoiceStatus.OPEN && remaining > 0n;
@@ -263,7 +265,7 @@ export class PdfInvoicesWorker {
       bankRelation,
       currency,
       lines,
-      vatRate,
+      vatRates,
       vatSettings,
       qrBill: qrBill?.svg,
       frankencoin,

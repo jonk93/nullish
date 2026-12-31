@@ -187,7 +187,14 @@ export const encodeInvoiceSummaryResponse = ({
       vat: encodeWithCodecs({ schema: BigIntCodec, value: amounts.totals.vat }),
       total: encodeWithCodecs({ schema: BigIntCodec, value: amounts.totals.total }),
     },
+    shares: amounts.shares.map(({ vatRateId, subtotal, vat, total }) => ({
+      vatRateId,
+      subtotal: encodeWithCodecs({ schema: BigIntCodec, value: subtotal }),
+      vat: encodeWithCodecs({ schema: BigIntCodec, value: vat }),
+      total: encodeWithCodecs({ schema: BigIntCodec, value: total }),
+    })),
     balance: {
+      setOff: encodeWithCodecs({ schema: BigIntCodec, value: amounts.balance.setOff }),
       paid: encodeWithCodecs({ schema: BigIntCodec, value: amounts.balance.paid }),
       remaining: encodeWithCodecs({ schema: BigIntCodec, value: amounts.balance.remaining }),
     },
