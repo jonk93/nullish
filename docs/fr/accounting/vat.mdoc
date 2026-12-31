@@ -71,6 +71,16 @@ Une fois le décompte déposé, **Clôture** sa période TVA. Elle ne bouge plus
 
 Les écritures de cette période restent modifiables tant que l'exercice est ouvert : fais donc attention à ne pas toucher à ce que tu as déjà déclaré.
 
+### Arrondis avec la méthode des taux de la dette fiscale nette
+
+Si ta monnaie de base est le CHF, nullish compense automatiquement les écarts d'arrondi quand tu clôtures une période TVA. Pour chaque taux net et chaque chiffre du décompte, nullish compare la TVA comptabilisée opération par opération à celle calculée sur le chiffre d'affaires brut de la période.
+
+Par exemple, pour deux ventes de 110,26 CHF chacune, TVA comprise, un taux net de 6,2 % donne 6,84 CHF de TVA due par vente, soit 13,68 CHF au total. Le décompte arrondit une seule fois sur 220,52 CHF, ce qui donne 13,67 CHF. À la clôture, la TVA due diminue donc d'un centime.
+
+Dans le [journal](/fr/accounting/journal/), cherche `VAT rounding` sous **Référence**. nullish comptabilise l'écart au dernier jour de la période dans les comptes **TVA due** et **Différences d'arrondi**. Tes factures et ton décompte restent inchangés.
+
+Si les montants concordent, il n'y a pas d'écriture. Si un taux et un chiffre donnés comprennent des écritures issues d'une migration ou un écart inexpliqué, nullish ignore cette combinaison.
+
 ## Décompte TVA
 
 Sous **Comptabilité → Décompte TVA**, choisis une période TVA : nullish remplit les chiffres du formulaire de l'AFC, du chiffre d'affaires jusqu'à l'impôt dû. Il ne te reste qu'à recopier les montants dans l'ePortail de l'AFC.

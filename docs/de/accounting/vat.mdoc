@@ -71,6 +71,16 @@ Ist eine Abrechnung eingereicht, wähle bei der MWST-Periode **Abschliessen**. D
 
 Die Buchungen dieser Periode lassen sich weiterhin ändern, solange das Jahr offen ist. Pass also auf, dass du nichts änderst, was du schon abgerechnet hast.
 
+### Rundungsdifferenzen bei der Saldosteuersatzmethode
+
+Ist CHF deine Basiswährung, gleicht nullish beim Abschliessen der MWST-Periode Rundungsdifferenzen automatisch aus. Für jeden Saldosteuersatz und jede Ziffer der Abrechnung vergleicht nullish die einzeln gebuchte MWST mit der Steuer auf dem Bruttoumsatz der Periode.
+
+Bei einem Saldosteuersatz von 6,2 % ergibt ein Verkauf von CHF 110.26 inklusive MWST gerundet CHF 6.84 geschuldete MWST. Bei zwei solchen Verkäufen sind es CHF 13.68. Die Abrechnung rundet nur einmal auf dem Gesamtumsatz von CHF 220.52 und kommt auf CHF 13.67. Beim Abschluss sinkt die geschuldete MWST daher um einen Rappen.
+
+Suche im [Journal](/de/accounting/journal/) unter **Referenz** nach `VAT rounding`. Die Buchung trägt das Datum des letzten Tags der Periode und gleicht die Differenz über die Konten **Geschuldete MWST** und **Rundungsdifferenzen** aus. Deine Rechnungen und die Abrechnung bleiben unverändert.
+
+Stimmen die Beträge überein, gibt es keine Buchung. Gibt es für einen Satz und eine Ziffer migrierte Buchungen oder eine ungeklärte Differenz, überspringt nullish diese Kombination.
+
 ## MWST-Abrechnung
 
 Wähle unter **Buchhaltung → MWST-Abrechnung** eine MWST-Periode. nullish füllt die Ziffern des ESTV-Formulars aus, vom Umsatz bis zur geschuldeten Steuer. Du überträgst die Zahlen dann ins ePortal der ESTV.
