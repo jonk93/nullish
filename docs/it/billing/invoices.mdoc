@@ -28,7 +28,7 @@ Per le fatture QR ti servono anche un [conto bancario](/it/banking/bank-accounts
 
 3. Scegli la **Valuta**. Se è una valuta estera, inserisci il **Tasso di cambio**.
 
-4. Scegli l'**Aliquota IVA**. Vale per l'intera fattura. Fatturi prestazioni senza IVA a un cliente all'estero? Scegli `ULA`, vedi [Aliquote](/it/accounting/vat/#aliquote).
+4. Scegli l'**Aliquota IVA**. Vale per tutte le righe senza aliquota propria. Fatturi prestazioni senza IVA a un cliente all'estero? Scegli `ULA`, vedi [Aliquote](/it/accounting/vat/#aliquote).
 
 5. Scegli un **Conto di ricavi** se il ricavo non deve andare su quello predefinito.
 
@@ -42,6 +42,36 @@ La nuova fattura nasce come **Bozza**: puoi ancora aggiungere e togliere righe, 
 Più fatture di fila? Attiva **Creane altri** prima di salvare: il modulo resta aperto,
 pronto per la prossima.
 {% /aside %}
+
+## Più aliquote IVA o conti su una fattura
+
+Una riga segue l'**Aliquota IVA** e il conto dei ricavi della sua fattura. Quando la aggiungi, puoi dargliene di propri:
+
+- **Aliquota IVA**: lascia **Come la fattura** o scegli un'altra aliquota, p. es. `UR26` per un libro accanto a una consulenza a `UN81`, o `CEX` per un'esportazione. L'IVA è calcolata per aliquota, e ogni aliquota finisce nella sua cifra del [rendiconto IVA](/it/accounting/vat/).
+- **Conto**: qualsiasi conto del tuo piano dei conti, anche un conto di bilancio. Un deposito che ti limiti a trasmettere (posta transitoria) è un caso così: dai alla riga l'aliquota `SPE` e un conto del passivo. Non è cifra d'affari e la riga resta fuori dal rendiconto.
+
+Con il metodo delle aliquote saldo ogni aliquota mantiene la propria aliquota saldo: al cliente è fatturata l'aliquota legale, e tu devi l'aliquota saldo sul totale IVA inclusa.
+
+Uno sconto riduce le righe della propria aliquota IVA. Senza aliquota propria, riduce quelle all'aliquota della fattura.
+
+## Compensare ciò che devi al cliente
+
+Il cliente ha versato un acconto o ha un credito da una fattura precedente? Aggiungi una riga del tipo **Compensazione**, con l'importo e il **Conto compensato**: il conto del passivo dove si trova quel credito.
+
+Una compensazione è dedotta dopo l'IVA. La cifra d'affari e l'IVA restano quelle dell'intera fattura, scende solo l'importo da pagare:
+
+|               |              |
+| ------------- | -----------: |
+| Consulenza    |     2'000.00 |
+| IVA 8.1 %     |       162.00 |
+| **Totale**    | **2'162.00** |
+| Acconto       |      -250.00 |
+| Credito       |      -100.00 |
+| **Da pagare** | **1'812.00** |
+
+All'emissione le compensazioni sono contabilizzate contro il credito, senza pagamento bancario. Il PDF, la QR-fattura e il link Frankencoin chiedono l'importo da pagare. Una fattura interamente compensata diventa subito **Pagata**, senza QR-fattura.
+
+Usa uno **Sconto** quando è il prezzo a scendere: uno sconto riduce la cifra d'affari e l'IVA.
 
 ## Copiare una fattura
 
@@ -80,8 +110,8 @@ Comunque tu faccia:
 
 ## Quando qualcosa va storto
 
-- **Annulla**: la fattura non doveva esistere, per esempio è finita al cliente sbagliato. Le sue registrazioni vengono stornate. Si può fare solo finché non è arrivato nessun pagamento.
-- **Stralcia**: il cliente non pagherà più. L'importo aperto va a perdita su crediti e la fattura diventa **Inesigibile**.
+- **Annulla**: la fattura non doveva esistere, per esempio è finita al cliente sbagliato. Le sue registrazioni vengono stornate. Si può fare solo finché non è arrivato nessun pagamento. Le sue compensazioni vengono riprese.
+- **Stralcia**: il cliente non pagherà più. L'importo aperto, dedotte le compensazioni, va a perdita su crediti e la fattura diventa **Inesigibile**.
 
 {% aside type="caution" %}Tutte e due sono definitive: non si torna indietro.{% /aside %}
 

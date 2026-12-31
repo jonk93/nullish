@@ -28,7 +28,7 @@ For QR-bills, you also need a [bank account](/en/banking/bank-accounts/) and you
 
 3. Pick the **Currency**. For a foreign currency, enter the **Exchange rate**.
 
-4. Pick the **VAT rate**. It applies to the whole invoice. Billing services to a client abroad without VAT? Pick `ULA`, see [Rates](/en/accounting/vat/#rates).
+4. Pick the **VAT rate**. It applies to every line that has no rate of its own. Billing services to a client abroad without VAT? Pick `ULA`, see [Rates](/en/accounting/vat/#rates).
 
 5. Pick an **Income account** if the revenue shouldn't go to your default one.
 
@@ -42,6 +42,36 @@ The new invoice is a **Draft**. You can still add and remove lines, or delete it
 Creating several invoices in a row? Switch on **Create more** before saving: the form stays open,
 ready for the next one.
 {% /aside %}
+
+## Several VAT rates or accounts on one invoice
+
+A line follows the **VAT rate** and the income account of its invoice. When you add a line, you can give it its own:
+
+- **VAT rate**: leave **As the invoice**, or pick another rate, e.g. `UR26` for a book next to consulting at `UN81`, or `CEX` for an export. The VAT is calculated per rate, and each rate lands in its own box of the [VAT declaration](/en/accounting/vat/).
+- **Account**: any account of your chart, also a balance sheet account. A deposit you only pass on is such a case: give its line the rate `SPE` and a liability account. It's then no turnover and stays out of the declaration.
+
+With the net tax rate method each rate keeps its own net rate: the client is charged the statutory rate, and you owe the net rate on the total including VAT.
+
+A discount lowers the lines of its own VAT rate. Without a rate of its own, it lowers those at the rate of the invoice.
+
+## Set off what you owe the client
+
+The client paid in advance, or has a credit from an earlier invoice? Add a line of the type **Set-off**, with the amount and the **Account settled**: the liability account where that credit sits.
+
+A set-off is deducted after VAT. The turnover and the VAT stay those of the whole invoice, only what remains to pay goes down:
+
+|                 |              |
+| --------------- | -----------: |
+| Consulting      |     2'000.00 |
+| VAT 8.1 %       |       162.00 |
+| **Total**       | **2'162.00** |
+| Advance payment |      -250.00 |
+| Credit          |      -100.00 |
+| **Amount due**  | **1'812.00** |
+
+When you open the invoice, the set-offs are booked against the receivable, without any bank payment. The PDF, the QR-bill and the Frankencoin link ask for the amount due. An invoice settled entirely by its set-offs becomes **Paid** right away, without a QR-bill.
+
+Use a **Discount** instead when the price itself goes down: a discount lowers the turnover and the VAT.
 
 ## Copy an invoice
 
@@ -80,8 +110,8 @@ Either way:
 
 ## When things go wrong
 
-- **Void**: the invoice shouldn't exist, for example it was sent to the wrong client. Its bookings are reversed. Only possible before any payment.
-- **Write off**: the client won't pay. The open amount is booked as a loss on receivables and the invoice becomes **Uncollectible**.
+- **Void**: the invoice shouldn't exist, for example it was sent to the wrong client. Its bookings are reversed. Only possible before any payment. Its set-offs are taken back with it.
+- **Write off**: the client won't pay. The open amount, set-offs deducted, is booked as a loss on receivables and the invoice becomes **Uncollectible**.
 
 {% aside type="caution" %}Both are final. There's no undo.{% /aside %}
 

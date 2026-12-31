@@ -28,7 +28,7 @@ Für QR-Rechnungen brauchst du zudem ein [Bankkonto](/de/banking/bank-accounts/)
 
 3. Wähle die **Währung**. Für eine Fremdwährung gib den **Wechselkurs** ein.
 
-4. Wähle den **MWST-Satz**. Er gilt für die ganze Rechnung. Verrechnest du einem Kunden im Ausland Dienstleistungen ohne MWST? Wähle `ULA`, siehe [Sätze](/de/accounting/vat/#sätze).
+4. Wähle den **MWST-Satz**. Er gilt für alle Positionen ohne eigenen Satz. Verrechnest du einem Kunden im Ausland Dienstleistungen ohne MWST? Wähle `ULA`, siehe [Sätze](/de/accounting/vat/#sätze).
 
 5. Wähle ein **Ertragskonto**, wenn der Ertrag nicht auf das Standardkonto gehen soll.
 
@@ -42,6 +42,36 @@ Die neue Rechnung ist ein **Entwurf**. Du kannst noch Positionen hinzufügen und
 Mehrere Rechnungen am Stück? Schalte vor dem Speichern **Weitere erstellen** ein: Das Formular
 bleibt offen, bereit für die nächste.
 {% /aside %}
+
+## Mehrere MWST-Sätze oder Konten auf einer Rechnung
+
+Eine Position übernimmt den **MWST-Satz** und das Ertragskonto ihrer Rechnung. Beim Hinzufügen kannst du ihr eigene geben:
+
+- **MWST-Satz**: Lass **Wie die Rechnung** stehen oder wähle einen anderen Satz, z. B. `UR26` für ein Buch neben einer Beratung zu `UN81`, oder `CEX` für einen Export. Die MWST wird pro Satz gerechnet, und jeder Satz landet in seiner Ziffer der [MWST-Abrechnung](/de/accounting/vat/).
+- **Konto**: jedes Konto deines Kontenplans, auch ein Bilanzkonto. Ein Depot, das du nur weiterleitest (durchlaufender Posten), ist so ein Fall: Gib der Position den Satz `SPE` und ein Passivkonto. Sie ist dann kein Umsatz und erscheint nicht in der Abrechnung.
+
+Mit der Saldosteuersatzmethode behält jeder Satz seinen eigenen Saldosteuersatz: Dem Kunden wird der gesetzliche Satz verrechnet, und du schuldest den Saldosteuersatz auf dem Total inklusive MWST.
+
+Ein Rabatt senkt die Positionen seines eigenen MWST-Satzes. Ohne eigenen Satz senkt er jene zum Satz der Rechnung.
+
+## Ein Guthaben des Kunden verrechnen
+
+Der Kunde hat eine Akontozahlung geleistet oder hat ein Guthaben aus einer früheren Rechnung? Füge eine Position vom Typ **Verrechnung** hinzu, mit dem Betrag und dem **Verrechneten Konto**: dem Passivkonto, auf dem das Guthaben liegt.
+
+Eine Verrechnung wird nach der MWST abgezogen. Umsatz und MWST bleiben die der ganzen Rechnung, nur der offene Betrag sinkt:
+
+|                 |              |
+| --------------- | -----------: |
+| Beratung        |     2'000.00 |
+| MWST 8.1 %      |       162.00 |
+| **Total**       | **2'162.00** |
+| Akontozahlung   |      -250.00 |
+| Gutschrift      |      -100.00 |
+| **Zu bezahlen** | **1'812.00** |
+
+Beim Ausstellen werden die Verrechnungen gegen die Forderung gebucht, ohne Bankzahlung. PDF, QR-Rechnung und Frankencoin-Link verlangen den zu bezahlenden Betrag. Eine Rechnung, die ganz verrechnet ist, ist sofort **Bezahlt** und hat keine QR-Rechnung.
+
+Nimm einen **Rabatt**, wenn der Preis selbst sinkt: Ein Rabatt senkt Umsatz und MWST.
 
 ## Eine Rechnung kopieren
 
@@ -80,8 +110,8 @@ So oder so:
 
 ## Wenn etwas schiefläuft
 
-- **Stornieren**: Die Rechnung hätte es nie geben sollen, etwa weil sie an den falschen Kunden ging. Ihre Buchungen werden rückgängig gemacht. Geht nur, solange noch nichts bezahlt ist.
-- **Abschreiben**: Der Kunde zahlt nicht mehr. Der offene Betrag wird als Debitorenverlust gebucht, und die Rechnung ist **Uneinbringlich**.
+- **Stornieren**: Die Rechnung hätte es nie geben sollen, etwa weil sie an den falschen Kunden ging. Ihre Buchungen werden rückgängig gemacht. Geht nur, solange noch nichts bezahlt ist. Ihre Verrechnungen werden dabei zurückgenommen.
+- **Abschreiben**: Der Kunde zahlt nicht mehr. Der offene Betrag, Verrechnungen abgezogen, wird als Debitorenverlust gebucht, und die Rechnung ist **Uneinbringlich**.
 
 {% aside type="caution" %}Beides ist endgültig und lässt sich nicht rückgängig machen.{% /aside %}
 
