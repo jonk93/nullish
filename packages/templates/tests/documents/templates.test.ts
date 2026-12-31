@@ -54,8 +54,11 @@ const data = InvoiceTemplateDataSchema.parse({
       subtotal: "USD 1,000.00",
       vat: "USD 81.00",
       vatRate: "8.1 %",
+      vats: [{ rate: "8.1 %", subtotal: "USD 1,000.00", amount: "USD 81.00" }],
       total: "USD 1,081.00",
+      payable: "USD 731.00",
     },
+    setOffs: [{ description: "Advance payment", amount: "-USD 350.00" }],
     lines: [
       {
         type: InvoiceLineType.ITEM,
@@ -109,8 +112,11 @@ const minimalData = InvoiceTemplateDataSchema.parse({
       subtotal: "USD 0.00",
       vat: null,
       vatRate: null,
+      vats: [],
       total: "USD 0.00",
+      payable: null,
     },
+    setOffs: [],
     lines: [],
   },
 });
@@ -137,6 +143,16 @@ describe("PDF_INVOICES_TEMPLATES", () => {
       expect(html).toContain("Consulting");
       expect(html).toContain("USD 1,081.00");
       expect(html).toContain('<svg data-qr-bill="true"></svg>');
+    });
+
+    test("renders the VAT of each rate, the set-offs and what remains to pay", async () => {
+      const html = await renderHtmlTemplate({ template, data });
+
+      expect(html).toContain("8.1 %");
+      expect(html).toContain("USD 81.00");
+      expect(html).toContain("Advance payment");
+      expect(html).toContain("-USD 350.00");
+      expect(html).toContain("USD 731.00");
     });
 
     test("renders a draft without optional data", async () => {

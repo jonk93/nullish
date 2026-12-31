@@ -768,7 +768,7 @@ describe("mcp", () => {
       } = await callTool<{
         invoiceSummary: {
           invoice: { id: string };
-          amounts: Record<string, Record<string, { __bigint__: string }>>;
+          amounts: Record<string, unknown>;
         };
       }>({
         name: "get_invoice_summary",
@@ -784,7 +784,16 @@ describe("mcp", () => {
           vat: { __bigint__: "0" },
           total: { __bigint__: "0" },
         },
+        shares: [
+          {
+            vatRateId: null,
+            subtotal: { __bigint__: "0" },
+            vat: { __bigint__: "0" },
+            total: { __bigint__: "0" },
+          },
+        ],
         balance: {
+          setOff: { __bigint__: "0" },
           paid: { __bigint__: "0" },
           remaining: { __bigint__: "0" },
         },
