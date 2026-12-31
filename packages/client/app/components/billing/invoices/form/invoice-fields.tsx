@@ -66,13 +66,15 @@ export const InvoiceFields = ({
 
   const billingSettings = useOptionalBillingSettings();
 
-  const [issueOn, setIssueOn] = useState(() => toLocalDateString(invoice?.issueOn ?? new Date()));
+  const [issueOn, setIssueOn] = useState(() =>
+    isNullish(invoice) ? toLocalDateString(new Date()) : invoice.issueOn.toISOString().slice(0, 10),
+  );
   const [dueOn, setDueOn] = useState(() =>
     isNullish(invoice)
       ? dueDate({ issueOn, days: billingSettings?.paymentTermDays })
       : isNullish(invoice.dueOn)
         ? ""
-        : toLocalDateString(invoice.dueOn),
+        : invoice.dueOn.toISOString().slice(0, 10),
   );
   const [dueOnEdited, setDueOnEdited] = useState(nonNullish(invoice));
 

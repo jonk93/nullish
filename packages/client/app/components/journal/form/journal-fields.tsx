@@ -22,12 +22,18 @@ import {
 } from "~/ui/components/select";
 import { ToggleGroup, ToggleGroupItem } from "~/ui/components/toggle-group";
 import { CurrencyCombobox } from "~/components/core/currency-combobox";
+import { ClientCombobox } from "~/components/billing/clients/combobox/client-combobox";
+import { useOptionalAccounts } from "~/context/contexts/accounts.context";
 import { AccountCombobox } from "~/components/settings/accounts/combobox/account-combobox";
 import { useOptionalAccountingSettings } from "~/context/contexts/accounting-settings.context";
 import { useI18n } from "~/kit/i18n/i18n.context";
 import { testId } from "~/kit/tests/test.utils";
 import { testIds } from "~/kit/tests/test-ids.constants";
-import { EXCHANGE_RATE_DECIMALS, EXCHANGE_RATE_ONE } from "@usenullish/nullish-schema/db";
+import {
+  AccountType,
+  EXCHANGE_RATE_DECIMALS,
+  EXCHANGE_RATE_ONE,
+} from "@usenullish/nullish-schema/db";
 import { useCurrencyDecimals } from "~/kit/data/currencies.hooks";
 import { useBaseAmount } from "~/kit/data/base-amount.hooks";
 import { amountStep } from "~/kit/utils/amount.utils";
@@ -96,9 +102,12 @@ export const JournalFields = ({
   const referenceInputId = useId();
 
   const baseCurrency = accountingSettings?.baseCurrency;
+  const accounts = useOptionalAccounts();
 
   const [validOn, setValidOn] = useState(() =>
-    toLocalDateString(isNullish(journalEntry) ? new Date() : journalEntry.entry.validOn),
+    isNullish(journalEntry)
+      ? toLocalDateString(new Date())
+      : journalEntry.entry.validOn.toISOString().slice(0, 10),
   );
 
   const inputAmount = ({ amount, currency }: { amount: bigint; currency: string }): string => {
@@ -275,6 +284,12 @@ export const JournalFields = ({
             : isNullish(line.debitAccountId)
               ? "credit"
               : line.vatSide;
+
+          const creditAccount = accounts?.find(({ id }) => id === line.creditAccountId);
+          const canAssignCredit =
+            creditAccount?.type === AccountType.LIABILITY &&
+            (vatSide !== "credit" || isNullish(line.vatRateId));
+          const clientInputId = `${dateInputId}-client-${line.key}`;
 
           return (
             <div
@@ -477,6 +492,17 @@ export const JournalFields = ({
                 </Button>
               ) : (
                 <span />
+              )}
+              {canAssignCredit && (
+                <Field className="col-span-full max-w-sm">
+                  <FieldLabel htmlFor={clientInputId}>{i18n.lines.label.setoff_client}</FieldLabel>
+                  <ClientCombobox
+                    id={clientInputId}
+                    name={`postings[${i}].credit.clientId`}
+                    defaultClientId={line.postings.credit?.clientId ?? undefined}
+                    required={false}
+                  />
+                </Field>
               )}
             </div>
           );

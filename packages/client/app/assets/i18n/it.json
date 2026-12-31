@@ -525,14 +525,16 @@
       "amount": "Importo",
       "invoice_vat_rate": "Come la fattura",
       "invoice_account": "Conto dei ricavi della fattura",
-      "setoff_account": "Conto compensato"
+      "setoff_credit": "Credito del cliente",
+      "setoff_client": "Cliente per la compensazione (facoltativo)"
     },
     "text": {
       "title": "Righe",
       "empty": "Ancora nessuna riga.",
       "delete_title": "Eliminare la riga {name}?",
       "delete_description": "La riga viene rimossa dalla bozza di fattura. Questa azione è irreversibile.",
-      "setoff_hint": "Una compensazione salda ciò che devi al cliente con il totale, dopo l’IVA. Riduce l’importo da pagare, non la cifra d’affari né l’IVA."
+      "setoff_hint": "Il credito riduce l’importo dovuto dopo l’IVA. Viene compensato all’apertura della fattura.",
+      "no_credit": "Nessun credito disponibile per questo cliente nella valuta della fattura. Nel giornale, assegna il cliente a una registrazione in avere su un conto di debito."
     },
     "toast": {
       "create_success": "La riga è stata aggiunta.",

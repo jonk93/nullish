@@ -1,3 +1,4 @@
+import { QUERY_MAX_PAGINATION } from "@usenullish/nullish-schema/db";
 import type { LoaderFunctionArgs } from "react-router";
 import { ServerLoader } from "~/context/server/_server";
 import { SystemAccountsService } from "~/lib/services/accounts-system.services";
@@ -33,7 +34,7 @@ export class SystemAccountsServer extends ServerLoader {
     purpose,
   }: {
     args: LoaderFunctionArgs;
-    purpose: Api["SystemAccounts"]["Client"]["SystemAccount"]["purpose"];
+    purpose?: Api["SystemAccounts"]["Client"]["SystemAccount"]["purpose"];
   }): Promise<Option<Api["SystemAccounts"]["Client"]["GetSystemAccountsResponse"]>> {
     return await this._loadNested({
       args,
@@ -42,7 +43,7 @@ export class SystemAccountsServer extends ServerLoader {
         await this.#service.list({
           ...params,
           query: {
-            pagination: { limit: 1, offset: 0 },
+            pagination: { limit: QUERY_MAX_PAGINATION, offset: 0 },
             sort: { field: "createdAt", direction: "asc" },
           },
           filters: { purpose },

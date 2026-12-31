@@ -1,5 +1,6 @@
+import { FormDateSchema } from "~/context/form/_date.form";
 import { type Api, ApiSchema } from "@usenullish/nullish-schema/server";
-import { isNullish, type Result } from "@usenullish/nullish-common";
+import { type Result } from "@usenullish/nullish-common";
 import * as z from "zod";
 import { JournalService } from "~/lib/services/journal.services";
 import type { FormAction } from "~/context/form/form";
@@ -54,7 +55,7 @@ const submitJournal = async ({
 
 const FormCreateJournalEntrySchema = z.strictObject({
   entry: ApiSchema.Journal.CreateJournalEntryRequestSchema.shape.entry.extend({
-    validOn: z.coerce.date(),
+    validOn: FormDateSchema,
   }),
   postings: z
     .array(
@@ -80,16 +81,7 @@ const build = ({
     },
     postings: readJournalPostingsFormRows({
       formData,
-      readPosting: ({ formData, row, side }) => {
-        const fields = readJournalPostingFormFields({ formData, row, side });
-
-        return isNullish(fields)
-          ? undefined
-          : {
-              ...fields,
-              vatRateId: readTextFormField({ formData, key: `postings[${row}].${side}.vatRateId` }),
-            };
-      },
+      readPosting: readJournalPostingFormFields,
     }),
   });
 };

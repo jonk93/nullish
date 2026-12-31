@@ -4,7 +4,6 @@ import {
   ACQUISITION_TAX_TYPES,
   IMPORT_TAX_TYPES,
   INPUT_TAX_TYPES,
-  INVOICE_LINE_VAT_TYPES,
   INVOICE_VAT_TYPES,
   VatPaymentMethod,
   VatType,
@@ -37,16 +36,6 @@ const VAT_TYPE_PAYMENT_METHODS: Record<VatType, VatPaymentMethod[]> = {
   [VatType.NON_CONSIDERATION]: [VatPaymentMethod.NET_RATE, VatPaymentMethod.EFFECTIVE],
 };
 
-const isVatRateValidOn = ({ rate, date }: { rate: VatRate; date: string }): boolean => {
-  const day = new Date(date).getTime();
-
-  return (
-    !Number.isNaN(day) &&
-    rate.startOn.getTime() <= day &&
-    (isNullish(rate.endOn) || day <= rate.endOn.getTime())
-  );
-};
-
 // The side of a journal line the VAT rate is suggested on when the user selects it. The purchase
 // codes (input tax, acquisition tax, import tax) usually go with an expense or an asset, which is
 // debited. The others (sales tax, net rate, non-taxable turnover, non-consideration) usually go with
@@ -60,66 +49,48 @@ export const defaultVatSide = ({ rate }: { rate: Option<VatRate> }): JournalPost
 // A VAT rate can be picked on a date when it is valid on that date and its type is allowed with the
 // payment method of the fiscal year of the date. Without VAT methods for that year there is nothing to
 // compare with, so the rate is offered and the server tells what is missing.
+interface RateOnDate {
+  rate: Pick<VatRate, "startOn" | "endOn" | "type">;
+  date: string | Date;
+  vatMethods: Pick<VatMethod, "periodId" | "paymentMethod">[];
+  periods: Pick<Period, "id" | "startOn" | "endOn">[];
+}
+
 export const isVatRateUsableOn = ({
   rate,
   date,
   vatMethods,
   periods,
-}: {
-  rate: VatRate;
-  date: string;
-  vatMethods: VatMethod[];
-  periods: Period[];
-}): boolean => {
-  if (!isVatRateValidOn({ rate, date })) {
+  allowedTypes,
+}: RateOnDate & { allowedTypes?: Record<VatPaymentMethod, VatType[]> }): boolean => {
+  const day = new Date(date).getTime();
+  if (
+    Number.isNaN(day) ||
+    day < rate.startOn.getTime() ||
+    (nonNullish(rate.endOn) && day > rate.endOn.getTime())
+  ) {
     return false;
   }
 
-  const method = findVatMethodOn({ date, vatMethods, periods });
+  const period = periods.find(
+    ({ startOn, endOn }) => startOn.getTime() <= day && day <= endOn.getTime(),
+  );
+  const method = vatMethods.find(({ periodId }) => periodId === period?.id);
 
-  return isNullish(method) || VAT_TYPE_PAYMENT_METHODS[rate.type].includes(method.paymentMethod);
-};
-
-export const isInvoiceVatRateUsableOn = ({
-  rate,
-  date,
-  vatMethods,
-  periods,
-}: {
-  rate: VatRate;
-  date: string;
-  vatMethods: VatMethod[];
-  periods: Period[];
-}): boolean => {
-  if (!isVatRateUsableOn({ rate, date, vatMethods, periods })) {
-    return false;
+  if (isNullish(method)) {
+    return (
+      isNullish(allowedTypes) ||
+      Object.values(allowedTypes).some((types) => types.includes(rate.type))
+    );
   }
 
-  const method = findVatMethodOn({ date, vatMethods, periods });
-
-  return isNullish(method) || INVOICE_VAT_TYPES[method.paymentMethod].includes(rate.type);
+  return nonNullish(allowedTypes)
+    ? allowedTypes[method.paymentMethod].includes(rate.type)
+    : VAT_TYPE_PAYMENT_METHODS[rate.type].includes(method.paymentMethod);
 };
 
-// A line can also name a non-consideration, which the invoice itself cannot
-export const isLineVatRateUsableOn = ({
-  rate,
-  date,
-  vatMethods,
-  periods,
-}: {
-  rate: VatRate;
-  date: string;
-  vatMethods: VatMethod[];
-  periods: Period[];
-}): boolean => {
-  if (!isVatRateUsableOn({ rate, date, vatMethods, periods })) {
-    return false;
-  }
-
-  const method = findVatMethodOn({ date, vatMethods, periods });
-
-  return isNullish(method) || INVOICE_LINE_VAT_TYPES[method.paymentMethod].includes(rate.type);
-};
+export const isInvoiceVatRateUsableOn = (args: RateOnDate) =>
+  isVatRateUsableOn({ ...args, allowedTypes: INVOICE_VAT_TYPES });
 
 export const selectableInvoiceVatRates = ({
   vatRates,
@@ -133,21 +104,3 @@ export const selectableInvoiceVatRates = ({
   periods: Period[];
 }): VatRate[] =>
   vatRates.filter((rate) => rate.id === selectedId || isInvoiceVatRateUsableOn({ rate, ...rest }));
-
-const findVatMethodOn = ({
-  date,
-  vatMethods,
-  periods,
-}: {
-  date: string;
-  vatMethods: VatMethod[];
-  periods: Period[];
-}): Option<VatMethod> => {
-  const day = new Date(date).getTime();
-
-  const period = periods.find(
-    ({ startOn, endOn }) => startOn.getTime() <= day && day <= endOn.getTime(),
-  );
-
-  return vatMethods.find(({ periodId }) => periodId === period?.id);
-};

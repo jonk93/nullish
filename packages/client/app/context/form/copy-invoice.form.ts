@@ -1,14 +1,14 @@
+import { FormDateSchema } from "~/context/form/_date.form";
 import { toLocalDateString } from "@usenullish/nullish-common";
 import { InvoicesService } from "~/lib/services/invoices.services";
 import type { FormAction } from "~/context/form/form";
 import { type Api, ApiSchema } from "@usenullish/nullish-schema/server";
-import * as z from "zod";
 import type { ApiWithInvoiceIdArgs } from "~/lib/api/_invoices";
 
 type CopiedInvoice = Api["Invoices"]["Client"]["CopyInvoiceResponse"];
 
 const FormCopyInvoiceSchema = ApiSchema.InvoicesCopy.CopyInvoiceRequestSchema.extend({
-  issueOn: z.coerce.date(),
+  issueOn: FormDateSchema,
 });
 
 export const buildUseCopyInvoiceAction = ({

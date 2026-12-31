@@ -525,14 +525,16 @@
       "amount": "Amount",
       "invoice_vat_rate": "As the invoice",
       "invoice_account": "Income account of the invoice",
-      "setoff_account": "Account settled"
+      "setoff_credit": "Client credit",
+      "setoff_client": "Client for set-off (optional)"
     },
     "text": {
       "title": "Lines",
       "empty": "No line yet.",
       "delete_title": "Delete the line {name}?",
       "delete_description": "The line is removed from the draft invoice. This action is irreversible.",
-      "setoff_hint": "A set-off settles what you owe the client against the total, after VAT. It lowers what remains to pay, not the turnover nor the VAT."
+      "setoff_hint": "The credit reduces the amount due after VAT. Opening the invoice applies the credit.",
+      "no_credit": "No credit is available for this client in the invoice currency. Assign a client to a liability credit in the journal to make it available."
     },
     "toast": {
       "create_success": "The line is added.",

@@ -19,12 +19,14 @@ export const ClientCombobox = ({
   defaultClientId,
   onClientChange,
   autoFocus,
+  required = true,
 }: {
   id: string;
   name: string;
   defaultClientId?: Client["id"];
   onClientChange?: (clientId: Option<Client["id"]>) => void;
   autoFocus?: boolean;
+  required?: boolean;
 }) => {
   const { i18n } = useI18n();
   const clients = useOptionalClients();
@@ -46,7 +48,8 @@ export const ClientCombobox = ({
         id={id}
         placeholder={i18n.invoices.label.select_client}
         autoFocus={autoFocus}
-        required
+        required={required}
+        showClear={!required}
       />
 
       <ComboboxContent>

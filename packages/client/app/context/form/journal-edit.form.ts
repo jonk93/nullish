@@ -1,3 +1,4 @@
+import { FormDateSchema } from "~/context/form/_date.form";
 import { isNullish } from "@usenullish/nullish-common";
 import { ApiSchema } from "@usenullish/nullish-schema/server";
 import * as z from "zod";
@@ -22,7 +23,7 @@ const FORM_AMOUNTS = {
 
 const FormJournalEditSchema = z.strictObject({
   entry: ApiSchema.Journal.UpdateJournalEntryRequestSchema.shape.entry.extend({
-    validOn: z.coerce.date(),
+    validOn: FormDateSchema,
     version: z.coerce.number(),
   }),
   postings: z
@@ -71,16 +72,11 @@ const readPosting = ({
   row: number;
   side: JournalPostingSide;
 }) => {
-  const fields = readJournalPostingFormFields({ formData, row, side });
+  const posting = readJournalPostingFormFields({ formData, row, side });
 
-  if (isNullish(fields)) {
+  if (isNullish(posting)) {
     return undefined;
   }
-
-  const posting = {
-    ...fields,
-    vatRateId: readTextFormField({ formData, key: `postings[${row}].${side}.vatRateId` }),
-  };
 
   const id = readTextFormField({ formData, key: `postings[${row}].${side}.id` });
 

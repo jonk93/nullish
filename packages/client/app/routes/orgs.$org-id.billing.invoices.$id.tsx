@@ -1,11 +1,7 @@
 import type { Route } from "./+types/orgs.$org-id.billing.invoices.$id";
 import { isNullish } from "@usenullish/nullish-common";
 import { Navigate, Outlet } from "react-router";
-import {
-  InvoiceClientBillingSettingsContext,
-  NonNullishInvoiceAmountsContext,
-  NonNullishInvoiceContext,
-} from "~/context/contexts/invoice.context";
+import { InvoiceSummaryContext } from "~/context/contexts/invoice.context";
 import { InvoiceSummariesServer } from "~/context/server/invoice-summaries.server";
 import { useOrganization } from "~/context/contexts/organization.context";
 
@@ -23,13 +19,9 @@ const InvoicePage = ({ loaderData }: Route.ComponentProps) => {
   }
 
   return (
-    <NonNullishInvoiceContext.Provider value={invoiceSummary.invoice}>
-      <InvoiceClientBillingSettingsContext.Provider value={invoiceSummary.clientBillingSettings}>
-        <NonNullishInvoiceAmountsContext.Provider value={invoiceSummary.amounts}>
-          <Outlet />
-        </NonNullishInvoiceAmountsContext.Provider>
-      </InvoiceClientBillingSettingsContext.Provider>
-    </NonNullishInvoiceContext.Provider>
+    <InvoiceSummaryContext.Provider value={invoiceSummary}>
+      <Outlet />
+    </InvoiceSummaryContext.Provider>
   );
 };
 

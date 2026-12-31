@@ -1,3 +1,4 @@
+import { FormDateSchema } from "~/context/form/_date.form";
 import type { FormAction } from "~/context/form/form";
 import type { ApiStreamArgs } from "~/lib/api/_api.browser";
 import { type Api, ApiSchema } from "@usenullish/nullish-schema/server";
@@ -30,7 +31,7 @@ export const buildUsePayInvoiceAction = ({
 const FormPayInvoiceArgsSchema = ApiSchema.InvoicesPay.PayInvoiceRequestSchema.extend({
   amount: z.coerce.bigint(),
   exchangeRate: z.coerce.number(),
-  validOn: emptyStringToNull(z.coerce.date().nullable()),
+  validOn: emptyStringToNull(FormDateSchema.nullable()),
   bankRelationId: emptyStringToNull(
     ApiSchema.InvoicesPay.PayInvoiceRequestSchema.shape.bankRelationId,
   ),

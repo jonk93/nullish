@@ -63,6 +63,7 @@ const submitLine = async ({
     unitPrice: getFormBigInt("unitPrice"),
     vatRateId: getFormId("vatRateId"),
     accountId: getFormId("accountId"),
+    setOffPostingId: getFormId("setOffPostingId"),
   });
 
   return await LinesService.create().submit({ line, invoiceId, streamId });

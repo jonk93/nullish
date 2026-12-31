@@ -525,14 +525,16 @@
       "amount": "Montant",
       "invoice_vat_rate": "Comme la facture",
       "invoice_account": "Compte de produits de la facture",
-      "setoff_account": "Compte compensé"
+      "setoff_credit": "Avoir du client",
+      "setoff_client": "Client pour la compensation (facultatif)"
     },
     "text": {
       "title": "Lignes",
       "empty": "Aucune ligne pour l'instant.",
       "delete_title": "Supprimer la ligne {name} ?",
       "delete_description": "La ligne est retirée du brouillon de facture. Cette action est irréversible.",
-      "setoff_hint": "Une compensation règle ce que tu dois au client avec le total, après TVA. Elle réduit le montant à payer, pas le chiffre d’affaires ni la TVA."
+      "setoff_hint": "L’avoir réduit le montant dû après TVA. Il est déduit à l’ouverture de la facture.",
+      "no_credit": "Aucun avoir disponible pour ce client dans la devise de la facture. Dans le journal, attribue ce client à une écriture au crédit d’un compte de dettes."
     },
     "toast": {
       "create_success": "La ligne est ajoutée.",

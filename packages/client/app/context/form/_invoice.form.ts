@@ -1,10 +1,11 @@
+import { FormDateSchema } from "~/context/form/_date.form";
 import { emptyStringToNull } from "@usenullish/nullish-common";
 import { ApiSchema } from "@usenullish/nullish-schema/server";
 import * as z from "zod";
 
 export const InvoiceFormFieldsSchema = z.strictObject({
-  issueOn: z.coerce.date(),
-  dueOn: emptyStringToNull(z.coerce.date().nullable()),
+  issueOn: FormDateSchema,
+  dueOn: emptyStringToNull(FormDateSchema.nullable()),
   exchangeRate: z.coerce.number(),
   vatRateId: emptyStringToNull(z.uuid().nullable()),
   incomeAccountId: emptyStringToNull(ApiSchema.Invoices.InvoiceSchema.shape.incomeAccountId),

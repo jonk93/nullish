@@ -13,6 +13,7 @@ import { InvoiceLifecycleAction } from "~/components/billing/invoices/lifecycle/
 import { buildUseOpenInvoiceAction } from "~/context/form/open-invoice.form";
 import { buildUseVoidInvoiceAction } from "~/context/form/void-invoice.form";
 import { buildUseUncollectibleInvoiceAction } from "~/context/form/uncollectible-invoice.form";
+import { useInvoiceAmounts } from "~/context/contexts/invoice.context";
 import { useOrganization } from "~/context/contexts/organization.context";
 import { useCanWrite } from "~/context/hooks/memberships.hooks";
 import { useOptionalClients } from "~/context/contexts/clients.context";
@@ -36,8 +37,13 @@ export const InvoiceDetails = ({ invoice }: { invoice: Api["Invoices"]["Client"]
   const [confirmVoid, setConfirmVoid] = useState(false);
   const [confirmWriteOff, setConfirmWriteOff] = useState(false);
 
+  const { balance } = useInvoiceAmounts();
   const draft = invoice.status === InvoiceStatus.DRAFT;
   const open = invoice.status === InvoiceStatus.OPEN;
+  const canVoid =
+    balance.paid === 0n && (open || (invoice.status === InvoiceStatus.PAID && balance.setOff > 0n));
+
+  const closed = !draft && !open && !canVoid;
 
   const invoicePath = (path: "" | `/${string}`) =>
     BillingPath.create({ organizationId: organization.id }).to({
@@ -114,25 +120,35 @@ export const InvoiceDetails = ({ invoice }: { invoice: Api["Invoices"]["Client"]
             </WriteGuard>
           )}
 
-          {open && (
+          {(open || canVoid) && (
             <WriteGuard>
-              <Button nativeButton={false} render={<Link to={invoicePath("/pay")} />}>
-                {i18n.invoices.action.pay}
-              </Button>
+              {open ? (
+                <Button nativeButton={false} render={<Link to={invoicePath("/pay")} />}>
+                  {i18n.invoices.action.pay}
+                </Button>
+              ) : (
+                <Button variant="outline" onClick={() => setConfirmVoid(true)}>
+                  {i18n.invoices.action.void}
+                </Button>
+              )}
 
               <MoreActions testId={testIds.invoices.actions}>
-                <DropdownMenuItem onClick={() => setConfirmVoid(true)}>
-                  {i18n.invoices.action.void}
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => setConfirmWriteOff(true)}>
-                  {i18n.invoices.action.write_off}
-                </DropdownMenuItem>
+                {open && canVoid && (
+                  <DropdownMenuItem onClick={() => setConfirmVoid(true)}>
+                    {i18n.invoices.action.void}
+                  </DropdownMenuItem>
+                )}
+                {open && (
+                  <DropdownMenuItem onClick={() => setConfirmWriteOff(true)}>
+                    {i18n.invoices.action.write_off}
+                  </DropdownMenuItem>
+                )}
                 {copyAndPdfItems}
               </MoreActions>
             </WriteGuard>
           )}
 
-          {!draft && !open && (
+          {closed && (
             <WriteGuard>
               <Button
                 variant="outline"
@@ -144,7 +160,7 @@ export const InvoiceDetails = ({ invoice }: { invoice: Api["Invoices"]["Client"]
             </WriteGuard>
           )}
 
-          {(!canWrite || (!draft && !open)) && (
+          {(!canWrite || closed) && (
             <Button
               variant="outline"
               nativeButton={false}
@@ -170,30 +186,30 @@ export const InvoiceDetails = ({ invoice }: { invoice: Api["Invoices"]["Client"]
           />
         )}
 
-        {open && (
-          <>
-            <InvoiceLifecycleAction
-              label={i18n.invoices.action.void}
-              title={i18n.invoices.text.void_title}
-              description={i18n.invoices.text.void_description}
-              action={buildUseVoidInvoiceAction({ invoiceId: invoice.id })}
-              successMsg={i18n.invoices.toast.void_success}
-              errorMsg={i18n.invoices.toast.void_error}
-              open={confirmVoid}
-              onOpenChange={setConfirmVoid}
-            />
+        {canVoid && (
+          <InvoiceLifecycleAction
+            label={i18n.invoices.action.void}
+            title={i18n.invoices.text.void_title}
+            description={i18n.invoices.text.void_description}
+            action={buildUseVoidInvoiceAction({ invoiceId: invoice.id })}
+            successMsg={i18n.invoices.toast.void_success}
+            errorMsg={i18n.invoices.toast.void_error}
+            open={confirmVoid}
+            onOpenChange={setConfirmVoid}
+          />
+        )}
 
-            <InvoiceLifecycleAction
-              label={i18n.invoices.action.write_off}
-              title={i18n.invoices.text.write_off_title}
-              description={i18n.invoices.text.write_off_description}
-              action={buildUseUncollectibleInvoiceAction({ invoiceId: invoice.id })}
-              successMsg={i18n.invoices.toast.write_off_success}
-              errorMsg={i18n.invoices.toast.write_off_error}
-              open={confirmWriteOff}
-              onOpenChange={setConfirmWriteOff}
-            />
-          </>
+        {open && (
+          <InvoiceLifecycleAction
+            label={i18n.invoices.action.write_off}
+            title={i18n.invoices.text.write_off_title}
+            description={i18n.invoices.text.write_off_description}
+            action={buildUseUncollectibleInvoiceAction({ invoiceId: invoice.id })}
+            successMsg={i18n.invoices.toast.write_off_success}
+            errorMsg={i18n.invoices.toast.write_off_error}
+            open={confirmWriteOff}
+            onOpenChange={setConfirmWriteOff}
+          />
         )}
 
         <CopyInvoice invoice={invoice} open={copyOpen} onOpenChange={setCopyOpen} />

@@ -1,8 +1,7 @@
 import type { Route } from "./+types/orgs.$org-id.billing.invoices.$id.new";
+import { SystemAccountsServer } from "~/context/server/accounts-system.server";
 import { loadVatAndPeriod } from "~/context/loaders/vat-period.loader.server";
 import { NewLine } from "~/components/billing/invoices/new/new-line";
-import { useInvoice } from "~/context/contexts/invoice.context";
-import { useOrganization } from "~/context/contexts/organization.context";
 import type { RouteHandle } from "~/kit/router/route-handle";
 import { BillingPath } from "~/navigation";
 
@@ -15,16 +14,18 @@ export const handle: RouteHandle = {
   },
 };
 
-export const loader = async (args: Route.LoaderArgs) => await loadVatAndPeriod(args);
+export const loader = async (args: Route.LoaderArgs) => {
+  const [vat, accounts] = await Promise.all([
+    loadVatAndPeriod(args),
+    SystemAccountsServer.create().listSystemAccountsByPurpose({ args }),
+  ]);
+  return { ...vat, accounts };
+};
 
 const NewLinesPage = ({ loaderData }: Route.ComponentProps) => {
-  const { id: organizationId } = useOrganization();
-  const invoice = useInvoice();
-
   return (
     <NewLine
-      organizationId={organizationId}
-      invoice={invoice}
+      systemAccounts={loaderData.accounts?.data ?? []}
       vatRates={loaderData.rates?.data ?? []}
       vatMethods={loaderData.methods?.data ?? []}
       periods={loaderData.periods?.data ?? []}

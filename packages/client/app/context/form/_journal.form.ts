@@ -34,6 +34,8 @@ export const readJournalPostingFormFields = ({
 
   return {
     accountId,
+    clientId: readTextFormField({ formData, key: `postings[${row}].${side}.clientId` }),
+    vatRateId: readTextFormField({ formData, key: `postings[${row}].${side}.vatRateId` }),
     description: readTextFormField({ formData, key: `postings[${row}].description` }),
     debit: side === "debit" ? amount : 0n,
     credit: side === "credit" ? amount : 0n,

@@ -491,7 +491,8 @@ const I18nLinesSchema = z.strictObject({
     amount: z.string(),
     invoice_vat_rate: z.string(),
     invoice_account: z.string(),
-    setoff_account: z.string(),
+    setoff_credit: z.string(),
+    setoff_client: z.string(),
   }),
   text: z.strictObject({
     title: z.string(),
@@ -499,6 +500,7 @@ const I18nLinesSchema = z.strictObject({
     delete_title: z.string(),
     delete_description: z.string(),
     setoff_hint: z.string(),
+    no_credit: z.string(),
   }),
   toast: z.strictObject({
     create_success: z.string(),
