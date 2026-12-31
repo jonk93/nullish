@@ -269,10 +269,29 @@ Les modèles intégrés, un bon point de départ, se trouvent dans `packages/tem
 
 ## Exploitation
 
-- **Mises à jour** : change la version des deux images dans `docker-compose.yml`, puis `docker compose pull && docker compose up -d`. Les migrations tournent au démarrage.
+- **Mises à jour** : utilise la même version pour les deux images et teste la mise à jour comme indiqué ci-dessous avant de lancer `docker compose up -d`. Le serveur applique les migrations en attente au démarrage.
 - **Backups** : sauvegarde la base de données, p. ex. avec `pg_dump`.
 - **Santé** : `GET /api/health` renvoie `{"status":"ok"}`.
 - **Logs** : `docker compose logs -f server`.
+
+### Vérifier la mise à jour avant de démarrer le serveur
+
+Sauvegarde la base de données et les fichiers. Fais d'abord un essai sur une copie restaurée dans un environnement isolé. Configure Compose pour utiliser cette copie et la nouvelle image du serveur construite à partir de ce fork. Une fois PostgreSQL en marche, vérifie la mise à jour sans démarrer le serveur ni écrire dans la base.
+
+```sh
+docker compose run --rm --no-deps server ./cli upgrade
+```
+
+La CLI vérifie le nom et l'empreinte SQL de chaque migration appliquée. Après une fusion, une migration en attente peut avoir une date antérieure. Vérifie la liste. En cas d'échec du contrôle, arrête-toi et cherche la cause. Ne renomme jamais de migration et ne modifie pas `system.migrations` pour faire disparaître un avertissement.
+
+Arrête tous les processus qui écrivent dans la base, applique les migrations en attente une seule fois et relance le contrôle.
+
+```sh
+docker compose run --rm --no-deps server ./cli upgrade --apply
+docker compose run --rm --no-deps server ./cli upgrade
+```
+
+Il ne doit plus rester de migration en attente. Compare la balance des comptes, les factures ouvertes et les décomptes TVA avec l'original. Avant de répéter l'opération en production, arrête tous les processus d'écriture et fais une nouvelle sauvegarde. Si tu dois revenir en arrière après une migration réussie, restaure la sauvegarde correspondante avant de redémarrer l'ancienne version.
 
 ### Ligne de commande
 

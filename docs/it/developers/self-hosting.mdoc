@@ -268,10 +268,29 @@ I modelli integrati, un buon punto di partenza, sono in `packages/templates/emai
 
 ## Manutenzione
 
-- **Aggiornamenti**: cambia la versione di entrambe le immagini in `docker-compose.yml`, poi `docker compose pull && docker compose up -d`. Le migrazioni partono all'avvio.
+- **Aggiornamenti**: usa la stessa versione per entrambe le immagini e prova l'aggiornamento come indicato qui sotto prima di eseguire `docker compose up -d`. All'avvio il server applica le migrazioni in sospeso.
 - **Backup**: fai il backup del database, per esempio con `pg_dump`.
 - **Stato**: `GET /api/health` restituisce `{"status":"ok"}`.
 - **Log**: `docker compose logs -f server`.
+
+### Verificare l'aggiornamento prima di avviare il server
+
+Fai un backup del database e dei file. Prova prima l'aggiornamento su una copia ripristinata in un ambiente isolato. Configura Compose per usare questa copia e la nuova immagine del server creata da questo fork. Con PostgreSQL in esecuzione, verifica l'aggiornamento senza avviare il server né scrivere nel database.
+
+```sh
+docker compose run --rm --no-deps server ./cli upgrade
+```
+
+La CLI verifica i nomi e le impronte dei file SQL delle migrazioni già applicate. Dopo un merge, una migrazione in sospeso può avere una data precedente. Controlla l'elenco. Se la verifica fallisce, fermati e cerca la causa. Non rinominare le migrazioni e non modificare `system.migrations` per eliminare un avviso.
+
+Ferma tutti i processi che scrivono nel database, applica una sola volta le migrazioni in sospeso e ripeti la verifica.
+
+```sh
+docker compose run --rm --no-deps server ./cli upgrade --apply
+docker compose run --rm --no-deps server ./cli upgrade
+```
+
+Non dovrebbero più esserci migrazioni in sospeso. Confronta il bilancio di verifica, le fatture aperte e i rendiconti IVA con l'originale. Prima di ripetere l'operazione in produzione, ferma tutti i processi di scrittura e fai un nuovo backup. Se devi tornare indietro dopo una migrazione riuscita, ripristina il backup corrispondente prima di riavviare la versione precedente.
 
 ### Riga di comando
 
