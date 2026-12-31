@@ -3,6 +3,7 @@ import { loadDbMiddleware } from "./middlewares/db";
 import { defineHealth, healthRoute } from "./resources/_health";
 import { defineSettings, settingsRoute } from "./resources/_settings";
 import { loadAuthMiddleware } from "./middlewares/auth";
+import { authBodyLimitMiddleware } from "./middlewares/auth-body-limit";
 import { defineAuth } from "./resources/_auth";
 import { loadCallerMiddleware } from "./middlewares/caller";
 import { initResources } from "./resources";
@@ -17,7 +18,12 @@ import { initWebhooks } from "./webhooks";
 import { llmUsageLimitMiddleware } from "./middlewares/llm-usage";
 import { assertLlmEnabledMiddleware } from "./middlewares/llm-enabled";
 import { assertLlmSubscriptionMiddleware } from "./middlewares/llm-subscription";
-import { RATE_LIMITS, userRateLimitMiddleware } from "./middlewares/rate-limit";
+import { mcpBodyLimitMiddleware } from "./middlewares/mcp-body-limit";
+import {
+  mcpRateLimitMiddleware,
+  RATE_LIMITS,
+  userRateLimitMiddleware,
+} from "./middlewares/rate-limit";
 import { noRobotsMiddleware } from "./middlewares/robots";
 
 export const defineApi: DefineApi = ({ db, jobs, storage, mail, payments, events }) => {
@@ -44,6 +50,10 @@ export const defineApi: DefineApi = ({ db, jobs, storage, mail, payments, events
     assertLlmSubscriptionMiddleware,
     llmUsageLimitMiddleware,
   );
+
+  app.on("POST", "/mcp", mcpBodyLimitMiddleware, mcpRateLimitMiddleware());
+
+  app.on("POST", "/auth/*", authBodyLimitMiddleware);
 
   app.on(["POST", "GET"], "/auth/*", defineAuth);
 

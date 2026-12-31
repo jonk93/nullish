@@ -4,11 +4,44 @@ on:
   pull_request:
     paths:
       - "packages/db/migrations/**"
+      - "packages/db/src/upgrade.ts"
+      - "packages/db/tests/upgrades/**"
+      - "packages/cli/src/commands/upgrade.ts"
       - "e2e/upgrade/**"
       - ".github/workflows/tests-e2e-upgrade.yml"
   workflow_dispatch:
 
 jobs:
+  fork-upgrade:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: username
+          POSTGRES_PASSWORD: password
+          POSTGRES_DB: nullish_upgrade
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U username -d nullish_upgrade"
+          --health-interval 5s
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: ./.github/actions/prepare
+      - name: Upgrade the fork with earlier upstream migrations pending
+        env:
+          NULLISH_DB_HOST: 127.0.0.1
+          NULLISH_DB_PORT: "5432"
+          NULLISH_DB_NAME: nullish_upgrade
+          NULLISH_DB_USERNAME: username
+          NULLISH_DB_PASSWORD: password
+        run: bun run packages/db/tests/upgrades/fork.ts
+
   e2e-upgrade:
     runs-on: ubuntu-latest
 
@@ -39,7 +72,10 @@ jobs:
           fetch-depth: 0
 
       - name: Switch to the previous release
-        run: git checkout "$(git tag --list 'v*' --sort=-v:refname | head -n 1)"
+        run: |
+          release=$(git tag --list 'v*' --sort=-v:refname | head -n 1)
+          # Forks may have the upstream history without its tags. Fall back to v0.4.4.
+          git checkout "${release:-d40d52fb378a48595c599d4be5a0c70f58b42be0}"
 
       - name: Prepare the previous release
         uses: ./.github/actions/prepare-e2e

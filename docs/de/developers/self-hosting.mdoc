@@ -268,10 +268,29 @@ Die eingebauten Vorlagen, ein guter Startpunkt, liegen in `packages/templates/em
 
 ## Betrieb
 
-- **Updates**: Pass die Version beider Images in der `docker-compose.yml` an, dann `docker compose pull && docker compose up -d`. Migrationen laufen beim Start automatisch.
+- **Updates**: Verwende für beide Images dieselbe Version und teste das Update wie unten beschrieben, bevor du `docker compose up -d` ausführst. Der Server führt ausstehende Migrationen beim Start aus.
 - **Backups**: Sichere die Datenbank, z. B. mit `pg_dump`.
 - **Health**: `GET /api/health` liefert `{"status":"ok"}`.
 - **Logs**: `docker compose logs -f server`.
+
+### Update vor dem Serverstart prüfen
+
+Sichere die Datenbank und die Dateiablage. Teste das Update zuerst mit einer separat wiederhergestellten Kopie. Verbinde Compose mit dieser Kopie und verwende das neue Server-Image aus diesem Fork. Wenn PostgreSQL läuft, kannst du das Update prüfen, ohne den Server zu starten oder in die Datenbank zu schreiben.
+
+```sh
+docker compose run --rm --no-deps server ./cli upgrade
+```
+
+Die CLI prüft die Namen und SQL-Prüfsummen der ausgeführten Migrationen. Nach einem Merge kann eine ausstehende Migration einen älteren Zeitstempel haben. Prüfe die Liste. Wenn die Prüfung fehlschlägt, kläre die Ursache ab. Benenne keine Migrationen um und ändere keine Einträge in `system.migrations`, um eine Warnung zu umgehen.
+
+Stoppe alle schreibenden Prozesse, führe die ausstehenden Migrationen einmal aus und prüfe den Stand erneut.
+
+```sh
+docker compose run --rm --no-deps server ./cli upgrade --apply
+docker compose run --rm --no-deps server ./cli upgrade
+```
+
+Jetzt sollten keine Migrationen mehr ausstehen. Vergleiche die Saldenliste, die offenen Rechnungen und die MWST-Abrechnungen mit dem Original. Stoppe vor dem Update in Produktion alle schreibenden Prozesse und erstelle ein frisches Backup. Falls du nach erfolgreicher Migration zurückwechseln musst, stelle vor dem Start der alten Version das passende Backup wieder her.
 
 ### Kommandozeile
 

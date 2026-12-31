@@ -2,6 +2,8 @@ import { afterAll, beforeAll, describe, expect, mock, spyOn, test } from "bun:te
 import { OpenAPIHono } from "@hono/zod-openapi";
 import { type DbInstance, openDb } from "@usenullish/nullish-db";
 import { createAuth } from "@usenullish/nullish-auth/server";
+import { ApiKeyAction, ApiKeyResource } from "@usenullish/nullish-schema/auth";
+import { eq } from "drizzle-orm";
 import {
   ApiSchema,
   CommonSchema,
@@ -26,10 +28,76 @@ import { loadAuthMiddleware } from "../../../src/api/middlewares/auth";
 import { loadCallerMiddleware } from "../../../src/api/middlewares/caller";
 import { loadWorkersMiddleware } from "../../../src/api/middlewares/workers";
 import { InvitationsCreateHandlers } from "../../../src/api/resources/_organizations+invitations+create";
-import { createOrganization, resetDb } from "../../../../engine/tests/_test-utils";
+import { DAILY_RATE_LIMITS } from "../../../src/api/middlewares/rate-limit";
+import { createOrganization, resetDb, TEST_USER_ID } from "../../../../engine/tests/_test-utils";
 import { envAuthSecret, envAppUrl, envAuthUrl } from "@usenullish/nullish-env";
 
 const memberships = DbSchema.Core.Memberships.MembershipsSchema;
+const invitations = DbSchema.Core.Invitations.InvitationsSchema;
+
+describe("create invitation limit", () => {
+  const createApp = () => {
+    const app = new OpenAPIHono<ApiEnv>();
+
+    app.use("*", async (context, next) => {
+      context.set("caller", {
+        type: "user",
+        userId: TEST_USER_ID,
+      } as ApiEnv["Variables"]["caller"]);
+      await next();
+    });
+
+    const resource = InvitationsCreateHandlers.create({ app });
+    resource.useCustomMiddleware();
+    resource.register();
+
+    app.get("/organizations/:parentId/invitations", (context) => context.text("listed"));
+
+    return app;
+  };
+
+  const inviteTimes = async ({
+    app,
+    times,
+  }: {
+    app: ReturnType<typeof createApp>;
+    times: number;
+  }): Promise<number[]> => {
+    const statuses: number[] = [];
+
+    for (const _ of Array.from({ length: times })) {
+      const { status } = await app.request(`/organizations/${crypto.randomUUID()}/invitations`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: "not-an-email", role: MembershipRole.ACCOUNTANT }),
+      });
+      statuses.push(status);
+    }
+
+    return statuses;
+  };
+
+  test("answers 429 above the daily limit, whatever the organization", async () => {
+    const statuses = await inviteTimes({
+      app: createApp(),
+      times: DAILY_RATE_LIMITS.invitationsCreate + 1,
+    });
+
+    expect(statuses).toEqual([
+      ...Array.from({ length: DAILY_RATE_LIMITS.invitationsCreate }, () => 400),
+      429,
+    ]);
+  });
+
+  test("does not limit listing the invitations", async () => {
+    const app = createApp();
+    await inviteTimes({ app, times: DAILY_RATE_LIMITS.invitationsCreate + 1 });
+
+    const response = await app.request(`/organizations/${crypto.randomUUID()}/invitations`);
+
+    expect(response.status).toBe(200);
+  });
+});
 
 describe("create invitation", () => {
   let instance: DbInstance;
@@ -55,12 +123,14 @@ describe("create invitation", () => {
 
   const invite = async ({
     cookie,
+    authorization,
     email,
     role = MembershipRole.ACCOUNTANT,
     language,
     mail = null,
   }: {
     cookie?: string;
+    authorization?: string;
     email: string;
     role?: MembershipRole.ADMIN | MembershipRole.ACCOUNTANT | MembershipRole.REVIEWER;
     language?: string;
@@ -89,6 +159,7 @@ describe("create invitation", () => {
       headers: {
         "Content-Type": "application/json",
         ...(nonNullish(cookie) && { Cookie: cookie }),
+        ...(nonNullish(authorization) && { Authorization: authorization }),
       },
       body: JSON.stringify({ email, role, language }),
     });
@@ -138,6 +209,21 @@ describe("create invitation", () => {
     const response = await invite({ email: "anonymous@test.local" });
 
     expect(response.status).toBe(401);
+  });
+
+  test("answers 401 to a key of the admin with the api read and write permissions", async () => {
+    const { key } = await auth.api.createApiKey({
+      body: {
+        userId: admin.id,
+        name: "Invitations",
+        permissions: { [ApiKeyResource.API]: [ApiKeyAction.READ, ApiKeyAction.WRITE] },
+      },
+    });
+
+    const response = await invite({ authorization: `Bearer ${key}`, email: "bykey@test.local" });
+
+    expect(response.status).toBe(401);
+    expect(await db.$count(invitations, eq(invitations.email, "bykey@test.local"))).toBe(0);
   });
 
   test("creates the invitation and returns it with its token to the admin", async () => {

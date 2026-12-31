@@ -13,7 +13,7 @@ import {
   encodeWithCodecs,
 } from "@usenullish/nullish-common";
 import * as z from "zod";
-import { type CellValue, readSheet } from "read-excel-file/node";
+import type { CellValue } from "read-excel-file/node";
 import { parse as parseCsv } from "papaparse";
 import { ForeignAccounting, type ForeignAccountingBalancesFilter } from "../provider";
 import {
@@ -23,6 +23,7 @@ import {
   SystemAccountPurpose,
 } from "@usenullish/nullish-schema/db";
 import { countryCode } from "../_countries";
+import { readExcel } from "../_helpers/excel";
 import { MigrationSchema, type Migration } from "@usenullish/nullish-schema/migration";
 
 @ForeignAccounting
@@ -45,7 +46,7 @@ export class Bexio {
     bytes: Uint8Array;
   }): Promise<Result<Migration["ForeignEncoded"]["Accounts"]>> {
     return await tryCatch(async () => {
-      const [header, ...rows] = await readSheet(Buffer.from(bytes));
+      const [header, ...rows] = await readExcel(bytes);
 
       assertNonNullish(header, "The accounts file is empty.");
 
@@ -239,7 +240,7 @@ export class Bexio {
     bytes: Uint8Array;
   }): Promise<Result<Migration["ForeignEncoded"]["Balances"]>> {
     return await tryCatch(async () => {
-      const [header, ...rows] = await readSheet(Buffer.from(bytes));
+      const [header, ...rows] = await readExcel(bytes);
 
       assertNonNullish(header, "The balances file is empty.");
 
@@ -265,7 +266,7 @@ export class Bexio {
     bytes: Uint8Array;
   }): Promise<Result<Migration["ForeignEncoded"]["Journal"]>> {
     return await tryCatch(async () => {
-      const [header, ...rows] = await readSheet(Buffer.from(bytes));
+      const [header, ...rows] = await readExcel(bytes);
 
       assertNonNullish(header, "The journal file is empty.");
 
@@ -306,26 +307,25 @@ export class Bexio {
         };
       });
 
-      const entries = [...Map.groupBy(journalEntries, ({ key }) => key).values()].reduce<
-        Migration["Foreign"]["JournalEntry"][]
-      >((acc, group) => {
+      const entries = [...Map.groupBy(journalEntries, ({ key }) => key).values()].flatMap<
+        Migration["Foreign"]["JournalEntry"]
+      >((group) => {
         const [first] = group;
 
         if (isNullish(first)) {
-          return acc;
+          return [];
         }
 
         const { reference, validOn } = first;
 
         return [
-          ...acc,
           {
             reference,
             validOn,
             lines: group.map(({ line }) => line),
           },
         ];
-      }, []);
+      });
 
       return encodeWithCodecs({
         schema: MigrationSchema.Foreign.ForeignJournalSchema,
@@ -403,7 +403,7 @@ export class Bexio {
         firstName?: Option<string>;
       }): string => [firstName, name].filter(notEmptyString).join(" ").trim();
 
-      const clients = rows.reduce<Migration["Foreign"]["Client"][]>((acc, row) => {
+      const clients = rows.map<Migration["Foreign"]["Client"]>((row) => {
         const type = clientType(row[4]);
 
         const companyOrLastName = this.#csvCell(row[5]);
@@ -446,24 +446,21 @@ export class Bexio {
           clientContact({ row, startIndex: 57 }),
         ].filter(nonNullish);
 
-        return [
-          ...acc,
-          {
-            type,
-            name,
-            careOf,
-            address,
-            postalCode,
-            city,
-            country,
-            email,
-            phone,
-            website,
-            vatNumber,
-            contacts,
-          },
-        ];
-      }, []);
+        return {
+          type,
+          name,
+          careOf,
+          address,
+          postalCode,
+          city,
+          country,
+          email,
+          phone,
+          website,
+          vatNumber,
+          contacts,
+        };
+      });
 
       const allCompaniesContactNames = new Set(
         clients.flatMap(({ contacts }) =>
@@ -490,7 +487,7 @@ export class Bexio {
     bytes: Uint8Array;
   }): Promise<Result<Migration["ForeignEncoded"]["Invoices"]>> {
     return await tryCatch(async () => {
-      const [header, ...rows] = await readSheet(Buffer.from(bytes));
+      const [header, ...rows] = await readExcel(bytes);
 
       assertNonNullish(header, "The invoices file is empty.");
 

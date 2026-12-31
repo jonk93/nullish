@@ -6,4 +6,5 @@ export * from "./helpers/statements";
 export * from "./helpers/ordered-insert";
 export * from "./schemas/errors";
 export * from "./open";
+export { upgradeDatabase } from "./upgrade";
 export type * from "./types";

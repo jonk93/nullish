@@ -6,7 +6,7 @@ PRE_DIR="./packages/db/bootstrap/pre"
 POST_DIR="./packages/db/bootstrap/post"
 OUT_DIR="./packages/db/migrations"
 
-LAST_KEPT_MIGRATION="20261229204716_trigger_journal_entry_period_open_redate"
+LAST_KEPT_MIGRATION="20261231184210_trigger_invoice_credit_integrity"
 
 SCHEMA_NAME="${1:-schema_init}"
 
