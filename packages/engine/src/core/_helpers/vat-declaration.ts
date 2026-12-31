@@ -9,12 +9,29 @@ import {
   VatRemunerationMethod,
   VatType,
 } from "@usenullish/nullish-schema/db";
-import { eq, and, exists, gt, gte, inArray, lte, not, or, sql, type SQL } from "drizzle-orm";
+import {
+  eq,
+  and,
+  exists,
+  gt,
+  gte,
+  inArray,
+  isNull,
+  isNotNull,
+  lte,
+  not,
+  or,
+  sql,
+  type SQL,
+} from "drizzle-orm";
 import type { PgAsyncSelect } from "drizzle-orm/pg-core";
 import * as z from "zod";
 import { type Records, RecordsSchema } from "@usenullish/nullish-schema/records";
 
-type OrganizationId = Records["Core"]["Organizations"]["Select"]["id"];
+type VatPeriodArgs = { tx: Tx } & Pick<
+  Records["Core"]["VatPeriods"]["Select"],
+  "organizationId" | "startOn" | "endOn"
+>;
 
 const PostingsByVatResultSchema = z.strictObject({
   type: RecordsSchema.Core.VatSchema.SelectVatRatesSchema.shape.type,
@@ -29,118 +46,91 @@ const PostingsByVatResultSchema = z.strictObject({
 
 const PostingsByVatResultsSchema = z.array(PostingsByVatResultSchema);
 
+const postings = DbSchema.Ledger.Journal.PostingsSchema;
+const journal = DbSchema.Ledger.Journal.JournalEntriesSchema;
+const invoiceEntries = DbSchema.Billing.InvoiceJournal.InvoiceJournalEntriesSchema;
+const invoices = DbSchema.Billing.Invoices.InvoicesSchema;
+const accounts = DbSchema.Ledger.Accounts.AccountsSchema;
+const systemAccounts = DbSchema.Ledger.SystemAccounts.SystemAccountsSchema;
+const rates = DbSchema.Core.Vat.VatRatesSchema;
+
+const currencies = DbSchema.Core.Currencies.CurrenciesSchema;
+const settings = DbSchema.Core.Accounting.AccountingSettingsSchema;
+
+const withJournalCurrency = <T extends PgAsyncSelect>(query: T) =>
+  query
+    .innerJoin(journal, eq(postings.journalEntryId, journal.id))
+    .innerJoin(currencies, eq(currencies.code, postings.currency))
+    .innerJoin(settings, eq(settings.organizationId, journal.organizationId))
+    .innerJoin(baseCurrencySql.table, eq(baseCurrencySql.table.code, settings.baseCurrency));
+
 const baseCurrencyDebitSql = baseCurrencySql.sum({
-  amount: DbSchema.Ledger.Journal.PostingsSchema.debit,
-  exchangeRate: DbSchema.Ledger.Journal.PostingsSchema.exchangeRate,
+  amount: postings.debit,
+  exchangeRate: postings.exchangeRate,
 });
 const baseCurrencyCreditSql = baseCurrencySql.sum({
-  amount: DbSchema.Ledger.Journal.PostingsSchema.credit,
-  exchangeRate: DbSchema.Ledger.Journal.PostingsSchema.exchangeRate,
+  amount: postings.credit,
+  exchangeRate: postings.exchangeRate,
 });
 
 // The VAT rate of a posting of an invoice entry: a receivable carries the rate of its share of the invoice
 // (an invoice has one share per VAT rate of its lines), without one it follows the rate of the invoice.
-const invoicePostingVatRateIdSql = sql`COALESCE(${DbSchema.Ledger.Journal.PostingsSchema.vatRateId}, ${DbSchema.Billing.Invoices.InvoicesSchema.vatRateId})`;
+const invoicePostingVatRateIdSql = sql`COALESCE(${postings.vatRateId}, ${invoices.vatRateId})`;
 
-// The debits or the credits of the postings of the invoice entries of some types only
-const invoiceEntriesSumSql = ({
-  amount,
-  types,
-}: {
-  amount: "debit" | "credit";
-  types: [InvoiceJournalEntryType, ...InvoiceJournalEntryType[]];
-}): SQL =>
-  baseCurrencySql.sum({
-    amount: sql`CASE WHEN ${inArray(DbSchema.Billing.InvoiceJournal.InvoiceJournalEntriesSchema.type, types)} THEN ${DbSchema.Ledger.Journal.PostingsSchema[amount]} ELSE 0 END`,
-    exchangeRate: DbSchema.Ledger.Journal.PostingsSchema.exchangeRate,
-  });
-
-interface SelectTotalColumns {
-  debit: SQL;
-  credit: SQL;
-}
-
-const createSelect = ({ tx, totals }: { tx: Tx; totals: SelectTotalColumns }) =>
-  tx
-    .select({
-      type: DbSchema.Core.Vat.VatRatesSchema.type,
-      rate: DbSchema.Core.Vat.VatRatesSchema.rate,
-      netRate: DbSchema.Core.Vat.VatRatesSchema.netRate,
-      declarationBox: DbSchema.Core.Vat.VatRatesSchema.declarationBox,
-      startOn: DbSchema.Core.Vat.VatRatesSchema.startOn,
-      endOn: DbSchema.Core.Vat.VatRatesSchema.endOn,
-      totalDebit: castCurrencyValue(totals.debit).as("total_debit"),
-      totalCredit: castCurrencyValue(totals.credit).as("total_credit"),
-    })
-    .from(DbSchema.Ledger.Journal.PostingsSchema)
-    .$dynamic()
-    .innerJoin(
-      DbSchema.Ledger.Journal.JournalEntriesSchema,
-      eq(
-        DbSchema.Ledger.Journal.PostingsSchema.journalEntryId,
-        DbSchema.Ledger.Journal.JournalEntriesSchema.id,
-      ),
-    )
-    .innerJoin(
-      DbSchema.Core.Currencies.CurrenciesSchema,
-      eq(
-        DbSchema.Core.Currencies.CurrenciesSchema.code,
-        DbSchema.Ledger.Journal.PostingsSchema.currency,
-      ),
-    )
-    .innerJoin(
-      DbSchema.Core.Accounting.AccountingSettingsSchema,
-      eq(
-        DbSchema.Core.Accounting.AccountingSettingsSchema.organizationId,
-        DbSchema.Ledger.Journal.JournalEntriesSchema.organizationId,
-      ),
-    )
-    .innerJoin(
-      baseCurrencySql.table,
-      eq(
-        baseCurrencySql.table.code,
-        DbSchema.Core.Accounting.AccountingSettingsSchema.baseCurrency,
-      ),
-    );
+const createSelect = (tx: Tx) =>
+  withJournalCurrency(
+    tx
+      .select({
+        type: rates.type,
+        rate: rates.rate,
+        netRate: rates.netRate,
+        declarationBox: rates.declarationBox,
+        startOn: rates.startOn,
+        endOn: rates.endOn,
+        totalDebit: castCurrencyValue(baseCurrencyDebitSql).as("total_debit"),
+        totalCredit: castCurrencyValue(baseCurrencyCreditSql).as("total_credit"),
+      })
+      .from(postings)
+      .$dynamic(),
+  );
 
 type PostingsByVatSelect = ReturnType<typeof createSelect>;
+
+const joinPostingRate = (query: PostingsByVatSelect) =>
+  query
+    .innerJoin(accounts, eq(postings.accountId, accounts.id))
+    .innerJoin(rates, eq(postings.vatRateId, rates.id));
 
 const selectPostingsByVat = async ({
   tx,
   organizationId,
   startOn,
   endOn,
-  totals = { debit: baseCurrencyDebitSql, credit: baseCurrencyCreditSql },
   join,
   where,
-}: {
-  tx: Tx;
-  organizationId: OrganizationId;
-  totals?: SelectTotalColumns;
+}: VatPeriodArgs & {
   join: (query: PostingsByVatSelect) => PgAsyncSelect;
   where?: SQL;
-} & Pick<Records["Core"]["VatPeriods"]["Select"], "startOn" | "endOn">): Promise<
-  z.infer<typeof PostingsByVatResultsSchema>
-> => {
-  const query = createSelect({ tx, totals });
+}) => {
+  const query = createSelect(tx);
 
   const result = await join(query)
     .where(
       and(
-        eq(DbSchema.Ledger.Journal.JournalEntriesSchema.organizationId, organizationId),
-        gte(DbSchema.Ledger.Journal.JournalEntriesSchema.validOn, startOn),
-        lte(DbSchema.Ledger.Journal.JournalEntriesSchema.validOn, endOn),
+        eq(journal.organizationId, organizationId),
+        gte(journal.validOn, startOn),
+        lte(journal.validOn, endOn),
         where,
       ),
     )
     .groupBy(
-      DbSchema.Core.Vat.VatRatesSchema.id,
-      DbSchema.Core.Vat.VatRatesSchema.type,
-      DbSchema.Core.Vat.VatRatesSchema.rate,
-      DbSchema.Core.Vat.VatRatesSchema.netRate,
-      DbSchema.Core.Vat.VatRatesSchema.declarationBox,
-      DbSchema.Core.Vat.VatRatesSchema.startOn,
-      DbSchema.Core.Vat.VatRatesSchema.endOn,
+      rates.id,
+      rates.type,
+      rates.rate,
+      rates.netRate,
+      rates.declarationBox,
+      rates.startOn,
+      rates.endOn,
     );
 
   return PostingsByVatResultsSchema.parse(result);
@@ -151,51 +141,23 @@ const selectPostingsByVat = async ({
  * asset account (e.g. software), by VAT rate. The input tax accounts (e.g. 1170 and 1171) are skipped: they
  * are assets too, but contain the VAT of a purchase, which would be counted on top of its price.
  */
-export const getVatDeclarationExpenses = async ({
-  tx,
-  organizationId,
-  startOn,
-  endOn,
-}: {
-  tx: Tx;
-  organizationId: OrganizationId;
-} & Pick<Records["Core"]["VatPeriods"]["Select"], "startOn" | "endOn">): Promise<
-  z.infer<typeof PostingsByVatResultsSchema>
-> =>
-  await selectPostingsByVat({
-    tx,
-    organizationId,
-    startOn,
-    endOn,
-    join: (query) =>
-      query
-        .innerJoin(
-          DbSchema.Ledger.Accounts.AccountsSchema,
-          eq(
-            DbSchema.Ledger.Journal.PostingsSchema.accountId,
-            DbSchema.Ledger.Accounts.AccountsSchema.id,
-          ),
-        )
-        .innerJoin(
-          DbSchema.Core.Vat.VatRatesSchema,
-          eq(DbSchema.Ledger.Journal.PostingsSchema.vatRateId, DbSchema.Core.Vat.VatRatesSchema.id),
-        ),
+export const getVatDeclarationExpenses = (args: VatPeriodArgs) =>
+  selectPostingsByVat({
+    ...args,
+    join: joinPostingRate,
     where: or(
-      eq(DbSchema.Ledger.Accounts.AccountsSchema.type, AccountType.EXPENSE),
+      eq(accounts.type, AccountType.EXPENSE),
       and(
-        eq(DbSchema.Ledger.Accounts.AccountsSchema.type, AccountType.ASSET),
+        eq(accounts.type, AccountType.ASSET),
         not(
           exists(
-            tx
-              .select({ id: DbSchema.Ledger.SystemAccounts.SystemAccountsSchema.id })
-              .from(DbSchema.Ledger.SystemAccounts.SystemAccountsSchema)
+            args.tx
+              .select({ id: systemAccounts.id })
+              .from(systemAccounts)
               .where(
                 and(
-                  eq(
-                    DbSchema.Ledger.SystemAccounts.SystemAccountsSchema.accountId,
-                    DbSchema.Ledger.Journal.PostingsSchema.accountId,
-                  ),
-                  inArray(DbSchema.Ledger.SystemAccounts.SystemAccountsSchema.purpose, [
+                  eq(systemAccounts.accountId, postings.accountId),
+                  inArray(systemAccounts.purpose, [
                     SystemAccountPurpose.TAX_PRE_MATERIAL,
                     SystemAccountPurpose.TAX_PRE_INVESTMENT,
                   ]),
@@ -213,42 +175,23 @@ export const getVatDeclarationExpenses = async ({
  * generates for input tax and for acquisition tax, and the import tax paid to the customs (booked
  * directly on the input tax account with an import tax rate). The tax is the debits minus the credits.
  */
-export const getVatDeclarationInputTaxes = async ({
-  tx,
-  organizationId,
-  startOn,
-  endOn,
-}: {
-  tx: Tx;
-  organizationId: OrganizationId;
-} & Pick<Records["Core"]["VatPeriods"]["Select"], "startOn" | "endOn">): Promise<
-  z.infer<typeof PostingsByVatResultsSchema>
-> =>
-  await selectPostingsByVat({
-    tx,
-    organizationId,
-    startOn,
-    endOn,
+export const getVatDeclarationInputTaxes = (args: VatPeriodArgs) =>
+  selectPostingsByVat({
+    ...args,
     join: (query) =>
       query
         .innerJoin(
-          DbSchema.Ledger.SystemAccounts.SystemAccountsSchema,
+          systemAccounts,
           and(
-            eq(
-              DbSchema.Ledger.SystemAccounts.SystemAccountsSchema.accountId,
-              DbSchema.Ledger.Journal.PostingsSchema.accountId,
-            ),
-            inArray(DbSchema.Ledger.SystemAccounts.SystemAccountsSchema.purpose, [
+            eq(systemAccounts.accountId, postings.accountId),
+            inArray(systemAccounts.purpose, [
               SystemAccountPurpose.TAX_PRE_MATERIAL,
               SystemAccountPurpose.TAX_PRE_INVESTMENT,
             ]),
           ),
         )
-        .innerJoin(
-          DbSchema.Core.Vat.VatRatesSchema,
-          eq(DbSchema.Ledger.Journal.PostingsSchema.vatRateId, DbSchema.Core.Vat.VatRatesSchema.id),
-        ),
-    where: inArray(DbSchema.Core.Vat.VatRatesSchema.type, [
+        .innerJoin(rates, eq(postings.vatRateId, rates.id)),
+    where: inArray(rates.type, [
       VatType.INPUT_TAX_MATERIALS,
       VatType.INPUT_TAX_INVESTMENTS,
       VatType.IMPORT_TAX_MATERIALS,
@@ -263,39 +206,11 @@ export const getVatDeclarationInputTaxes = async ({
  * and are booked on income accounts. Unlike the turnover, those are not necessarily invoiced (e.g. a donation received),
  * therefore every journal entry of the period is considered, linked to an invoice or not.
  */
-export const getVatDeclarationNonConsiderations = async ({
-  tx,
-  organizationId,
-  startOn,
-  endOn,
-}: {
-  tx: Tx;
-  organizationId: OrganizationId;
-} & Pick<Records["Core"]["VatPeriods"]["Select"], "startOn" | "endOn">): Promise<
-  z.infer<typeof PostingsByVatResultsSchema>
-> =>
-  await selectPostingsByVat({
-    tx,
-    organizationId,
-    startOn,
-    endOn,
-    join: (query) =>
-      query
-        .innerJoin(
-          DbSchema.Ledger.Accounts.AccountsSchema,
-          eq(
-            DbSchema.Ledger.Journal.PostingsSchema.accountId,
-            DbSchema.Ledger.Accounts.AccountsSchema.id,
-          ),
-        )
-        .innerJoin(
-          DbSchema.Core.Vat.VatRatesSchema,
-          eq(DbSchema.Ledger.Journal.PostingsSchema.vatRateId, DbSchema.Core.Vat.VatRatesSchema.id),
-        ),
-    where: and(
-      eq(DbSchema.Ledger.Accounts.AccountsSchema.type, AccountType.INCOME),
-      eq(DbSchema.Core.Vat.VatRatesSchema.type, VatType.NON_CONSIDERATION),
-    ),
+export const getVatDeclarationNonConsiderations = (args: VatPeriodArgs) =>
+  selectPostingsByVat({
+    ...args,
+    join: joinPostingRate,
+    where: and(eq(accounts.type, AccountType.INCOME), eq(rates.type, VatType.NON_CONSIDERATION)),
   });
 
 /**
@@ -310,267 +225,144 @@ export const getVatDeclarationNonConsiderations = async ({
  * A manual sale is counted on the date of its entry with both remuneration methods, it is booked when it
  * is agreed and received.
  */
-export const getVatDeclarationManualIncomes = async ({
-  tx,
-  organizationId,
-  startOn,
-  endOn,
-}: {
-  tx: Tx;
-  organizationId: OrganizationId;
-} & Pick<Records["Core"]["VatPeriods"]["Select"], "startOn" | "endOn">): Promise<
-  z.infer<typeof PostingsByVatResultsSchema>
-> =>
-  await selectPostingsByVat({
-    tx,
-    organizationId,
-    startOn,
-    endOn,
-    join: (query) =>
-      query
-        .innerJoin(
-          DbSchema.Ledger.Accounts.AccountsSchema,
-          eq(
-            DbSchema.Ledger.Journal.PostingsSchema.accountId,
-            DbSchema.Ledger.Accounts.AccountsSchema.id,
-          ),
-        )
-        .innerJoin(
-          DbSchema.Core.Vat.VatRatesSchema,
-          eq(DbSchema.Ledger.Journal.PostingsSchema.vatRateId, DbSchema.Core.Vat.VatRatesSchema.id),
-        ),
+export const getVatDeclarationManualIncomes = (args: VatPeriodArgs) =>
+  selectPostingsByVat({
+    ...args,
+    join: joinPostingRate,
     where: and(
-      eq(DbSchema.Ledger.Accounts.AccountsSchema.type, AccountType.INCOME),
-      inArray(DbSchema.Core.Vat.VatRatesSchema.type, [
+      eq(accounts.type, AccountType.INCOME),
+      inArray(rates.type, [
         VatType.NET_RATE_TAX,
         VatType.SALES_TAX_DUE,
         VatType.NON_TAXABLE_TURNOVER,
       ]),
       not(
         exists(
-          tx
-            .select({ id: DbSchema.Billing.InvoiceJournal.InvoiceJournalEntriesSchema.id })
-            .from(DbSchema.Billing.InvoiceJournal.InvoiceJournalEntriesSchema)
-            .where(
-              eq(
-                DbSchema.Billing.InvoiceJournal.InvoiceJournalEntriesSchema.journalEntryId,
-                DbSchema.Ledger.Journal.JournalEntriesSchema.id,
-              ),
-            ),
+          args.tx
+            .select({ id: invoiceEntries.id })
+            .from(invoiceEntries)
+            .where(eq(invoiceEntries.journalEntryId, journal.id)),
         ),
       ),
     ),
   });
 
-/**
- * Retrieve the BAD DEBTS of the agreed method: the invoices written off as uncollectible in the period,
- * grouped by the VAT rate of their share of the invoice. Their turnover was declared when they were opened, the loss
- * reduces it (Box 235). The write-off credits the receivable with the unpaid gross amount, VAT included,
- * the asset credits are therefore the loss.
- *
- * Not needed with the received method: an unpaid invoice is never declared.
- */
-export const getVatDeclarationBadDebts = async ({
-  tx,
-  organizationId,
-  startOn,
-  endOn,
-}: {
-  tx: Tx;
-  organizationId: OrganizationId;
-} & Pick<Records["Core"]["VatPeriods"]["Select"], "startOn" | "endOn">): Promise<
-  z.infer<typeof PostingsByVatResultsSchema>
-> =>
-  await selectPostingsByVat({
-    tx,
-    organizationId,
-    startOn,
-    endOn,
-    join: (query) =>
-      query
-        .innerJoin(
-          DbSchema.Billing.InvoiceJournal.InvoiceJournalEntriesSchema,
-          and(
-            eq(
-              DbSchema.Billing.InvoiceJournal.InvoiceJournalEntriesSchema.journalEntryId,
-              DbSchema.Ledger.Journal.JournalEntriesSchema.id,
-            ),
-            eq(
-              DbSchema.Billing.InvoiceJournal.InvoiceJournalEntriesSchema.type,
-              InvoiceJournalEntryType.UNCOLLECTIBLE,
-            ),
-          ),
-        )
-        .innerJoin(
-          DbSchema.Ledger.Accounts.AccountsSchema,
-          eq(
-            DbSchema.Ledger.Journal.PostingsSchema.accountId,
-            DbSchema.Ledger.Accounts.AccountsSchema.id,
-          ),
-        )
-        .innerJoin(
-          DbSchema.Billing.Invoices.InvoicesSchema,
-          eq(
-            DbSchema.Billing.InvoiceJournal.InvoiceJournalEntriesSchema.invoiceId,
-            DbSchema.Billing.Invoices.InvoicesSchema.id,
-          ),
-        )
-        .innerJoin(
-          DbSchema.Core.Vat.VatRatesSchema,
-          eq(invoicePostingVatRateIdSql, DbSchema.Core.Vat.VatRatesSchema.id),
-        ),
-    where: eq(DbSchema.Ledger.Accounts.AccountsSchema.type, AccountType.ASSET),
+// A charge can be posted to an asset. Only the debtor in the invoice currency records the
+// receivable. A base-currency rounding posting on that account does not settle the invoice.
+// Imported journals predate the system account mapping and keep their original asset accounts.
+const joinReceivable = (query: PostingsByVatSelect) =>
+  query
+    .innerJoin(invoiceEntries, eq(invoiceEntries.journalEntryId, journal.id))
+    .innerJoin(invoices, eq(invoiceEntries.invoiceId, invoices.id))
+    .innerJoin(accounts, eq(postings.accountId, accounts.id))
+    .leftJoin(systemAccounts, eq(postings.accountId, systemAccounts.accountId))
+    .innerJoin(rates, eq(invoicePostingVatRateIdSql, rates.id));
+
+const isReceivable = and(
+  eq(postings.currency, invoices.currency),
+  or(
+    eq(systemAccounts.purpose, SystemAccountPurpose.DEBTOR),
+    and(eq(journal.migrated, true), eq(accounts.type, AccountType.ASSET)),
+  ),
+);
+
+// Only agreed turnover was declared before collection. Its write-off reduces the taxable
+// base by the unpaid gross amount of each share.
+export const getVatDeclarationBadDebts = (args: VatPeriodArgs) =>
+  selectPostingsByVat({
+    ...args,
+    join: joinReceivable,
+    where: and(isReceivable, eq(invoiceEntries.type, InvoiceJournalEntryType.UNCOLLECTIBLE)),
   });
 
-/**
- * Retrieve INCOMES based on postings linked to invoices, grouped by the VAT rate of their share of the invoice,
- * according to their remuneration method:
- * - AGREED: the receivable of the invoice issue entries ("open" entries), debits = gross amount incl. VAT,
- *   minus its credits in the entries cancelling them ("void" entries). Only the receivable is read, so a VAT
- *   posting inside the entry (e.g. a migrated sale entry) does not count as turnover.
- * - RECEIVED: the credits of the receivable, i.e. what the client settled: on the payment dates ("payment"
- *   entries) and, for the set-offs, when the invoice is issued ("open" entries), minus the set-offs taken
- *   back by the entries cancelling them (debits of the "void" entries).
- *
- * A set-off settles the receivable against a liability account, never an asset, so reading the assets reads
- * the receivable.
- */
-export const getVatDeclarationIncomes = async ({
+const invoiceTurnover = (remunerationMethod: VatRemunerationMethod) => {
+  const { OPEN, PAYMENT, VOID } = InvoiceJournalEntryType;
+  const debit = gt(postings.debit, 0n);
+  const credit = gt(postings.credit, 0n);
+
+  // Agreed turnover follows the gross issue and its reversal. Received turnover follows
+  // payments and set-offs (credited at issue and debited back on a void).
+  return remunerationMethod === VatRemunerationMethod.AGREED
+    ? or(and(eq(invoiceEntries.type, OPEN), debit), and(eq(invoiceEntries.type, VOID), credit))
+    : or(
+        and(inArray(invoiceEntries.type, [OPEN, PAYMENT]), credit),
+        and(eq(invoiceEntries.type, VOID), debit),
+      );
+};
+
+export const getVatDeclarationIncomes = ({
+  remunerationMethod,
+  ...args
+}: VatPeriodArgs & { remunerationMethod: VatRemunerationMethod }) =>
+  selectPostingsByVat({
+    ...args,
+    join: joinReceivable,
+    where: and(isReceivable, invoiceTurnover(remunerationMethod)),
+  });
+
+// Keep each invoice share (or individual manual sale) with its own booked VAT until we
+// check the rounding. A payment can realize VAT carried over from an earlier instalment.
+export const getNetRateBookings = async ({
   tx,
   organizationId,
   startOn,
   endOn,
   remunerationMethod,
-}: {
-  tx: Tx;
-  organizationId: OrganizationId;
-  remunerationMethod: VatRemunerationMethod;
-} & Pick<Records["Core"]["VatPeriods"]["Select"], "startOn" | "endOn">): Promise<
-  z.infer<typeof PostingsByVatResultsSchema>
-> => {
-  // ------------------------------------------------------------------------
-  // 1. AGREED METHOD
-  // ------------------------------------------------------------------------
-  if (remunerationMethod === VatRemunerationMethod.AGREED) {
-    return await selectPostingsByVat({
-      tx,
-      organizationId,
-      startOn,
-      endOn,
-      totals: {
-        debit: invoiceEntriesSumSql({ amount: "debit", types: [InvoiceJournalEntryType.OPEN] }),
-        credit: invoiceEntriesSumSql({ amount: "credit", types: [InvoiceJournalEntryType.VOID] }),
-      },
-      join: (query) =>
-        query
-          .innerJoin(
-            DbSchema.Billing.InvoiceJournal.InvoiceJournalEntriesSchema,
-            and(
-              eq(
-                DbSchema.Billing.InvoiceJournal.InvoiceJournalEntriesSchema.journalEntryId,
-                DbSchema.Ledger.Journal.JournalEntriesSchema.id,
-              ),
-              inArray(DbSchema.Billing.InvoiceJournal.InvoiceJournalEntriesSchema.type, [
-                InvoiceJournalEntryType.OPEN,
-                InvoiceJournalEntryType.VOID,
-              ]),
-            ),
-          )
-          .innerJoin(
-            DbSchema.Ledger.Accounts.AccountsSchema,
-            eq(
-              DbSchema.Ledger.Journal.PostingsSchema.accountId,
-              DbSchema.Ledger.Accounts.AccountsSchema.id,
-            ),
-          )
-          .innerJoin(
-            DbSchema.Billing.Invoices.InvoicesSchema,
-            eq(
-              DbSchema.Billing.InvoiceJournal.InvoiceJournalEntriesSchema.invoiceId,
-              DbSchema.Billing.Invoices.InvoicesSchema.id,
-            ),
-          )
-          .innerJoin(
-            DbSchema.Core.Vat.VatRatesSchema,
-            eq(invoicePostingVatRateIdSql, DbSchema.Core.Vat.VatRatesSchema.id),
-          ),
-      where: eq(DbSchema.Ledger.Accounts.AccountsSchema.type, AccountType.ASSET),
-    });
-  }
-
-  // ------------------------------------------------------------------------
-  // 2. RECEIVED METHOD
-  // ------------------------------------------------------------------------
-
-  return await selectPostingsByVat({
-    tx,
-    organizationId,
-    startOn,
-    endOn,
-    totals: {
-      debit: invoiceEntriesSumSql({ amount: "debit", types: [InvoiceJournalEntryType.VOID] }),
-      credit: invoiceEntriesSumSql({
-        amount: "credit",
-        types: [InvoiceJournalEntryType.PAYMENT, InvoiceJournalEntryType.OPEN],
-      }),
-    },
-    join: (query) =>
-      query
-        .innerJoin(
-          DbSchema.Billing.InvoiceJournal.InvoiceJournalEntriesSchema,
-          and(
-            eq(
-              DbSchema.Billing.InvoiceJournal.InvoiceJournalEntriesSchema.journalEntryId,
-              DbSchema.Ledger.Journal.JournalEntriesSchema.id,
-            ),
-            inArray(DbSchema.Billing.InvoiceJournal.InvoiceJournalEntriesSchema.type, [
-              InvoiceJournalEntryType.PAYMENT,
-              InvoiceJournalEntryType.OPEN,
-              InvoiceJournalEntryType.VOID,
-            ]),
-          ),
-        )
-        .innerJoin(
-          DbSchema.Ledger.Accounts.AccountsSchema,
-          eq(
-            DbSchema.Ledger.Journal.PostingsSchema.accountId,
-            DbSchema.Ledger.Accounts.AccountsSchema.id,
-          ),
-        )
-        .innerJoin(
-          DbSchema.Billing.Invoices.InvoicesSchema,
-          eq(
-            DbSchema.Billing.InvoiceJournal.InvoiceJournalEntriesSchema.invoiceId,
-            DbSchema.Billing.Invoices.InvoicesSchema.id,
-          ),
-        )
-        .innerJoin(
-          DbSchema.Core.Vat.VatRatesSchema,
-          eq(invoicePostingVatRateIdSql, DbSchema.Core.Vat.VatRatesSchema.id),
-        ),
-    where: and(
-      eq(DbSchema.Ledger.Accounts.AccountsSchema.type, AccountType.ASSET),
-      // An invoice issued or cancelled without set-offs settles nothing
-      or(
-        eq(
-          DbSchema.Billing.InvoiceJournal.InvoiceJournalEntriesSchema.type,
-          InvoiceJournalEntryType.PAYMENT,
-        ),
-        and(
-          eq(
-            DbSchema.Billing.InvoiceJournal.InvoiceJournalEntriesSchema.type,
-            InvoiceJournalEntryType.OPEN,
-          ),
-          gt(DbSchema.Ledger.Journal.PostingsSchema.credit, 0n),
-        ),
-        and(
-          eq(
-            DbSchema.Billing.InvoiceJournal.InvoiceJournalEntriesSchema.type,
-            InvoiceJournalEntryType.VOID,
-          ),
-          gt(DbSchema.Ledger.Journal.PostingsSchema.debit, 0n),
-        ),
-      ),
+}: VatPeriodArgs & { remunerationMethod: VatRemunerationMethod }) => {
+  const links = DbSchema.Ledger.PostingManualVatPostings.PostingManualVatPostingsSchema;
+  const agreed = remunerationMethod === VatRemunerationMethod.AGREED;
+  const invoice = isNotNull(invoiceEntries.invoiceId);
+  const sale = and(
+    isReceivable,
+    or(
+      invoiceTurnover(remunerationMethod),
+      agreed ? eq(invoiceEntries.type, InvoiceJournalEntryType.UNCOLLECTIBLE) : undefined,
     ),
-  });
+  );
+  const manual = and(isNull(invoiceEntries.invoiceId), eq(accounts.type, AccountType.INCOME));
+  const tax = and(
+    eq(systemAccounts.purpose, SystemAccountPurpose.VAT_TAX_DUE),
+    or(and(invoice, eq(postings.currency, invoices.currency)), isNotNull(links.postingId)),
+  );
+  const net = sql`(${postings.credit} - ${postings.debit})`;
+  const sum = (amount: SQL) =>
+    castCurrencyValue(baseCurrencySql.sum({ amount, exchangeRate: postings.exchangeRate }));
+
+  return withJournalCurrency(
+    tx
+      .select({
+        startOn: rates.startOn,
+        netRate: rates.netRate,
+        migrated: journal.migrated,
+        invoiceId: invoiceEntries.invoiceId,
+        foreign: sql<boolean>`bool_or(${postings.currency} <> ${baseCurrencySql.table.code})`,
+        taxableBase: sum(
+          sql`CASE WHEN ${sale} THEN ${agreed ? sql`-${net}` : net} WHEN ${manual} THEN ${net} ELSE 0 END`,
+        ),
+        taxAmount: sum(sql`CASE WHEN ${tax} THEN ${net} ELSE 0 END`),
+      })
+      .from(postings)
+      .$dynamic(),
+  )
+    .leftJoin(invoiceEntries, eq(invoiceEntries.journalEntryId, journal.id))
+    .leftJoin(invoices, eq(invoiceEntries.invoiceId, invoices.id))
+    .innerJoin(accounts, eq(postings.accountId, accounts.id))
+    .leftJoin(systemAccounts, eq(postings.accountId, systemAccounts.accountId))
+    .leftJoin(links, eq(links.vatPostingId, postings.id))
+    .innerJoin(rates, eq(invoicePostingVatRateIdSql, rates.id))
+    .where(
+      and(
+        eq(journal.organizationId, organizationId),
+        gte(journal.validOn, startOn),
+        lte(journal.validOn, endOn),
+        eq(rates.type, VatType.NET_RATE_TAX),
+        or(sale, manual, tax),
+      ),
+    )
+    .groupBy(
+      rates.id,
+      journal.id,
+      invoiceEntries.invoiceId,
+      sql`CASE WHEN ${invoice} THEN NULL ELSE COALESCE(${links.postingId},${postings.id}) END`,
+    );
 };

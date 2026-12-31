@@ -34,6 +34,7 @@ import {
   leafAccountId,
   resetDb,
   seedUsers,
+  systemAccountIdByPurpose,
   TEST_MISSING_ID,
   TEST_USER_ID,
 } from "../../_test-utils";
@@ -396,10 +397,16 @@ describe("vat-declaration", () => {
       startOn: "2024-01-01",
     });
 
-    const asset = await leafAccountId(db, orgId, AccountType.ASSET);
+    const asset = await systemAccountIdByPurpose(db, {
+      organizationId: orgId,
+      purpose: SystemAccountPurpose.DEBTOR,
+    });
     const income = await leafAccountId(db, orgId, AccountType.INCOME);
     const expense = await leafAccountId(db, orgId, AccountType.EXPENSE);
-    const siblingAsset = await leafAccountId(db, siblingOrgId, AccountType.ASSET);
+    const siblingAsset = await systemAccountIdByPurpose(db, {
+      organizationId: siblingOrgId,
+      purpose: SystemAccountPurpose.DEBTOR,
+    });
     const siblingIncome = await leafAccountId(db, siblingOrgId, AccountType.INCOME);
 
     const postOpen = async (
@@ -505,7 +512,10 @@ describe("vat-declaration", () => {
       netRate: 6.2,
       startOn: "2024-01-01",
     });
-    const receivedAsset = await leafAccountId(db, receivedOrgId, AccountType.ASSET);
+    const receivedAsset = await systemAccountIdByPurpose(db, {
+      organizationId: receivedOrgId,
+      purpose: SystemAccountPurpose.DEBTOR,
+    });
     const receivedIncome = await leafAccountId(db, receivedOrgId, AccountType.INCOME);
     const receivedInvoiceId = await seedInvoice(receivedOrgId, receivedNetRate);
 
@@ -770,7 +780,10 @@ describe("vat-declaration", () => {
       assertNonNullish(period);
       vatPeriodId = period.id;
 
-      const asset = await leafAccountId(db, effectiveOrgId, AccountType.ASSET);
+      const asset = await systemAccountIdByPurpose(db, {
+        organizationId: effectiveOrgId,
+        purpose: SystemAccountPurpose.DEBTOR,
+      });
       const income = await leafAccountId(db, effectiveOrgId, AccountType.INCOME);
       const liability = await leafAccountId(db, effectiveOrgId, AccountType.LIABILITY);
 

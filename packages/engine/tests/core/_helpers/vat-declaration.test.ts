@@ -8,6 +8,7 @@ import {
   DbSchema,
   EXCHANGE_RATE_ONE,
   InvoiceJournalEntryType,
+  SystemAccountPurpose,
   VatDeclarationBox,
   VatPaymentMethod,
   VatRemunerationMethod,
@@ -32,6 +33,7 @@ import {
   leafAccountId,
   resetDb,
   seedUsers,
+  systemAccountIdByPurpose,
   TEST_USER_ID,
 } from "../../_test-utils";
 
@@ -241,11 +243,17 @@ describe("core/_helpers/vat-declaration", () => {
       paymentMethod: VatPaymentMethod.NET_RATE,
     });
 
-    const asset = await leafAccountId(db, orgId, AccountType.ASSET);
+    const asset = await systemAccountIdByPurpose(db, {
+      organizationId: orgId,
+      purpose: SystemAccountPurpose.DEBTOR,
+    });
     const income = await leafAccountId(db, orgId, AccountType.INCOME);
     const expense = await leafAccountId(db, orgId, AccountType.EXPENSE);
     const liability = await leafAccountId(db, orgId, AccountType.LIABILITY);
-    const otherAsset = await leafAccountId(db, otherOrgId, AccountType.ASSET);
+    const otherAsset = await systemAccountIdByPurpose(db, {
+      organizationId: otherOrgId,
+      purpose: SystemAccountPurpose.DEBTOR,
+    });
     const otherIncome = await leafAccountId(db, otherOrgId, AccountType.INCOME);
 
     const postOpen = async (
@@ -432,7 +440,10 @@ describe("core/_helpers/vat-declaration", () => {
     });
 
     test("counts the non-taxable turnover and its refunds", async () => {
-      const asset = await leafAccountId(db, orgId, AccountType.ASSET);
+      const asset = await systemAccountIdByPurpose(db, {
+        organizationId: orgId,
+        purpose: SystemAccountPurpose.DEBTOR,
+      });
       const income = await leafAccountId(db, orgId, AccountType.INCOME);
       const [rate] = await db
         .select({ id: vatRates.id })

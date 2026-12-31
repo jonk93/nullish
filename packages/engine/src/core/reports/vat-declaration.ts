@@ -8,7 +8,7 @@ import {
   tryCatch,
 } from "@usenullish/nullish-common";
 import { getVatMethods, getVatPeriod } from "../_helpers/vat";
-import { parseRate } from "../../_utils/vat";
+import { parseRate, isPre2024Rate, taxOnBase } from "../../_utils/vat";
 import { getAccountingSetting } from "../_helpers/accounting-settings";
 import {
   RATE_SCALE_IN_PERCENT,
@@ -191,8 +191,6 @@ export class VatDeclarationReport extends DbUserContext {
 
         let box910_donationsDividends = 0n;
 
-        // TODO: extract function same as in invoice.open
-
         for (const { grossTurnover, ...row } of turnovers) {
           switch (row.type) {
             // --- SECTION I: TURNOVER (CHIFFRE D'AFFAIRES / UMSATZ) ---
@@ -202,14 +200,8 @@ export class VatDeclarationReport extends DbUserContext {
               if (nonNullish(row.netRate)) {
                 const rateToken = parseRate(row.netRate);
 
-                if (row.startOn.getTime() < new Date("2024-01-01").getTime()) {
-                  const currentBase = netRatesPre2024.get(rateToken) ?? 0n;
-                  netRatesPre2024.set(rateToken, currentBase + grossTurnover);
-                  break;
-                }
-
-                const currentBase = netRatesPost2024.get(rateToken) ?? 0n;
-                netRatesPost2024.set(rateToken, currentBase + grossTurnover);
+                const rates = isPre2024Rate(row.startOn) ? netRatesPre2024 : netRatesPost2024;
+                rates.set(rateToken, (rates.get(rateToken) ?? 0n) + grossTurnover);
               }
               break;
 
@@ -225,10 +217,9 @@ export class VatDeclarationReport extends DbUserContext {
 
               box200_grossTurnover += netTurnover;
 
-              const rates =
-                row.startOn.getTime() < new Date("2024-01-01").getTime()
-                  ? salesTaxRatesPre2024
-                  : salesTaxRatesPost2024;
+              const rates = isPre2024Rate(row.startOn)
+                ? salesTaxRatesPre2024
+                : salesTaxRatesPost2024;
 
               rates.set(vatRate, (rates.get(vatRate) ?? 0n) + netTurnover);
               break;
@@ -252,10 +243,7 @@ export class VatDeclarationReport extends DbUserContext {
             case VatType.NET_RATE_TAX:
               if (nonNullish(row.netRate)) {
                 const rateToken = parseRate(row.netRate);
-                const rates =
-                  row.startOn.getTime() < new Date("2024-01-01").getTime()
-                    ? netRatesPre2024
-                    : netRatesPost2024;
+                const rates = isPre2024Rate(row.startOn) ? netRatesPre2024 : netRatesPost2024;
 
                 rates.set(rateToken, (rates.get(rateToken) ?? 0n) - grossLoss);
               }
@@ -272,10 +260,9 @@ export class VatDeclarationReport extends DbUserContext {
 
               const netLoss = grossLoss - tax;
 
-              const rates =
-                row.startOn.getTime() < new Date("2024-01-01").getTime()
-                  ? salesTaxRatesPre2024
-                  : salesTaxRatesPost2024;
+              const rates = isPre2024Rate(row.startOn)
+                ? salesTaxRatesPre2024
+                : salesTaxRatesPost2024;
 
               rates.set(vatRate, (rates.get(vatRate) ?? 0n) - netLoss);
 
@@ -328,7 +315,7 @@ export class VatDeclarationReport extends DbUserContext {
               const expenseBase =
                 methods.paymentMethod === VatPaymentMethod.EFFECTIVE ? expense : expense - tax;
 
-              const rowPre2024 = row.startOn.getTime() < new Date("2024-01-01").getTime();
+              const rowPre2024 = isPre2024Rate(row.startOn);
 
               const { pre2024, post2024 } = acquisitionTax;
 
@@ -389,10 +376,7 @@ export class VatDeclarationReport extends DbUserContext {
         // Montants de taxe calculés / Berechnete Steuerbeträge
         const toRateTaxes = (rates: Map<bigint, bigint>) =>
           Array.from(rates.entries()).map(([rate, taxableBase]) => {
-            const taxAmount = divideAndRoundToNearest({
-              value: taxableBase * rate,
-              divisor: RATE_SCALE_IN_PERCENT,
-            });
+            const taxAmount = taxOnBase({ taxableBase, rate });
 
             return {
               rate,

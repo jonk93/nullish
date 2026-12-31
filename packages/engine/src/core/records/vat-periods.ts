@@ -1,5 +1,16 @@
-import { nonNullish, type Option, type Result } from "@usenullish/nullish-common";
-import { type Db, DbSchema } from "@usenullish/nullish-schema/db";
+import {
+  assertArrayExactlyOne,
+  tryCatch,
+  nonNullish,
+  type Option,
+  type Result,
+} from "@usenullish/nullish-common";
+import {
+  type Db,
+  DbSchema,
+  DbMaterializedView,
+  VatPeriodStatus,
+} from "@usenullish/nullish-schema/db";
 import { type Records, RecordsSchema } from "@usenullish/nullish-schema/records";
 import type {
   DbCollectionStoreInitArgs,
@@ -13,6 +24,8 @@ import { DbCollectionRecordsById } from "../../_records/collection-records-by-id
 import { DbRecordsById } from "../../_records/records-by-id";
 import type { DbRecordsSortField } from "../../_records/records";
 import { and, eq } from "drizzle-orm";
+import { updateMany } from "@usenullish/nullish-db";
+import { reconcileVatRounding } from "../_helpers/vat-rounding";
 
 type SelectVatPeriods = Records["Core"]["VatPeriods"]["Select"];
 type InsertVatPeriods = Records["Core"]["VatPeriods"]["Insert"];
@@ -52,10 +65,34 @@ export class DbVatPeriods
     values: Pick<UpdateVatPeriods, "version"> & Partial<Omit<UpdateVatPeriods, "version">>;
     pKey: SelectVatPeriods["id"];
   }): Promise<Result<SelectVatPeriods>> {
-    return this._updateAndReturnOneById({
-      id,
-      values,
-      returningSchema: RecordsSchema.Core.VatSchema.SelectVatPeriodsSchema,
+    const returningSchema = RecordsSchema.Core.VatSchema.SelectVatPeriodsSchema;
+    if (values.status !== VatPeriodStatus.CLOSED) {
+      return this._updateAndReturnOneById({ id, values, returningSchema });
+    }
+
+    // Closing is irreversible. The version check and the journal share a transaction so
+    // an unsuccessful close leaves no adjustment, and a second close cannot book it twice.
+    return tryCatch(async () => {
+      const { period, adjusted } = await this._withAuthAndStream(async (tx) => {
+        const periods = await updateMany({
+          tx,
+          table: this._table,
+          values,
+          returningSchema,
+          where: eq(this._table.id, id),
+        });
+        assertArrayExactlyOne(periods);
+        const [period] = periods;
+        const adjusted = await reconcileVatRounding({ tx, period });
+        return { period, adjusted };
+      });
+
+      if (adjusted) {
+        await this._refreshView({
+          view: DbMaterializedView.Ledger.AccountBalances.AccountBalancesMaterializedView,
+        });
+      }
+      return period;
     });
   }
 }
