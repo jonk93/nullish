@@ -1,5 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { ApiSchema } from "@usenullish/nullish-schema/server";
+import { exerciseInvoiceSettlement } from "../_invoice-settlement";
+import { JournalCreateHandlers } from "../../../src/api/resources/_organizations+journal+create";
+import { LinesHandlers } from "../../../src/api/resources/_invoices+lines";
+import { InvoicesOpenHandlers } from "../../../src/api/resources/_invoices+open";
+import { InvoicesPayHandlers } from "../../../src/api/resources/_invoices+pay";
 import { InvoiceSummariesHandlers } from "../../../src/api/resources/_organizations+invoice-summaries";
 import { createClient, createDraftInvoice } from "../../../../engine/tests/_test-utils";
 import { createDraftInvoiceWithLine, ResourceTest, testGet, testList } from "./_test-utils";
@@ -46,6 +51,39 @@ describe("organization invoice summaries", () => {
 
     expect(data).toHaveLength(1);
     expect(pagination).toEqual({ total: 2 });
+  });
+
+  test("applies a linked credit and payment to an invoice with mixed VAT", async () => {
+    const app = context.createApp();
+    for (const resource of [
+      JournalCreateHandlers,
+      LinesHandlers,
+      InvoicesOpenHandlers,
+      InvoicesPayHandlers,
+    ]) {
+      resource.create({ app }).register();
+    }
+    await exerciseInvoiceSettlement({
+      db: context.db,
+      organizationId: context.organizationId,
+      request: async ({ name, path, args, reject }) => {
+        const response = await context.request({
+          app,
+          path,
+          user: context.owner,
+          body: args.values,
+          method: name === "get_invoice_summary" ? "GET" : "POST",
+        });
+        const body = await response.json();
+        if (reject) {
+          expect(response.status).toBe(422);
+          expect(body).toMatchObject({ error: expect.stringContaining("charge") });
+        } else {
+          expect(response.ok, JSON.stringify(body)).toBeTrue();
+        }
+        return body;
+      },
+    });
   });
 
   test("returns the totals of the lines of the invoice", async () => {

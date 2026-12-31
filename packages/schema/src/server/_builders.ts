@@ -10,6 +10,7 @@ import type { Records } from "../records";
 import type { Composites } from "../composites";
 import type { Reports } from "../reports";
 import type { Services } from "../services";
+import { InvoiceSummarySchema } from "./api/invoice-summaries";
 import { PayslipSummarySchema } from "./api/payslip-summaries";
 import { PurchaseMatchSchema } from "./api/purchases";
 
@@ -166,40 +167,8 @@ export const encodeInvoiceResponse = (invoice: Records["Billing"]["Invoices"]["S
     : null,
 });
 
-export const encodeInvoiceSummaryResponse = ({
-  invoice,
-  client,
-  clientBillingSettings,
-  amounts,
-}: Composites["InvoiceSummaries"]["Select"]) => ({
-  invoice: encodeInvoiceResponse(invoice),
-  client,
-  clientBillingSettings: nonNullish(clientBillingSettings)
-    ? encodeAuditFieldsResponse(clientBillingSettings)
-    : null,
-  amounts: {
-    totals: {
-      roundingDifference: encodeWithCodecs({
-        schema: BigIntCodec,
-        value: amounts.totals.roundingDifference,
-      }),
-      subtotal: encodeWithCodecs({ schema: BigIntCodec, value: amounts.totals.subtotal }),
-      vat: encodeWithCodecs({ schema: BigIntCodec, value: amounts.totals.vat }),
-      total: encodeWithCodecs({ schema: BigIntCodec, value: amounts.totals.total }),
-    },
-    shares: amounts.shares.map(({ vatRateId, subtotal, vat, total }) => ({
-      vatRateId,
-      subtotal: encodeWithCodecs({ schema: BigIntCodec, value: subtotal }),
-      vat: encodeWithCodecs({ schema: BigIntCodec, value: vat }),
-      total: encodeWithCodecs({ schema: BigIntCodec, value: total }),
-    })),
-    balance: {
-      setOff: encodeWithCodecs({ schema: BigIntCodec, value: amounts.balance.setOff }),
-      paid: encodeWithCodecs({ schema: BigIntCodec, value: amounts.balance.paid }),
-      remaining: encodeWithCodecs({ schema: BigIntCodec, value: amounts.balance.remaining }),
-    },
-  },
-});
+export const encodeInvoiceSummaryResponse = (value: Composites["InvoiceSummaries"]["Select"]) =>
+  encodeWithCodecs({ schema: InvoiceSummarySchema, value });
 
 export const encodeLineSummaryResponse = (lineSummary: Composites["LineSummaries"]["Select"]) => ({
   ...encodeAuditFieldsResponse(lineSummary),

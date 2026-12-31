@@ -1,6 +1,6 @@
 import * as z from "zod";
 import { PaginationResponseSchema } from "../common/query";
-import { BigIntCodec } from "@usenullish/nullish-common";
+import { BigIntCodec, DateCodec } from "@usenullish/nullish-common";
 import { CompositesSchema } from "../../composites";
 import { ClientBillingSettingsResponseSchema } from "./clients+billing+settings";
 import { GetInvoicesFiltersQuerySchema, GetInvoicesFiltersSchema, InvoiceSchema } from "./invoices";
@@ -30,6 +30,14 @@ const InvoiceShareSchema = z.strictObject({
 });
 
 export const InvoiceSummarySchema = z.strictObject({
+  availableCredits: z
+    .array(
+      CompositesSchema.InvoiceSummariesSchema.AvailableCreditSchema.extend({
+        remaining: BigIntCodec,
+        validOn: DateCodec,
+      }),
+    )
+    .optional(),
   invoice: InvoiceSchema,
   client: CompositesSchema.InvoiceSummariesSchema.InvoiceClientSchema,
   clientBillingSettings: ClientBillingSettingsResponseSchema.nullable(),

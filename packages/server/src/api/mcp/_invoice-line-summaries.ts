@@ -28,7 +28,7 @@ export class McpToolsInvoiceLineSummaries extends McpTools {
       title: "list_invoice_line_summaries",
       annotations: READ_ONLY_TOOL,
       description:
-        "Returns the invoice lines of an invoice, each with its amount: the quantity times the unit price, negative for a discount.",
+        "Returns invoice lines with their amounts. Discounts reduce the taxable base. Set-offs reduce the amount due after VAT. Both have negative amounts.",
       inputSchema: z.strictObject({
         invoiceId: ApiSchema.Invoices.InvoiceSchema.shape.id,
         query: CommonSchema.Query.ListQuerySchema,

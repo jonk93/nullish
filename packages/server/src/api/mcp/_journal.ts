@@ -93,7 +93,7 @@ export class McpToolsJournal extends McpTools {
       title: "create_journal_entry",
       annotations: WRITE_TOOL,
       description:
-        "Creates a journal entry with its postings for an organization. Amounts are expressed in the smallest currency unit and the postings must balance (total debit equals total credit). The entry needs a reference or at least one posting with a description.",
+        "Creates a journal entry with balanced postings in the smallest currency unit. Supply a reference or at least one posting description. To record a client credit for future set-off, include clientId on the credit posting to a liability account without a VAT code.",
       inputSchema: z.strictObject({
         organizationId: ApiSchema.Organizations.OrganizationSchema.shape.id,
         values: ApiSchema.Journal.CreateJournalEntryRequestSchema,

@@ -32,7 +32,7 @@ export class McpToolsInvoicesLifecycle extends McpTools {
       title: "open_invoice",
       annotations: DESTRUCTIVE_TOOL,
       description:
-        "Finalizes a draft invoice: it becomes open (issued) and its receivable is booked in the journal.",
+        "Issues the draft and books its receivable and any linked credits. If the credits settle the entire balance, the invoice becomes paid.",
       inputSchema: z.strictObject({
         invoiceId: ApiSchema.Invoices.InvoiceSchema.shape.id,
       }),
@@ -72,7 +72,8 @@ export class McpToolsInvoicesLifecycle extends McpTools {
     this.registerTool({
       title: "void_invoice",
       annotations: DESTRUCTIVE_TOOL,
-      description: "Voids an open invoice and reverses its booking in the journal.",
+      description:
+        "Voids an open invoice or one settled entirely by set-offs. Reverses the journal entry and releases any applied credits. Invoices with payments cannot be voided.",
       inputSchema: z.strictObject({
         invoiceId: ApiSchema.Invoices.InvoiceSchema.shape.id,
         values: ApiSchema.InvoicesVoid.VoidInvoiceRequestSchema,

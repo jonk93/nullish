@@ -17,6 +17,7 @@ import {
   VatRemunerationMethod,
 } from "@usenullish/nullish-schema/db";
 import { assertNonNullish, type Nullish } from "@usenullish/nullish-common";
+import { exerciseInvoiceSettlement } from "../_invoice-settlement";
 import { McpHandler } from "../../../src/api/mcp/mcp";
 import { TestStorage } from "../resources/_test-workers";
 import {
@@ -760,6 +761,24 @@ describe("mcp", () => {
 
       expect(isError).toBeFalsy();
       expect(structuredContent?.result.data.map(({ invoice: { id } }) => id)).toEqual([invoiceId]);
+    });
+
+    test("applies a linked credit and payment to an invoice with mixed VAT", async () => {
+      using _log = spyOn(console, "error").mockImplementation(() => {});
+      await exerciseInvoiceSettlement({
+        db,
+        organizationId: await createOrganization(db, TEST_USER_ID),
+        request: async ({ name, args, reject }) => {
+          const { result } = await callTool({ name, args });
+          if (reject) {
+            expect(result.isError).toBeTrue();
+            expect(result.content[0]?.text).toContain("charge");
+          } else {
+            expect(result.isError, result.content[0]?.text).toBeFalsy();
+          }
+          return result.structuredContent?.result;
+        },
+      });
     });
 
     test("gets an invoice summary with its encoded amounts", async () => {

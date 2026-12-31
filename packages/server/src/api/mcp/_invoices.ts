@@ -118,7 +118,7 @@ export class McpToolsInvoices extends McpTools {
       title: "copy_invoice",
       annotations: WRITE_TOOL,
       description:
-        "Copies the lines, the currency and the exchange rate of an invoice, of any status, to a new draft for a client, the same or another. The due date, the VAT rate and the income account come from the current billing settings of that client and, for the due date and the VAT rate, from those of the organization if they are empty. The copied invoice is left as it is.",
+        "Copies an invoice’s items and discounts, currency and exchange rate to a new draft for the same or another client. Set-offs stay on the original invoice. The new draft uses current billing settings for the due date, default VAT rate and income account.",
       inputSchema: z.strictObject({
         invoiceId: ApiSchema.Invoices.InvoiceSchema.shape.id,
         values: ApiSchema.InvoicesCopy.CopyInvoiceRequestSchema,
