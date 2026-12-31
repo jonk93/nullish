@@ -30,6 +30,7 @@ const line = ({
   quantity,
   unitPrice,
   vatRateId,
+  setOffPostingId: null,
   accountId,
   createdAt: new Date("2026-01-01"),
   updatedAt: new Date("2026-01-01"),
@@ -257,8 +258,8 @@ describe("computeInvoiceBreakdown", () => {
       payable: 181_200n,
     });
     expect(setOffs).toEqual([
-      { accountId: ACCOUNT, description: "Line", amount: 25_000n },
-      { accountId: ACCOUNT, description: "Line", amount: 10_000n },
+      { accountId: ACCOUNT, setOffPostingId: null, description: "Line", amount: 25_000n },
+      { accountId: ACCOUNT, setOffPostingId: null, description: "Line", amount: 10_000n },
     ]);
     expect(shares[0]?.setOff).toBe(35_000n);
   });

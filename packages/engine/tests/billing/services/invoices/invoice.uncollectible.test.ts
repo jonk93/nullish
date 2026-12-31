@@ -531,7 +531,7 @@ describe("UncollectibleInvoiceService", () => {
   });
 
   describe("VAT agreed method", () => {
-    test("books no VAT reversal because the tax was already claimed at issuance", async () => {
+    test("reverses agreed net-rate VAT for an unpaid invoice", async () => {
       const { orgId: vatOrgId, clientId: vatClientId } = await setUpOrgWithPeriod();
       const vatRateId = await seedVat(vatOrgId, VatRemunerationMethod.AGREED);
 
@@ -553,9 +553,14 @@ describe("UncollectibleInvoiceService", () => {
       assertNonNullish(receivablePosting);
       assertNonNullish(badDebtPosting);
 
-      expect(postings).toHaveLength(2);
+      const taxDueId = await getSystemAccountId(vatOrgId, SystemAccountPurpose.VAT_TAX_DUE);
+      expect(postings).toHaveLength(3);
       expect(receivablePosting.credit).toBe(1081n);
-      expect(badDebtPosting.debit).toBe(1081n);
+      expect(badDebtPosting.debit).toBe(1014n);
+      expect(postings.find(({ accountId }) => accountId === taxDueId)).toMatchObject({
+        debit: 67n,
+        vatRateId,
+      });
     });
   });
 

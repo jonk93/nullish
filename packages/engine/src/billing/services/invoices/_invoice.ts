@@ -8,6 +8,7 @@ import {
 } from "@usenullish/nullish-schema/db";
 import {
   assertArrayAtLeastOne,
+  divideAndRoundToNearest,
   isNullish,
   nonNullish,
   type Nullable,
@@ -16,6 +17,8 @@ import {
 } from "@usenullish/nullish-common";
 import { getJournalEntry, listPostings } from "../../../ledger/_helpers/journal";
 import { type Composites } from "@usenullish/nullish-schema/composites";
+import { allocate } from "../../_helpers/invoice-amounts";
+import { clearPosting, exchangeGain, type InvoiceValuation } from "../../_helpers/invoice-currency";
 import { getInvoice, updateInvoice } from "../../_helpers/invoices";
 import { getSystemAccounts } from "../../../ledger/_helpers/accounts-system";
 import { getVatMethods, type VatData } from "../../../core/_helpers/vat";
@@ -80,6 +83,7 @@ export interface InvoiceDataVat {
 export interface InvoiceDataShare {
   vatRateId: Invoice["vatRateId"];
   total: bigint;
+  setOff: bigint;
   alreadyReceivedPaymentsTotal: bigint;
   vat: InvoiceDataVat;
 }
@@ -140,7 +144,7 @@ export abstract class InvoiceService extends ServiceContext {
   protected async _loadSystemAccounts(
     args: { tx: Tx } & Pick<Invoice, "organizationId">,
   ): Promise<SystemAccountsByPurpose> {
-    return await getSystemAccounts(args);
+    return getSystemAccounts({ ...args, lock: "share" });
   }
 
   protected async _loadVatMethods({
@@ -320,7 +324,7 @@ export abstract class InvoiceService extends ServiceContext {
     invoiceAccounts: {
       receivable: { accountId: accountsReceivableId },
     },
-    invoice: { id: invoiceId, vatRateId: invoiceVatRateId },
+    invoice: { id: invoiceId, vatRateId: invoiceVatRateId, currency },
     postings: { invoice: invoicePostings, payments: paymentsPostings },
     vatAccounts,
   }: {
@@ -331,76 +335,48 @@ export abstract class InvoiceService extends ServiceContext {
   }): InvoiceData {
     const vat = vatAccounts.type === "vat-received" ? { accounts: vatAccounts.accounts } : null;
 
-    const receivablePostings = invoicePostings.filter(
-      ({ accountId }) => accountId === accountsReceivableId,
-    );
-
+    const byRate = new Map<Invoice["vatRateId"], InvoiceDataShare>();
+    // Base-currency rounding corrections adjust carrying values only.
+    // Amounts owed and paid are always in the currency of the invoice.
+    for (const posting of invoicePostings) {
+      if (posting.accountId !== accountsReceivableId || posting.currency !== currency) continue;
+      const vatRateId = posting.vatRateId ?? invoiceVatRateId;
+      const share = byRate.get(vatRateId) ?? {
+        vatRateId,
+        total: 0n,
+        setOff: 0n,
+        alreadyReceivedPaymentsTotal: 0n,
+        vat: { due: 0n, alreadyReceivedAmount: 0n },
+      };
+      share.total += posting.debit - posting.credit;
+      share.setOff += posting.credit;
+      byRate.set(vatRateId, share);
+    }
+    const shares = [...byRate.values()];
     assertArrayAtLeastOne(
-      receivablePostings,
+      shares,
       `No debtor posting found on invoice ${invoiceId}'s journal entry`,
     );
 
-    const sum = ({
-      postings,
-      accountId,
-      vatRateId,
-    }: {
-      postings: PostingsSelect;
-      accountId: Option<PostingSelect["accountId"]>;
-      vatRateId: Invoice["vatRateId"];
-    }): { debit: bigint; credit: bigint } =>
-      postings
-        .filter(
-          (posting) =>
-            posting.accountId === accountId &&
-            (posting.vatRateId ?? invoiceVatRateId) === vatRateId,
+    if (vat) {
+      for (const posting of invoicePostings) {
+        if (
+          posting.accountId !== vat.accounts.remunerationReceived.accountId ||
+          posting.currency !== currency
         )
-        .reduce(
-          (total, { debit, credit }) => ({
-            debit: total.debit + debit,
-            credit: total.credit + credit,
-          }),
-          { debit: 0n, credit: 0n },
-        );
-
-    const vatRateIds = [
-      ...new Set(receivablePostings.map(({ vatRateId }) => vatRateId ?? invoiceVatRateId)),
-    ];
-
-    const shares = vatRateIds.map((vatRateId): InvoiceDataShare => {
-      // What the client owed when the invoice was opened: the total of the share minus its set-offs.
-      const receivable = sum({
-        postings: invoicePostings,
-        accountId: accountsReceivableId,
-        vatRateId,
-      });
-
-      // We cumulate the amount using the debtor credits rather than bank debits,
-      // so overpayments stored in short-term debts don't count as invoice payments.
-      const received = sum({
-        postings: paymentsPostings,
-        accountId: accountsReceivableId,
-        vatRateId,
-      });
-
-      return {
-        vatRateId,
-        total: receivable.debit - receivable.credit,
-        alreadyReceivedPaymentsTotal: received.credit,
-        vat: {
-          due: sum({
-            postings: invoicePostings,
-            accountId: vat?.accounts.remunerationReceived.accountId,
-            vatRateId,
-          }).credit,
-          alreadyReceivedAmount: sum({
-            postings: paymentsPostings,
-            accountId: vat?.accounts.taxDue.accountId,
-            vatRateId,
-          }).credit,
-        },
-      };
-    });
+          continue;
+        const share = byRate.get(posting.vatRateId ?? invoiceVatRateId);
+        if (share) share.vat.due += posting.credit;
+      }
+    }
+    for (const posting of paymentsPostings) {
+      const share = byRate.get(posting.vatRateId ?? invoiceVatRateId);
+      if (!share || posting.currency !== currency) continue;
+      if (posting.accountId === accountsReceivableId)
+        share.alreadyReceivedPaymentsTotal += posting.credit;
+      if (posting.accountId === vat?.accounts.taxDue.accountId)
+        share.vat.alreadyReceivedAmount += posting.credit;
+    }
 
     return {
       invoiceTotal: shares.reduce((total, share) => total + share.total, 0n),
@@ -410,6 +386,115 @@ export abstract class InvoiceService extends ServiceContext {
       ),
       shares,
       vat,
+    };
+  }
+
+  // A write-off clears the same outstanding shares as a final payment, but
+  // reverses the unrealized VAT instead of transferring it to tax due.
+  protected _prepareSettlement({
+    invoice,
+    data: {
+      shares,
+      accounts: { receivable },
+      vat,
+    },
+    valuation,
+    payment,
+  }: {
+    invoice: Invoice;
+    data: InvoiceData & { accounts: InvoiceSystemAccounts };
+    valuation: InvoiceValuation;
+    payment?: { amount: bigint; exchangeRate: number };
+  }) {
+    const weights = shares.map(({ total, alreadyReceivedPaymentsTotal }) =>
+      total > alreadyReceivedPaymentsTotal ? total - alreadyReceivedPaymentsTotal : 0n,
+    );
+    const outstanding = weights.reduce((sum, amount) => sum + amount, 0n);
+    const paid = payment?.amount ?? outstanding;
+    const cleared = paid < outstanding ? paid : outstanding;
+    const amounts = allocate({ amount: cleared, weights });
+
+    const postings: JournalInsert["postings"] = [];
+    const common = {
+      description: null,
+      currency: invoice.currency,
+      exchangeRate: invoice.exchangeRate,
+    };
+    let gain = payment
+      ? exchangeGain({ amount: cleared, exchangeRate: payment.exchangeRate, invoice, valuation })
+      : 0n;
+    let tax = 0n;
+
+    for (const [index, share] of shares.entries()) {
+      const amount = amounts[index] ?? 0n;
+      if (amount === 0n) continue;
+      const {
+        vatRateId,
+        total,
+        setOff,
+        alreadyReceivedPaymentsTotal,
+        vat: { due, alreadyReceivedAmount },
+      } = share;
+      postings.push(
+        ...clearPosting({
+          posting: {
+            ...common,
+            accountId: receivable.accountId,
+            debit: 0n,
+            credit: amount,
+            vatRateId: this._shareVatRateId({ invoice, vatRateId }),
+          },
+          settled: setOff + alreadyReceivedPaymentsTotal,
+          valuation,
+        }),
+      );
+
+      if (!vat || due === 0n) continue;
+      const realized =
+        divideAndRoundToNearest({
+          value: (alreadyReceivedPaymentsTotal + amount) * due,
+          divisor: total,
+        }) - alreadyReceivedAmount;
+      if (realized <= 0n) continue;
+
+      tax += realized;
+      postings.push(
+        ...clearPosting({
+          posting: {
+            ...common,
+            accountId: vat.accounts.remunerationReceived.accountId,
+            debit: realized,
+            credit: 0n,
+            vatRateId,
+          },
+          settled: alreadyReceivedAmount,
+          valuation,
+        }),
+      );
+      if (payment) {
+        postings.push({
+          ...common,
+          accountId: vat.accounts.taxDue.accountId,
+          debit: 0n,
+          credit: realized,
+          vatRateId,
+          exchangeRate: payment.exchangeRate,
+        });
+        gain -= exchangeGain({
+          amount: realized,
+          exchangeRate: payment.exchangeRate,
+          invoice,
+          valuation,
+        });
+      }
+    }
+
+    return {
+      postings,
+      gain,
+      net: cleared - tax,
+      excess: paid - cleared,
+      fullyPaid: cleared === outstanding,
     };
   }
 }

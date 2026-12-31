@@ -8,7 +8,7 @@ import {
 } from "@usenullish/nullish-schema/db";
 import { type Records } from "@usenullish/nullish-schema/records";
 import { type Composites, CompositesSchema } from "@usenullish/nullish-schema/composites";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import { computeInvoiceBreakdown } from "./invoice-amounts";
 
 type Invoice = Records["Billing"]["Invoices"]["Select"];
@@ -39,7 +39,11 @@ export const loadInvoiceSummaries = async ({
   const invoiceJournalTable = DbSchema.Billing.InvoiceJournal.InvoiceJournalEntriesSchema;
   const postingsTable = DbSchema.Ledger.Journal.PostingsSchema;
 
-  const lines = await tx.select().from(linesTable).where(inArray(linesTable.invoiceId, invoiceIds));
+  const lines = await tx
+    .select()
+    .from(linesTable)
+    .where(inArray(linesTable.invoiceId, invoiceIds))
+    .orderBy(asc(linesTable.createdAt), asc(linesTable.id));
 
   // The rates of the invoices and of their lines
   const vatRateIds = [
@@ -84,6 +88,7 @@ export const loadInvoiceSummaries = async ({
         .select({
           invoiceId: invoiceJournalTable.invoiceId,
           credit: postingsTable.credit,
+          currency: postingsTable.currency,
         })
         .from(invoiceJournalTable)
         .innerJoin(
@@ -106,6 +111,9 @@ export const loadInvoiceSummaries = async ({
     ]),
   );
 
+  const linesByInvoice = Map.groupBy(lines, (line) => line.invoiceId);
+  const paymentsByInvoice = Map.groupBy(payments, (payment) => payment.invoiceId);
+
   const summarize = (invoice: Invoice): InvoiceAmounts => {
     // The VAT the client is charged at the rates of the invoice, not the net-rate VAT due to the tax
     // authority that opening the invoice books.
@@ -114,12 +122,14 @@ export const loadInvoiceSummaries = async ({
       totals: { roundingDifference, subtotal, vat, total, setOff },
     } = computeInvoiceBreakdown({
       invoice,
-      lines: lines.filter(({ invoiceId }) => invoiceId === invoice.id),
+      lines: linesByInvoice.get(invoice.id) ?? [],
       rates: ratesById,
     });
 
     const paid = sum(
-      payments.filter(({ invoiceId }) => invoiceId === invoice.id).map(({ credit }) => credit),
+      (paymentsByInvoice.get(invoice.id) ?? [])
+        .filter(({ currency }) => currency === invoice.currency)
+        .map(({ credit }) => credit),
     );
 
     return {

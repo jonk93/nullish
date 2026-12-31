@@ -1,8 +1,15 @@
 import { InvoiceService, type InvoiceServiceArgs, type JournalInsertWithOrgId } from "./_invoice";
-import { assertArrayEmpty, type Result, tryCatch } from "@usenullish/nullish-common";
+import { priceReversal } from "../../_helpers/invoice-currency";
+import { EngineError } from "../../../errors";
+import { listAllLines } from "../../_helpers/lines";
+import { type Result, tryCatch } from "@usenullish/nullish-common";
 import { type Records } from "@usenullish/nullish-schema/records";
 import type { Tx } from "@usenullish/nullish-db";
-import { InvoiceStatus, InvoiceJournalEntryType } from "@usenullish/nullish-schema/db";
+import {
+  InvoiceLineType,
+  InvoiceStatus,
+  InvoiceJournalEntryType,
+} from "@usenullish/nullish-schema/db";
 import type { Composites } from "@usenullish/nullish-schema/composites";
 import {
   insertInvoiceJournalEntry,
@@ -34,45 +41,51 @@ export class VoidInvoiceService extends InvoiceService {
   #void(args: Services["Invoices"]["Void"]["Args"]): Promise<Result<Invoice>> {
     return tryCatch(async () => {
       return await this._withAuthAndStream(async (tx) => {
-        // 0. Validate the arguments
         const voidArgs = ServicesSchema.InvoicesSchema.VoidInvoiceArgsSchema.parse(args);
 
-        // 1. Load the invoice
         const invoice = await this._loadInvoice({ tx });
 
-        // 2. The invoice must be open to be voided
-        this._assertInvoiceStatus({ invoice, status: InvoiceStatus.OPEN });
-
-        // 3. An invoice can only be voided if it was never partially paid,
-        // regardless of status, an invoice can carry payments before
-        // reaching "paid" (its status only changes once fully paid).
+        if (invoice.status !== InvoiceStatus.PAID) {
+          this._assertInvoiceStatus({ invoice, status: InvoiceStatus.OPEN });
+        }
         await this.#assertNoPayments({ tx, invoiceId: invoice.id });
+        if (invoice.status === InvoiceStatus.PAID) {
+          // A full offset marks the invoice paid without a payment to unapply.
+          const lines = await listAllLines({ tx, invoiceId: invoice.id });
+          if (!lines.some((line) => line.type === InvoiceLineType.SETOFF)) {
+            throw new EngineError(
+              "Only an invoice settled entirely by set-offs can be voided while paid.",
+            );
+          }
+          await this._updateInvoiceStatus({
+            tx,
+            invoiceId: invoice.id,
+            status: InvoiceStatus.OPEN,
+          });
+        }
 
-        // 4. Load the opening journal entry and its postings
         const invoiceJournal = await this._loadInvoiceOpeningJournal({
           tx,
           invoiceId: invoice.id,
         });
 
-        // 5. Load the postings of the journal related to the opened invoice
         const postings = await this._loadJournalPostings({
           tx,
           journalId: invoiceJournal.id,
         });
 
-        // 6. Build the reversing entry (swap every debit and credit)
         const journal = this.#prepareReversingJournal({
           invoice,
           postings,
           ...voidArgs,
         });
 
-        // 7. Create the reversing journal entry
+        journal.postings = await priceReversal({ tx, invoice, postings: journal.postings });
+
         const {
           entry: { id: createdJournalId },
         } = await this._createJournal({ journal, tx });
 
-        // 8. Record the void link between the invoice and the created journal
         await this.#recordVoid({
           tx,
           organizationId: invoice.organizationId,
@@ -80,7 +93,6 @@ export class VoidInvoiceService extends InvoiceService {
           invoiceId: invoice.id,
         });
 
-        // 9. Update invoice status to "Void"
         return this._updateInvoiceStatus({
           tx,
           invoiceId: invoice.id,
@@ -97,7 +109,8 @@ export class VoidInvoiceService extends InvoiceService {
       entryType: InvoiceJournalEntryType.PAYMENT,
     });
 
-    assertArrayEmpty(payments, `Invoice ${invoiceId} has existing payments and cannot be voided`);
+    if (payments.length)
+      throw new EngineError(`Invoice ${invoiceId} has existing payments and cannot be voided`);
   }
 
   #prepareReversingJournal({

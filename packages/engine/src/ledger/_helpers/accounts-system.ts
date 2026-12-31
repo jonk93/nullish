@@ -12,9 +12,14 @@ type SystemAccountsByPurpose = Record<SystemAccountPurpose, Option<SystemAccount
 export const getSystemAccounts = async ({
   tx,
   organizationId,
-}: { tx: Tx } & Pick<SystemAccount, "organizationId">): Promise<SystemAccountsByPurpose> => {
+  lock,
+}: { tx: Tx; lock?: "share" } & Pick<
+  SystemAccount,
+  "organizationId"
+>): Promise<SystemAccountsByPurpose> => {
   const systemAccounts = await selectMany({
     tx,
+    lock,
     table: DbSchema.Ledger.SystemAccounts.SystemAccountsSchema,
     schema: RecordsSchema.Ledger.SystemAccountsSchema.SelectSystemAccountsSchema,
     where: eq(DbSchema.Ledger.SystemAccounts.SystemAccountsSchema.organizationId, organizationId),

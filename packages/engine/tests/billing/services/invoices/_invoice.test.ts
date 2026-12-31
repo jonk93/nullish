@@ -199,7 +199,13 @@ describe("InvoiceService", () => {
         invoiceTotal: 1000n,
         alreadyReceivedPaymentsTotal: 500n,
         shares: [
-          { vatRateId: "rate-1", total: 1000n, alreadyReceivedPaymentsTotal: 500n, vat: noVat },
+          {
+            vatRateId: "rate-1",
+            total: 1000n,
+            setOff: 0n,
+            alreadyReceivedPaymentsTotal: 500n,
+            vat: noVat,
+          },
         ],
         vat: null,
       });
@@ -267,6 +273,7 @@ describe("InvoiceService", () => {
           {
             vatRateId: "rate-1",
             total: 1080n,
+            setOff: 0n,
             alreadyReceivedPaymentsTotal: 540n,
             vat: { due: 80n, alreadyReceivedAmount: 40n },
           },
@@ -306,12 +313,14 @@ describe("InvoiceService", () => {
           {
             vatRateId: "rate-1",
             total: 881n,
+            setOff: 200n,
             alreadyReceivedPaymentsTotal: 100n,
             vat: { due: 66n, alreadyReceivedAmount: 7n },
           },
           {
             vatRateId: "rate-2",
             total: 418n,
+            setOff: 95n,
             alreadyReceivedPaymentsTotal: 50n,
             vat: { due: 11n, alreadyReceivedAmount: 1n },
           },

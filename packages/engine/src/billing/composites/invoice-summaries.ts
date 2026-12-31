@@ -6,7 +6,8 @@ import {
   type Result,
   tryCatch,
 } from "@usenullish/nullish-common";
-import { DbSchema, queryArgsSchema } from "@usenullish/nullish-schema/db";
+import { availableCredits } from "../_helpers/invoice-credits";
+import { DbSchema, InvoiceStatus, queryArgsSchema } from "@usenullish/nullish-schema/db";
 import { type Records } from "@usenullish/nullish-schema/records";
 import { type Composites, CompositesSchema } from "@usenullish/nullish-schema/composites";
 import { getColumns } from "drizzle-orm";
@@ -50,6 +51,10 @@ export class DbInvoiceSummaries extends DbUserContext {
           invoices: [invoice],
         });
 
+        if (summary && invoice.status === InvoiceStatus.DRAFT) {
+          const available = await availableCredits({ tx, invoice });
+          if (available.length) summary.availableCredits = available;
+        }
         return summary;
       });
     });

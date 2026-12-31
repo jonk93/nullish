@@ -418,6 +418,7 @@ export const createLine = async (
     unitPrice?: bigint;
     vatRateId?: string;
     accountId?: string;
+    setOffPostingId?: string;
   } = {},
 ): Promise<string> => {
   const [row] = await db
@@ -430,6 +431,7 @@ export const createLine = async (
       quantity: overrides.quantity ?? 1,
       unitPrice: overrides.unitPrice ?? 1000n,
       vatRateId: overrides.vatRateId,
+      setOffPostingId: overrides.setOffPostingId,
       accountId: overrides.accountId,
     })
     .returning();

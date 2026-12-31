@@ -44,7 +44,10 @@ export const listAllLines = async ({
     table: DbSchema.Billing.Invoices.LinesSchema,
     schema: RecordsSchema.Billing.InvoicesSchema.SelectLinesSchema,
     where: eq(DbSchema.Billing.Invoices.LinesSchema.invoiceId, invoiceId),
-    orderBy: [asc(DbSchema.Billing.Invoices.LinesSchema.createdAt)],
+    orderBy: [
+      asc(DbSchema.Billing.Invoices.LinesSchema.createdAt),
+      asc(DbSchema.Billing.Invoices.LinesSchema.id),
+    ],
   });
 
 export const listLines = async ({

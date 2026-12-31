@@ -1,201 +1,34 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { and, asc, eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/bun-sql";
-import { SQL as BunSQL } from "bun";
+import { beforeAll, describe, expect, test } from "bun:test";
+import { eq } from "drizzle-orm";
 import { assertNonNullish } from "@usenullish/nullish-common";
 import {
-  AccountType,
-  DbSchema,
-  EXCHANGE_RATE_ONE,
   InvoiceJournalEntryType,
   InvoiceLineType,
   InvoiceStatus,
-  SystemAccountPurpose,
   VatPaymentMethod,
   VatRemunerationMethod,
   VatType,
 } from "@usenullish/nullish-schema/db";
-import { envDbUrl } from "@usenullish/nullish-env";
-import type { InvoiceServiceArgs } from "../../../../src/billing/services/invoices/_invoice";
-import { OpenInvoiceService } from "../../../../src/billing/services/invoices/invoice.open";
-import { PayInvoiceService } from "../../../../src/billing/services/invoices/invoice.pay";
 import { VoidInvoiceService } from "../../../../src/billing/services/invoices/invoice.void";
 import { UncollectibleInvoiceService } from "../../../../src/billing/services/invoices/invoice.uncollectible";
 import { CopyInvoiceService } from "../../../../src/billing/services/invoices/invoice.copy";
-import { loadInvoiceSummaries } from "../../../../src/billing/_helpers/invoice-summaries";
-import { getInvoice } from "../../../../src/billing/_helpers/invoices";
-import { getVatDeclarationIncomes } from "../../../../src/core/_helpers/vat-declaration";
+import { createDraftInvoice, createLine, resetDb, seedUsers } from "../../../_test-utils";
 import {
-  createClient,
-  createDraftInvoice,
-  createLine,
-  createOrganization,
-  createVatSettings,
-  leafAccountId,
-  resetDb,
-  seedUsers,
-  systemAccountIdByPurpose,
-  TEST_USER_ID,
-  vatRateIdByCode,
-} from "../../../_test-utils";
-
-const periods = DbSchema.Ledger.Periods.PeriodsSchema;
-const lines = DbSchema.Billing.Invoices.LinesSchema;
-const invoiceJournalEntries = DbSchema.Billing.InvoiceJournal.InvoiceJournalEntriesSchema;
-const journalPostings = DbSchema.Ledger.Journal.PostingsSchema;
-const vatRates = DbSchema.Core.Vat.VatRatesSchema;
-
-const client = new BunSQL(envDbUrl());
-const db = drizzle({ client });
-
-const args = (invoiceId: string): InvoiceServiceArgs => ({
-  db: db as unknown as InvoiceServiceArgs["db"],
-  userId: TEST_USER_ID,
-  invoiceId: invoiceId as InvoiceServiceArgs["invoiceId"],
-});
-
-const open = (invoiceId: string) => OpenInvoiceService.create(args(invoiceId)).open();
-
-const pay = ({ invoiceId, amount, on }: { invoiceId: string; amount: bigint; on: string }) =>
-  PayInvoiceService.create(args(invoiceId)).pay({
-    amount,
-    currency: "CHF",
-    exchangeRate: EXCHANGE_RATE_ONE,
-    validOn: new Date(on),
-  });
-
-// The postings of the entries of an invoice, as [account, debit, credit, VAT rate, description]
-type Row = [string, bigint, bigint, string | null, string | null];
-
-const postingsOf = async (invoiceId: string, type: InvoiceJournalEntryType): Promise<Row[]> => {
-  const rows = await db
-    .select({ posting: journalPostings })
-    .from(invoiceJournalEntries)
-    .innerJoin(
-      journalPostings,
-      eq(journalPostings.journalEntryId, invoiceJournalEntries.journalEntryId),
-    )
-    .where(
-      and(eq(invoiceJournalEntries.invoiceId, invoiceId), eq(invoiceJournalEntries.type, type)),
-    )
-    .orderBy(asc(invoiceJournalEntries.createdAt));
-
-  return rows.map(({ posting: { accountId, debit, credit, vatRateId, description } }) => [
-    accountId,
-    debit,
-    credit,
-    vatRateId,
-    description,
-  ]);
-};
-
-// Sorted, the order of the postings of an entry does not matter
-const sorted = (rows: Row[]): Row[] => rows.toSorted((a, b) => `${a}`.localeCompare(`${b}`));
-
-const expectPostings = (actual: Row[], expected: Row[]) => {
-  expect(sorted(actual)).toEqual(sorted(expected));
-};
-
-const amountsOf = (invoiceId: string) =>
-  db.transaction(async (tx) => {
-    const invoice = await getInvoice({ tx, id: invoiceId });
-    const [summary] = await loadInvoiceSummaries({
-      tx,
-      organizationId: invoice.organizationId,
-      invoices: [invoice],
-    });
-    assertNonNullish(summary);
-
-    return summary.amounts;
-  });
-
-const incomes = ({
-  organizationId,
-  remunerationMethod,
-  startOn,
-  endOn,
-}: {
-  organizationId: string;
-  remunerationMethod: VatRemunerationMethod;
-  startOn: string;
-  endOn: string;
-}) =>
-  db.transaction(async (tx) => {
-    const rows = await getVatDeclarationIncomes({
-      tx,
-      organizationId,
-      remunerationMethod,
-      startOn: new Date(startOn),
-      endOn: new Date(endOn),
-    });
-
-    return rows
-      .map(({ rate, totalDebit, totalCredit }) => ({ rate, totalDebit, totalCredit }))
-      .toSorted((a, b) => b.rate - a.rate);
-  });
-
-interface Org {
-  orgId: string;
-  clientId: string;
-  receivable: string;
-  income: string;
-  otherIncome: string;
-  liability: string;
-  taxDue: string;
-  unrealizedVat: string;
-  bank: string;
-  badDebts: string;
-}
-
-const setUpOrg = async ({
-  remunerationMethod,
-  paymentMethod,
-}: {
-  remunerationMethod: VatRemunerationMethod;
-  paymentMethod: VatPaymentMethod;
-}): Promise<Org> => {
-  const orgId = await createOrganization(db, TEST_USER_ID);
-  await db.insert(periods).values({
-    organizationId: orgId,
-    startOn: new Date("2026-01-01"),
-    endOn: new Date("2026-12-31"),
-  });
-  await createVatSettings(db, { organizationId: orgId, remunerationMethod, paymentMethod });
-
-  const account = (purpose: SystemAccountPurpose) =>
-    systemAccountIdByPurpose(db, { organizationId: orgId, purpose });
-
-  const income = await account(SystemAccountPurpose.DEFAULT_INCOME);
-  const accounts = DbSchema.Ledger.Accounts.AccountsSchema;
-  const incomeAccounts = await db
-    .select({ id: accounts.id, parentId: accounts.parentId })
-    .from(accounts)
-    .where(and(eq(accounts.organizationId, orgId), eq(accounts.type, AccountType.INCOME)));
-  const otherIncome = incomeAccounts.find(
-    ({ id }) => id !== income && !incomeAccounts.some(({ parentId }) => parentId === id),
-  );
-  assertNonNullish(otherIncome);
-
-  return {
-    orgId,
-    clientId: await createClient(db, orgId),
-    receivable: await account(SystemAccountPurpose.DEBTOR),
-    income,
-    otherIncome: otherIncome.id,
-    liability: await leafAccountId(db, orgId, AccountType.LIABILITY),
-    taxDue: await account(SystemAccountPurpose.VAT_TAX_DUE),
-    unrealizedVat: await account(SystemAccountPurpose.VAT_REMUNERATION_RECEIVED),
-    bank: await account(SystemAccountPurpose.BANK_ACCOUNT),
-    badDebts: await account(SystemAccountPurpose.BAD_DEBTS),
-  };
-};
-
-const rateByCode = (organizationId: string, code: string) =>
-  vatRateIdByCode(db, { organizationId, code });
-
-afterAll(async () => {
-  await client.close();
-});
+  fundCredit,
+  lines,
+  vatRates,
+  db,
+  args,
+  open,
+  pay,
+  postingsOf,
+  expectPostings,
+  amountsOf,
+  incomes,
+  type Org,
+  setUpOrg,
+  rateByCode,
+} from "./_lines-fixtures";
 
 describe("invoice lines with their own VAT rate, account and set-offs", () => {
   beforeAll(async () => {
@@ -262,9 +95,7 @@ describe("invoice lines with their own VAT rate, account and set-offs", () => {
         { vatRateId: exempt, subtotal: 20_000n, vat: 0n, total: 20_000n },
       ]);
       expect(balance).toEqual({ setOff: 0n, paid: 0n, remaining: 179_400n });
-    });
 
-    test("declares the turnover of each share at its own rate", async () => {
       expect(
         await incomes({
           organizationId: org.orgId,
@@ -338,20 +169,20 @@ describe("invoice lines with their own VAT rate, account and set-offs", () => {
           type: InvoiceLineType.SETOFF,
           unitPrice: 25_000n,
           accountId: org.liability,
+          setOffPostingId: await fundCredit(org, 25_000n),
         });
         await createLine(db, invoiceId, "Credit of invoice 12", {
           type: InvoiceLineType.SETOFF,
           unitPrice: 10_000n,
           accountId: org.liability,
+          setOffPostingId: await fundCredit(org, 10_000n),
         });
 
         return invoiceId;
       };
 
-      let invoiceId: string;
-
       test("settle the receivable after VAT, without a payment", async () => {
-        invoiceId = await example("2026-03-10");
+        const invoiceId = await example("2026-03-10");
 
         const result = await open(invoiceId);
         expect(result.status).toBe("success");
@@ -371,9 +202,7 @@ describe("invoice lines with their own VAT rate, account and set-offs", () => {
         expect(totals.total).toBe(216_200n);
         expect(totals.vat).toBe(16_200n);
         expect(balance).toEqual({ setOff: 35_000n, paid: 0n, remaining: 181_200n });
-      });
 
-      test("leave the turnover declared in full", async () => {
         expect(
           await incomes({
             organizationId: org.orgId,
@@ -382,9 +211,7 @@ describe("invoice lines with their own VAT rate, account and set-offs", () => {
             endOn: "2026-03-31",
           }),
         ).toEqual([{ rate: 8.1, totalDebit: 216_200n, totalCredit: 0n }]);
-      });
 
-      test("the payment of the remaining amount pays the invoice", async () => {
         const partial = await pay({ invoiceId, amount: 81_200n, on: "2026-03-20" });
         expect(partial.status).toBe("success");
         if (partial.status !== "success") return;
@@ -396,9 +223,9 @@ describe("invoice lines with their own VAT rate, account and set-offs", () => {
         expect(full.result.status).toBe(InvoiceStatus.PAID);
 
         // gross = set-offs + cash received + outstanding
-        const { totals, balance } = await amountsOf(invoiceId);
-        expect(balance).toEqual({ setOff: 35_000n, paid: 181_200n, remaining: 0n });
-        expect(totals.total).toBe(balance.setOff + balance.paid + balance.remaining);
+        const { balance: paidBalance } = await amountsOf(invoiceId);
+        expect(paidBalance).toEqual({ setOff: 35_000n, paid: 181_200n, remaining: 0n });
+        expect(totals.total).toBe(paidBalance.setOff + paidBalance.paid + paidBalance.remaining);
       });
 
       test("a payment beyond the remaining amount is an overpayment", async () => {
@@ -454,7 +281,8 @@ describe("invoice lines with their own VAT rate, account and set-offs", () => {
 
         expectPostings(await postingsOf(lost, InvoiceJournalEntryType.UNCOLLECTIBLE), [
           [org.receivable, 0n, 181_200n, null, null],
-          [org.badDebts, 181_200n, 0n, null, null],
+          [org.taxDue, 13_577n, 0n, standard, null],
+          [org.badDebts, 167_623n, 0n, null, null],
         ]);
       });
 
@@ -465,6 +293,7 @@ describe("invoice lines with their own VAT rate, account and set-offs", () => {
           type: InvoiceLineType.SETOFF,
           unitPrice: 108_100n,
           accountId: org.liability,
+          setOffPostingId: await fundCredit(org, 108_100n),
         });
 
         const result = await open(settled);
@@ -486,6 +315,7 @@ describe("invoice lines with their own VAT rate, account and set-offs", () => {
           type: InvoiceLineType.SETOFF,
           unitPrice: 108_101n,
           accountId: org.liability,
+          setOffPostingId: await fundCredit(org, 108_101n),
         });
 
         const result = await open(exceeded);
@@ -502,6 +332,7 @@ describe("invoice lines with their own VAT rate, account and set-offs", () => {
           quantity: 1,
           unitPrice: 1000n,
           accountId: org.liability,
+          setOffPostingId: await fundCredit(org, 1000n),
         });
 
         expect((await open(empty)).status).toBe("error");
@@ -515,6 +346,7 @@ describe("invoice lines with their own VAT rate, account and set-offs", () => {
           type: InvoiceLineType.SETOFF,
           unitPrice: 15_940n,
           accountId: org.liability,
+          setOffPostingId: await fundCredit(org, 15_940n),
         });
         await open(mixed);
 
@@ -538,7 +370,9 @@ describe("invoice lines with their own VAT rate, account and set-offs", () => {
         expectPostings(await postingsOf(mixed, InvoiceJournalEntryType.UNCOLLECTIBLE), [
           [org.receivable, 0n, 64_860n, null, null],
           [org.receivable, 0n, 30_780n, reduced, null],
-          [org.badDebts, 95_640n, 0n, null, null],
+          [org.taxDue, 4_860n, 0n, standard, null],
+          [org.taxDue, 780n, 0n, reduced, null],
+          [org.badDebts, 90_000n, 0n, null, null],
         ]);
       });
     });
@@ -606,6 +440,7 @@ describe("invoice lines with their own VAT rate, account and set-offs", () => {
           type: InvoiceLineType.SETOFF,
           unitPrice: 1_000n,
           accountId: org.liability,
+          setOffPostingId: await fundCredit(org, 1_000n),
         });
 
         const result = await CopyInvoiceService.create(args(source)).copy({
@@ -662,15 +497,14 @@ describe("invoice lines with their own VAT rate, account and set-offs", () => {
         vatRateId: standard,
       });
 
-    let invoiceId: string;
-
     test("owes the net rate on the total, VAT included, whatever is set off", async () => {
-      invoiceId = await draft("2026-01-10");
+      const invoiceId = await draft("2026-01-10");
       await createLine(db, invoiceId, "Consulting", { unitPrice: 200_000n });
       await createLine(db, invoiceId, "Advance payment", {
         type: InvoiceLineType.SETOFF,
         unitPrice: 35_000n,
         accountId: org.liability,
+        setOffPostingId: await fundCredit(org, 35_000n),
       });
 
       expect((await open(invoiceId)).status).toBe("success");
@@ -684,9 +518,7 @@ describe("invoice lines with their own VAT rate, account and set-offs", () => {
         [org.receivable, 0n, 35_000n, null, null],
         [org.liability, 35_000n, 0n, null, "Advance payment"],
       ]);
-    });
 
-    test("declares what the set-offs settle when the invoice is issued", async () => {
       expect(
         await incomes({
           organizationId: org.orgId,
@@ -695,9 +527,7 @@ describe("invoice lines with their own VAT rate, account and set-offs", () => {
           endOn: "2026-01-31",
         }),
       ).toEqual([{ rate: 8.1, totalDebit: 0n, totalCredit: 35_000n }]);
-    });
 
-    test("realizes the rest of the VAT with the payment", async () => {
       const result = await pay({ invoiceId, amount: 181_200n, on: "2026-02-10" });
       expect(result.status).toBe("success");
       if (result.status !== "success") return;
@@ -727,6 +557,7 @@ describe("invoice lines with their own VAT rate, account and set-offs", () => {
         type: InvoiceLineType.SETOFF,
         unitPrice: 35_000n,
         accountId: org.liability,
+        setOffPostingId: await fundCredit(org, 35_000n),
       });
       await open(voided);
 

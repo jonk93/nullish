@@ -108,42 +108,6 @@ export const listOpenVatPeriods = async ({
     ),
   });
 
-const getVatRateValidOn = async ({
-  tx,
-  id,
-  organizationId,
-  validOn,
-}: { tx: Tx; validOn: VatRates["startOn"] } & Pick<
-  VatRates,
-  "id" | "organizationId"
->): Promise<VatRates> => {
-  const vatRates = await selectMany({
-    tx,
-    table: DbSchema.Core.Vat.VatRatesSchema,
-    schema: RecordsSchema.Core.VatSchema.SelectVatRatesSchema,
-    where: and(
-      eq(DbSchema.Core.Vat.VatRatesSchema.id, id),
-      eq(DbSchema.Core.Vat.VatRatesSchema.organizationId, organizationId),
-      lte(DbSchema.Core.Vat.VatRatesSchema.startOn, validOn),
-      or(
-        isNull(DbSchema.Core.Vat.VatRatesSchema.endOn),
-        gte(DbSchema.Core.Vat.VatRatesSchema.endOn, validOn),
-      ),
-    ),
-  });
-
-  if (isArrayEmpty(vatRates)) {
-    throw new GetVatRateError(
-      `No VAT rate (${id}) valid on ${validOn.toISOString()} for the organization (${organizationId})`,
-    );
-  }
-
-  assertArrayExactlyOne(vatRates);
-
-  const [vatRate] = vatRates;
-  return vatRate;
-};
-
 export const getVatRate = async ({
   tx,
   id,
@@ -165,6 +129,47 @@ export const getVatRate = async ({
   return vatRate;
 };
 
+export const loadInvoiceVat = async ({
+  tx,
+  organizationId,
+  validOn,
+  ids,
+}: {
+  tx: Tx;
+  organizationId: VatMethods["organizationId"];
+  validOn: VatRates["startOn"];
+  ids: string[];
+}) => {
+  if (!ids.length) return { methods: undefined, rates: new Map<string, VatRates>() };
+  const methods = await getVatMethods({ tx, organizationId, validOn });
+  if (isNullish(methods)) {
+    throw new GetVatMethodsError(
+      `A VAT rate (${ids[0]}) is provided but the organization (${organizationId}) has no VAT methods on ${validOn.toISOString()}`,
+    );
+  }
+  const table = DbSchema.Core.Vat.VatRatesSchema;
+  const rows = await tx
+    .select()
+    .from(table)
+    .where(
+      and(
+        eq(table.organizationId, organizationId),
+        inArray(table.id, ids),
+        lte(table.startOn, validOn),
+        or(isNull(table.endOn), gte(table.endOn, validOn)),
+      ),
+    )
+    .for("share");
+  const rates = new Map(rows.map((row) => [row.id, row]));
+  for (const id of ids) {
+    if (!rates.has(id))
+      throw new GetVatRateError(
+        `No VAT rate (${id}) valid on ${validOn.toISOString()} for the organization (${organizationId})`,
+      );
+  }
+  return { methods, rates };
+};
+
 export const getVatDataValidOn = async ({
   tx,
   organizationId,
@@ -175,23 +180,12 @@ export const getVatDataValidOn = async ({
   vatRateId: VatRates["id"];
   validOn: VatRates["startOn"];
 } & Pick<VatMethods, "organizationId">): Promise<Option<VatData>> => {
-  const methods = await getVatMethods({ tx, organizationId, validOn });
-
-  if (isNullish(methods)) {
-    throw new GetVatMethodsError(
-      `A VAT rate (${vatRateId}) is provided but the organization (${organizationId}) has no VAT methods on ${validOn.toISOString()}`,
-    );
-  }
-
-  const rate = await getVatRateValidOn({
+  const { methods, rates } = await loadInvoiceVat({
     tx,
-    id: vatRateId,
     organizationId,
     validOn,
+    ids: [vatRateId],
   });
-
-  return {
-    methods,
-    rate,
-  };
+  const rate = rates.get(vatRateId);
+  return methods && rate ? { methods, rate } : undefined;
 };

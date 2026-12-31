@@ -8,7 +8,6 @@ import {
 } from "@usenullish/nullish-common";
 import { type Records } from "@usenullish/nullish-schema/records";
 import {
-  INVOICE_CHARGE_LINE_TYPES,
   InvoiceLineType,
   QUANTITY_DECIMALS,
   RATE_SCALE_IN_PERCENT,
@@ -32,65 +31,47 @@ const QUANTITY_SCALE = 10n ** BigInt(QUANTITY_DECIMALS);
 
 const quantitySchema = createTokenSchema({ decimals: QUANTITY_DECIMALS });
 
-export const computeLinesTotal = ({ lines }: { lines: Lines }): LinesTotal => {
-  const sumLines = (lines: Lines): bigint =>
-    lines.reduce(
-      (sum, line) => sum + quantitySchema.parse(`${line.quantity}`) * line.unitPrice,
-      0n,
-    );
+const scaledAmount = (line: Line) => quantitySchema.parse(`${line.quantity}`) * line.unitPrice;
 
-  const items = sumLines(lines.filter(({ type }) => type === InvoiceLineType.ITEM));
-  const discounts = sumLines(lines.filter(({ type }) => type === InvoiceLineType.DISCOUNT));
-
-  const total = divideAndRoundToNearest({
-    value: items - discounts,
-    divisor: QUANTITY_SCALE,
-  });
-
-  const linesSum = lines.reduce((sum, line) => sum + computeLineAmount({ line }), 0n);
-
-  return {
-    total,
-    roundingDifference: total - linesSum,
-    items,
-    discounts,
-    linesSum,
-  };
-};
-
-export const computeLineAmount = ({ line }: { line: Line }): bigint => {
-  const computeItemAmount = ({ quantity, unitPrice }: Line): bigint => {
-    const parsedQuantity = quantitySchema.parse(`${quantity}`);
-
-    // Per-line amounts are truncated (not rounded) deliberately: rounding
-    // each line individually would drift from the true total. The gap is
-    // corrected once, at the total level, via roundingDifference below.
-    return (parsedQuantity * unitPrice) / QUANTITY_SCALE;
-  };
-
-  const computeDiscountAmount = ({ quantity, unitPrice }: Line): bigint => {
-    const parsedQuantity = quantitySchema.parse(`${quantity}`);
-    return divideAndRoundUp({
-      value: parsedQuantity * unitPrice,
-      divisor: QUANTITY_SCALE,
-    });
-  };
-
-  const computeSetOffAmount = ({ quantity, unitPrice }: Line): bigint =>
-    divideAndRoundToNearest({
-      value: quantitySchema.parse(`${quantity}`) * unitPrice,
-      divisor: QUANTITY_SCALE,
-    });
-
-  switch (line.type) {
+// Truncate charge lines and correct the difference once per tax rate.
+// A set-off represents a separate cash-equivalent amount, rounded on its own.
+const lineAmount = ({ type, value }: { type: InvoiceLineType; value: bigint }) => {
+  switch (type) {
     case InvoiceLineType.ITEM:
-      return computeItemAmount(line);
+      return value / QUANTITY_SCALE;
     case InvoiceLineType.DISCOUNT:
-      return -1n * computeDiscountAmount(line);
+      return -divideAndRoundUp({ value, divisor: QUANTITY_SCALE });
     case InvoiceLineType.SETOFF:
-      return -1n * computeSetOffAmount(line);
+      return -divideAndRoundToNearest({ value, divisor: QUANTITY_SCALE });
   }
 };
+
+export const computeLineAmount = ({ line }: { line: Line }): bigint =>
+  lineAmount({ type: line.type, value: scaledAmount(line) });
+
+const chargeTotals = (lines: Lines) => {
+  const accounts = new Map<Line["accountId"], bigint>();
+  let items = 0n,
+    discounts = 0n,
+    linesSum = 0n;
+  for (const line of lines) {
+    if (line.type === InvoiceLineType.SETOFF) continue;
+    const value = scaledAmount(line);
+    if (line.type === InvoiceLineType.ITEM) items += value;
+    else discounts += value;
+    const amount = lineAmount({ type: line.type, value });
+    linesSum += amount;
+    accounts.set(line.accountId, (accounts.get(line.accountId) ?? 0n) + amount);
+  }
+  const total = divideAndRoundToNearest({ value: items - discounts, divisor: QUANTITY_SCALE });
+  return {
+    accounts,
+    totals: { total, roundingDifference: total - linesSum, items, discounts, linesSum },
+  };
+};
+
+export const computeLinesTotal = ({ lines }: { lines: Lines }): LinesTotal =>
+  chargeTotals(lines).totals;
 
 export const computeVat = ({ amount, rate }: { amount: bigint; rate: number }): bigint =>
   divideAndRoundToNearest({
@@ -141,7 +122,7 @@ export interface InvoiceShare {
 
 export interface InvoiceBreakdown {
   shares: InvoiceShare[];
-  setOffs: (Pick<Line, "accountId" | "description"> & { amount: bigint })[];
+  setOffs: (Pick<Line, "accountId" | "description" | "setOffPostingId"> & { amount: bigint })[];
   totals: {
     roundingDifference: bigint;
     subtotal: bigint;
@@ -168,57 +149,49 @@ export const computeInvoiceBreakdown = ({
 }): InvoiceBreakdown => {
   const sum = (values: bigint[]): bigint => values.reduce((total, value) => total + value, 0n);
 
-  const chargeLines = lines.filter(({ type }) => INVOICE_CHARGE_LINE_TYPES.includes(type));
-
-  const setOffs = lines
-    .filter(({ type }) => type === InvoiceLineType.SETOFF)
-    .map((line) => ({
-      accountId: line.accountId,
-      description: line.description,
-      amount: -1n * computeLineAmount({ line }),
-    }));
-
-  // An invoice without lines yet is one empty share at its own rate
-  const vatRateIds = [
-    ...new Set([
-      ...(chargeLines.length === 0 ? [invoice.vatRateId] : []),
-      ...chargeLines.map(({ vatRateId }) => vatRateId ?? invoice.vatRateId),
-    ]),
-  ];
-
-  const sharesWithoutSetOff = vatRateIds.map((vatRateId): Omit<InvoiceShare, "setOff"> => {
-    const shareLines = chargeLines.filter(
-      (line) => (line.vatRateId ?? invoice.vatRateId) === vatRateId,
-    );
-
-    const { total: subtotal, roundingDifference } = computeLinesTotal({ lines: shareLines });
-
-    const accountIds = [...new Set(shareLines.map(({ accountId }) => accountId))];
-
-    const rate = isNullish(vatRateId) ? undefined : rates.get(vatRateId);
-
-    if (!isNullish(vatRateId)) {
-      assertNonNullish(rate, `VAT rate ${vatRateId} of the invoice is not loaded`);
-    }
-
-    const vat = isNullish(rate) ? 0n : computeVat({ amount: subtotal, rate: rate.rate });
-
-    return {
-      vatRateId,
-      accounts: accountIds.map((accountId) => ({
+  const setOffs: InvoiceBreakdown["setOffs"] = [];
+  const charges = new Map<Line["vatRateId"], Lines>();
+  for (const line of lines) {
+    if (line.type === InvoiceLineType.SETOFF) {
+      const { accountId, description, setOffPostingId } = line;
+      setOffs.push({
         accountId,
-        amount: sum(
-          shareLines
-            .filter((line) => line.accountId === accountId)
-            .map((line) => computeLineAmount({ line })),
-        ),
-      })),
-      roundingDifference,
-      subtotal,
-      vat,
-      total: subtotal + vat,
-    };
-  });
+        description,
+        setOffPostingId,
+        amount: -computeLineAmount({ line }),
+      });
+      continue;
+    }
+    const id = line.vatRateId ?? invoice.vatRateId;
+    const group = charges.get(id);
+    if (group) group.push(line);
+    else charges.set(id, [line]);
+  }
+  if (!charges.size) charges.set(invoice.vatRateId, []);
+
+  const sharesWithoutSetOff = Array.from(
+    charges,
+    ([vatRateId, group]): Omit<InvoiceShare, "setOff"> => {
+      const {
+        accounts,
+        totals: { total: subtotal, roundingDifference },
+      } = chargeTotals(group);
+      let vat = 0n;
+      if (!isNullish(vatRateId)) {
+        const rate = rates.get(vatRateId);
+        assertNonNullish(rate, `VAT rate ${vatRateId} of the invoice is not loaded`);
+        vat = computeVat({ amount: subtotal, rate: rate.rate });
+      }
+      return {
+        vatRateId,
+        accounts: Array.from(accounts, ([accountId, amount]) => ({ accountId, amount })),
+        roundingDifference,
+        subtotal,
+        vat,
+        total: subtotal + vat,
+      };
+    },
+  );
 
   const total = sum(sharesWithoutSetOff.map(({ total }) => total));
   const setOff = sum(setOffs.map(({ amount }) => amount));

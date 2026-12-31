@@ -36,7 +36,18 @@ export const InvoiceClientSchema = RecordsSchema.Billing.ClientsSchema.SelectCli
   name: true,
 });
 
+export const AvailableCreditSchema = RecordsSchema.Ledger.PostingsSchema.SelectPostingsSchema.pick({
+  accountId: true,
+  description: true,
+}).extend({
+  postingId: RecordsSchema.Ledger.PostingsSchema.SelectPostingsSchema.shape.id,
+  remaining: z.bigint(),
+  validOn: z.date(),
+  number: z.number(),
+});
+
 export const SelectInvoiceSummariesSchema = z.strictObject({
+  availableCredits: z.array(AvailableCreditSchema).optional(),
   invoice: RecordsSchema.Billing.InvoicesSchema.SelectInvoicesSchema,
   client: InvoiceClientSchema,
   clientBillingSettings:

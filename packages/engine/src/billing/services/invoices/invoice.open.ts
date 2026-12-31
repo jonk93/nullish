@@ -1,10 +1,10 @@
 import { type Tx } from "@usenullish/nullish-db";
 import {
-  assertArrayAtLeastOne,
   assertNonNullish,
   isNullish,
   nonNullish,
   type Option,
+  divideAndRoundToNearest,
   type Result,
   tryCatch,
 } from "@usenullish/nullish-common";
@@ -18,6 +18,7 @@ import {
   VatPaymentMethod,
   INVOICE_CHARGE_LINE_TYPES,
   INVOICE_LINE_VAT_TYPES,
+  INVOICE_RESERVED_ACCOUNT_PURPOSES,
   INVOICE_VAT_TYPES,
 } from "@usenullish/nullish-schema/db";
 import { type Composites } from "@usenullish/nullish-schema/composites";
@@ -27,9 +28,16 @@ import {
   type JournalInsertEntryWithOrgId,
   type JournalInsertWithOrgId,
 } from "./_invoice";
-import { divideAndRoundToNearest } from "@usenullish/nullish-common";
+import {
+  balanceInvoicePostings,
+  clearPosting,
+  exchangeGain,
+  loadInvoiceValuation,
+  type InvoiceValuation,
+} from "../../_helpers/invoice-currency";
 import { listAllLines } from "../../_helpers/lines";
-import { getVatDataValidOn, type VatData } from "../../../core/_helpers/vat";
+import { fundSetOffs, type FundedBreakdown } from "../../_helpers/invoice-credits";
+import { loadInvoiceVat, type VatData } from "../../../core/_helpers/vat";
 import { parseRate } from "../../../_utils/vat";
 import { insertInvoiceJournalEntry } from "../../_helpers/invoice-journal";
 import {
@@ -65,6 +73,8 @@ interface OpenAccounts {
   incomeAccount: SystemAccountId;
   roundingAccount: SystemAccountId;
   accountsReceivable: SystemAccountId;
+  exchangeRateLosses: Option<SystemAccount>;
+  exchangeRateGains: Option<SystemAccount>;
   vatTaxDue: Option<SystemAccount>;
   vatRemunerationReceived: Option<SystemAccount>;
 }
@@ -95,25 +105,19 @@ export class OpenInvoiceService extends InvoiceService {
   #open(): Promise<Result<Invoice>> {
     return tryCatch(async () => {
       return await this._withAuthAndStream(async (tx) => {
-        // 1. Load the invoice
         const invoice = await this._loadInvoice({ tx });
 
-        // 2. The invoice must be a draft to be opened
         this._assertInvoiceStatus({ invoice, status: InvoiceStatus.DRAFT });
 
-        // 3. Load the rest of the data
         const lines = await this.#loadLines({ tx, invoiceId: invoice.id });
 
-        // 4. Load the system accounts
         const systemAccounts = await this._loadSystemAccounts({
           tx,
           organizationId: invoice.organizationId,
         });
 
-        // 5. Load VAT methods and the rates of the invoice and of its lines
         const vat = await this.#loadVat({ tx, invoice, lines });
 
-        // 6. Assert + map system accounts + income account
         const {
           accountsReceivable,
           incomeAccount: systemIncomeAccount,
@@ -129,22 +133,32 @@ export class OpenInvoiceService extends InvoiceService {
           systemIncomeAccount,
         });
 
-        // 7. Prepare journal
-        const breakdown = this.#computeBreakdown({ invoice, lines, vat });
+        const reserved = new Set(
+          INVOICE_RESERVED_ACCOUNT_PURPOSES.map((purpose) => systemAccounts[purpose]?.accountId),
+        );
+        if (lines.some(({ accountId }) => accountId && reserved.has(accountId))) {
+          throw new EngineError(
+            "Choose an account other than the debtor, VAT, rounding or exchange control accounts.",
+          );
+        }
+        const breakdown = await fundSetOffs({
+          tx,
+          invoice,
+          breakdown: this.#computeBreakdown({ invoice, lines, vat }),
+        });
 
-        const journal = this.#prepareJournal({
+        const journal = await this.#prepareJournal({
+          tx,
           invoice,
           breakdown,
           vat,
           accounts: { ...accounts, incomeAccount, accountsReceivable },
         });
 
-        // 8. Create journal ("insert into DB")
         const {
           entry: { id: createdJournalId },
         } = await this._createJournal({ journal, tx });
 
-        // 9. Record the invoice has been opened
         await this.#recordOpen({
           tx,
           organizationId: invoice.organizationId,
@@ -152,14 +166,12 @@ export class OpenInvoiceService extends InvoiceService {
           invoiceId: invoice.id,
         });
 
-        // 10. Update invoice status to "Open"
         const opened = await this._updateInvoiceStatus({
           tx,
           invoiceId: invoice.id,
           status: InvoiceStatus.OPEN,
         });
 
-        // 11. Nothing remains to pay of an invoice its set-offs settle entirely
         return breakdown.totals.payable === 0n
           ? await this._updateInvoiceStatus({
               tx,
@@ -175,7 +187,9 @@ export class OpenInvoiceService extends InvoiceService {
     const lines = await listAllLines(args);
 
     // The lines the client is charged, a set-off alone settles nothing.
-    assertArrayAtLeastOne(lines.filter(({ type }) => INVOICE_CHARGE_LINE_TYPES.includes(type)));
+    if (!lines.some(({ type }) => INVOICE_CHARGE_LINE_TYPES.includes(type))) {
+      throw new EngineError("An invoice needs at least one charge before it can be issued.");
+    }
 
     return lines;
   }
@@ -197,18 +211,7 @@ export class OpenInvoiceService extends InvoiceService {
       ),
     ];
 
-    const vatData = await Promise.all(
-      vatRateIds.map((vatRateId) => getVatDataValidOn({ tx, organizationId, vatRateId, validOn })),
-    );
-
-    const [first] = vatData;
-
-    return {
-      methods: first?.methods,
-      rates: new Map(
-        vatData.flatMap((data) => (isNullish(data) ? [] : [[data.rate.id, data.rate]])),
-      ),
-    };
+    return loadInvoiceVat({ tx, organizationId, validOn, ids: vatRateIds });
   }
 
   #computeBreakdown({
@@ -247,15 +250,17 @@ export class OpenInvoiceService extends InvoiceService {
     return breakdown;
   }
 
-  #prepareJournal({
+  async #prepareJournal({
+    tx,
     invoice,
     ...rest
   }: {
+    tx: Tx;
     invoice: Invoice;
-    breakdown: InvoiceBreakdown;
+    breakdown: FundedBreakdown;
     vat: InvoiceVat;
     accounts: OpenAccounts;
-  }): JournalInsertWithOrgId {
+  }): Promise<JournalInsertWithOrgId> {
     const { organizationId, issueOn } = invoice;
 
     const journalEntry: JournalInsertEntryWithOrgId = {
@@ -268,6 +273,7 @@ export class OpenInvoiceService extends InvoiceService {
       entry: journalEntry,
       postings: this.#prepareJournalPostings({
         invoice,
+        valuation: await loadInvoiceValuation({ tx, invoice }),
         ...rest,
       }),
     };
@@ -285,9 +291,11 @@ export class OpenInvoiceService extends InvoiceService {
     breakdown: { shares, setOffs },
     vat,
     accounts,
+    valuation,
   }: {
+    valuation: InvoiceValuation;
     invoice: Invoice;
-    breakdown: InvoiceBreakdown;
+    breakdown: FundedBreakdown;
     vat: InvoiceVat;
     accounts: OpenAccounts;
   }): JournalInsertPostings {
@@ -308,7 +316,7 @@ export class OpenInvoiceService extends InvoiceService {
     const positive = (postings: JournalInsertPostings): JournalInsertPostings =>
       postings.filter(({ debit, credit }) => debit > 0n || credit > 0n);
 
-    return positive([
+    const postings = positive([
       ...shares.flatMap((share) =>
         this.#prepareSharePostings({ share, vat, accounts, common, invoice }),
       ),
@@ -326,12 +334,28 @@ export class OpenInvoiceService extends InvoiceService {
         credit: setOff,
         vatRateId: this._shareVatRateId({ invoice, vatRateId }),
       })),
-      ...setOffs.map(({ accountId, description, amount }) => {
+      ...setOffs.flatMap(({ accountId, description, amount, settled, exchangeRate }) => {
         assertNonNullish(accountId, "A set-off line has no account");
-
-        return { ...common, accountId, description, debit: amount, credit: 0n };
+        return clearPosting({
+          posting: { ...common, accountId, description, exchangeRate, debit: amount, credit: 0n },
+          settled,
+          valuation,
+        });
       }),
     ]);
+
+    return balanceInvoicePostings({
+      postings,
+      valuation,
+      rounding: accounts.roundingAccount,
+      gains: accounts.exchangeRateGains,
+      losses: accounts.exchangeRateLosses,
+      gain: setOffs.reduce(
+        (sum, { amount, exchangeRate }) =>
+          sum + exchangeGain({ amount, exchangeRate, invoice, valuation }),
+        0n,
+      ),
+    });
   }
 
   #prepareSharePostings({
@@ -510,6 +534,8 @@ export class OpenInvoiceService extends InvoiceService {
     systemAccounts: {
       debtor: accountsReceivable,
       default_income: incomeAccount,
+      exchange_rate_losses: exchangeRateLosses,
+      exchange_rate_gains: exchangeRateGains,
       rounding_differences: roundingAccount,
       vat_remuneration_received: vatRemunerationReceived,
       vat_tax_due: vatTaxDue,
@@ -521,7 +547,10 @@ export class OpenInvoiceService extends InvoiceService {
     accountsReceivable: SystemAccount;
     incomeAccount: Option<SystemAccount>;
     roundingAccount: SystemAccount;
-  } & Pick<OpenAccounts, "vatTaxDue" | "vatRemunerationReceived"> {
+  } & Pick<
+    OpenAccounts,
+    "vatTaxDue" | "vatRemunerationReceived" | "exchangeRateLosses" | "exchangeRateGains"
+  > {
     assertNonNullish(
       accountsReceivable,
       `Organization ${organizationId} has no debtor system account`,
@@ -536,6 +565,8 @@ export class OpenInvoiceService extends InvoiceService {
       accountsReceivable,
       incomeAccount,
       roundingAccount,
+      exchangeRateLosses,
+      exchangeRateGains,
       vatTaxDue,
       vatRemunerationReceived,
     };

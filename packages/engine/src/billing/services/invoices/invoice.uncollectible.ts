@@ -1,52 +1,28 @@
-import {
-  type InvoiceData,
-  InvoiceService,
-  type InvoiceServiceArgs,
-  type InvoiceSystemAccounts,
-  type InvoiceVatAccounts,
-  type JournalInsertEntryWithOrgId,
-  type JournalInsertWithOrgId,
-} from "./_invoice";
+import { type InvoiceDataShare, InvoiceService, type InvoiceServiceArgs } from "./_invoice";
 import {
   assertNonNullish,
-  isNullish,
-  type Option,
+  divideAndRoundToNearest,
+  isArrayAtLeastOne,
+  nonNullish,
   type Result,
   tryCatch,
 } from "@usenullish/nullish-common";
+import type { Tx } from "@usenullish/nullish-db";
+import type { Composites } from "@usenullish/nullish-schema/composites";
 import { type Records } from "@usenullish/nullish-schema/records";
 import {
   InvoiceStatus,
+  RATE_SCALE_IN_PERCENT,
+  VatType,
   InvoiceJournalEntryType,
-  SystemAccountPurpose,
 } from "@usenullish/nullish-schema/db";
-import type { Composites } from "@usenullish/nullish-schema/composites";
+import { listVatRatesWithGeneratedPostings } from "../../../ledger/_helpers/journal-vat";
+import { parseRate } from "../../../_utils/vat";
+import { balanceInvoicePostings, loadInvoiceValuation } from "../../_helpers/invoice-currency";
 import { insertInvoiceJournalEntry } from "../../_helpers/invoice-journal";
 import { type Services, ServicesSchema } from "@usenullish/nullish-schema/services";
 
 type Invoice = Records["Billing"]["Invoices"]["Select"];
-
-type PostingSelect = Records["Ledger"]["Postings"]["Select"];
-type PostingsSelect = PostingSelect[];
-
-type JournalInsertPostings = Composites["Journal"]["Insert"]["postings"];
-type JournalInsertPosting = JournalInsertPostings[number];
-
-type SystemAccount = Records["Ledger"]["SystemAccounts"]["Select"];
-type SystemAccountsByPurpose = Record<SystemAccountPurpose, Option<SystemAccount>>;
-
-interface UncollectibleSystemAccounts extends InvoiceSystemAccounts {
-  badDebts: SystemAccount;
-}
-
-interface UncollectibleData extends InvoiceData {
-  accounts: UncollectibleSystemAccounts;
-}
-
-interface PrepareUncollectibleJournalArgs {
-  invoice: Invoice;
-  uncollectibleData: UncollectibleData;
-}
 
 export class UncollectibleInvoiceService extends InvoiceService {
   private constructor(args: InvoiceServiceArgs) {
@@ -66,223 +42,145 @@ export class UncollectibleInvoiceService extends InvoiceService {
   #writeOff(args: Services["Invoices"]["Uncollectible"]["Args"]): Promise<Result<Invoice>> {
     return tryCatch(async () => {
       return await this._withAuthAndStream(async (tx) => {
-        // 0. Validate the arguments
-        const uncollectibleArgs =
+        const { validOn } =
           ServicesSchema.InvoicesSchema.UncollectibleInvoiceArgsSchema.parse(args);
-
-        // 1. Load the invoice
         const invoice = await this._loadInvoice({ tx });
-
-        // 2. Invoice must be open to be written off
         this._assertInvoiceStatus({ invoice, status: InvoiceStatus.OPEN });
 
-        // 3. Load invoice postings (opening + payment postings)
-        const postings = await this._loadPostings({
-          tx,
-          invoiceId: invoice.id,
-        });
-
-        // 4. Load system accounts & VAT methods and rate
-        const [systemAccounts, methods] = await Promise.all([
-          this._loadSystemAccounts({
-            tx,
-            organizationId: invoice.organizationId,
-          }),
+        const { organizationId, id: invoiceId, currency, exchangeRate } = invoice;
+        const [postings, systemAccounts, methods, valuation] = await Promise.all([
+          this._loadPostings({ tx, invoiceId }),
+          this._loadSystemAccounts({ tx, organizationId }),
           this._loadVatMethods({ tx, invoice }),
+          loadInvoiceValuation({ tx, invoice }),
         ]);
-
-        // 5. Assert & map uncollectible & VAT system accounts separately
-        const uncollectibleAccounts = this.#assertAndMapSystemAccounts({
-          systemAccounts,
-          organizationId: invoice.organizationId,
-        });
+        const {
+          debtor: receivable,
+          bad_debts: badDebts,
+          rounding_differences: rounding,
+        } = systemAccounts;
+        assertNonNullish(receivable, `Organization ${organizationId} has no debtor system account`);
+        assertNonNullish(
+          badDebts,
+          `Organization ${organizationId} has no bad_debts system account`,
+        );
+        assertNonNullish(
+          rounding,
+          `Organization ${organizationId} has no rounding_differences system account`,
+        );
 
         const vatAccounts = this._assertAndMapVatSystemAccounts({
           systemAccounts,
-          organizationId: invoice.organizationId,
+          organizationId,
           methods,
           invoice,
           postings,
         });
-
-        // 6. Map uncollectible balances & remaining unrealized VAT
-        const uncollectibleData = this.#assertAndMapUncollectibleData({
+        const accounts = { receivable };
+        const data = this._assertAndMapInvoiceData({
           invoice,
-          uncollectibleAccounts,
-          vatAccounts,
+          invoiceAccounts: accounts,
           postings,
+          vatAccounts,
         });
-
-        // 7. Prepare uncollectible journal entry
-        const journal = this.#prepareJournal({
+        const { postings: writeOff, net } = this._prepareSettlement({
           invoice,
-          uncollectibleData,
-          ...uncollectibleArgs,
+          data: { ...data, accounts },
+          valuation,
         });
+        const reversals =
+          vatAccounts.type === "vat-agreed"
+            ? await this.#agreedTaxReversals({
+                tx,
+                invoice,
+                postings: postings.invoice,
+                shares: data.shares,
+                taxDueId: systemAccounts.vat_tax_due?.accountId,
+              })
+            : [];
+        writeOff.push(...reversals);
+        const loss = reversals.reduce((amount, row) => amount - row.debit, net);
+        if (loss > 0n) {
+          writeOff.push({
+            accountId: badDebts.accountId,
+            debit: loss,
+            credit: 0n,
+            vatRateId: null,
+            description: null,
+            currency,
+            exchangeRate,
+          });
+        }
 
-        // 8. Create journal entry
         const {
-          entry: { id: createdJournalId },
-        } = await this._createJournal({ journal, tx });
-
-        // 9. Record uncollectible journal link
+          entry: { id: journalEntryId },
+        } = await this._createJournal({
+          tx,
+          journal: {
+            entry: { organizationId, validOn: validOn ?? new Date(), reference: null },
+            postings: balanceInvoicePostings({ postings: writeOff, valuation, rounding }),
+          },
+        });
         await insertInvoiceJournalEntry({
           tx,
-          organizationId: invoice.organizationId,
-          journalEntryId: createdJournalId,
-          invoiceId: invoice.id,
+          organizationId,
+          journalEntryId,
+          invoiceId,
           entryType: InvoiceJournalEntryType.UNCOLLECTIBLE,
         });
-
-        // 10. Update status to "Uncollectible"
-        return this._updateInvoiceStatus({
-          tx,
-          invoiceId: invoice.id,
-          status: InvoiceStatus.UNCOLLECTIBLE,
-        });
+        return this._updateInvoiceStatus({ tx, invoiceId, status: InvoiceStatus.UNCOLLECTIBLE });
       });
     });
   }
 
-  #assertAndMapSystemAccounts({
-    systemAccounts: { debtor: accountsReceivable, bad_debts: badDebts },
-    organizationId,
-  }: {
-    systemAccounts: SystemAccountsByPurpose;
-    organizationId: Invoice["organizationId"];
-  }): UncollectibleSystemAccounts {
-    assertNonNullish(
-      accountsReceivable,
-      `Organization ${organizationId} has no debtor system account`,
-    );
-
-    assertNonNullish(badDebts, `Organization ${organizationId} has no bad_debts system account`);
-
-    return {
-      receivable: accountsReceivable,
-      badDebts,
-    };
-  }
-
-  #assertAndMapUncollectibleData({
+  // Agreed VAT was declared at issue. Reverse only the unpaid gross of each
+  // taxable share, using the same basis as the declaration's Box 235.
+  async #agreedTaxReversals({
+    tx,
     invoice,
-    uncollectibleAccounts,
-    vatAccounts,
     postings,
+    shares,
+    taxDueId,
   }: {
+    tx: Tx;
     invoice: Invoice;
-    uncollectibleAccounts: UncollectibleSystemAccounts;
-    vatAccounts: InvoiceVatAccounts;
-    postings: { invoice: PostingsSelect; payments: PostingsSelect };
-  }): UncollectibleData {
-    return {
-      ...this._assertAndMapInvoiceData({
-        invoice,
-        invoiceAccounts: uncollectibleAccounts,
-        postings,
-        vatAccounts,
-      }),
-      accounts: uncollectibleAccounts,
-    };
-  }
+    postings: Records["Ledger"]["Postings"]["Select"][];
+    shares: InvoiceDataShare[];
+    taxDueId: string | undefined;
+  }): Promise<Composites["Journal"]["Insert"]["postings"]> {
+    const { organizationId, currency, exchangeRate } = invoice;
+    assertNonNullish(taxDueId, `Organization ${organizationId} has no vat_tax_due system account`);
+    const vatRateIds = postings
+      .filter(({ accountId, credit }) => accountId === taxDueId && credit > 0n)
+      .map(({ vatRateId }) => vatRateId ?? invoice.vatRateId)
+      .filter(nonNullish);
+    if (!isArrayAtLeastOne(vatRateIds)) return [];
 
-  #prepareJournal({
-    invoice,
-    uncollectibleData,
-    validOn,
-  }: PrepareUncollectibleJournalArgs & {
-    validOn?: Services["Invoices"]["Uncollectible"]["Args"]["validOn"];
-  }): JournalInsertWithOrgId {
-    const { organizationId } = invoice;
-
-    const entry: JournalInsertEntryWithOrgId = {
-      organizationId,
-      validOn: validOn ?? new Date(),
-      reference: null,
-    };
-
-    return {
-      entry,
-      postings: this.#prepareJournalPostings({
-        invoice,
-        uncollectibleData,
-      }),
-    };
-  }
-
-  /**
-   * Each share (VAT rate) of the invoice is written off on its own: what remains of its receivable is
-   * cleared and its VAT not yet realized is taken back. The loss is what is left, VAT excluded.
-   */
-  #prepareJournalPostings({
-    invoice,
-    uncollectibleData: {
-      shares,
-      accounts: {
-        receivable: { accountId: accountsReceivableId },
-        badDebts: { accountId: badDebtsAccountId },
-      },
-      vat,
-    },
-  }: PrepareUncollectibleJournalArgs): JournalInsertPostings {
-    const common: Pick<JournalInsertPosting, "description" | "currency" | "exchangeRate"> = {
-      description: null,
-      currency: invoice.currency,
-      exchangeRate: invoice.exchangeRate,
-    };
-
-    const writeOffs = shares.map(
-      ({
-        vatRateId,
-        total,
-        alreadyReceivedPaymentsTotal,
-        vat: { due, alreadyReceivedAmount },
-      }) => ({
-        vatRateId,
-        remainingReceivable:
-          total > alreadyReceivedPaymentsTotal ? total - alreadyReceivedPaymentsTotal : 0n,
-        unrealizedVatToReverse: due > alreadyReceivedAmount ? due - alreadyReceivedAmount : 0n,
-      }),
-    );
-
-    const netBadDebtLoss = writeOffs.reduce(
-      (loss, { remainingReceivable, unrealizedVatToReverse }) =>
-        loss + remainingReceivable - unrealizedVatToReverse,
-      0n,
-    );
-
-    const clearReceivablePostings: JournalInsertPostings = writeOffs.map(
-      ({ vatRateId, remainingReceivable }) => ({
-        ...common,
-        accountId: accountsReceivableId,
-        debit: 0n,
-        credit: remainingReceivable,
-        vatRateId: this._shareVatRateId({ invoice, vatRateId }),
-      }),
-    );
-
-    const badDebtExpensePosting: JournalInsertPosting = {
-      ...common,
-      accountId: badDebtsAccountId,
-      debit: netBadDebtLoss,
-      credit: 0n,
-      vatRateId: null,
-    };
-
-    const reverseUnrealizedVatPostings: JournalInsertPostings = isNullish(vat)
-      ? []
-      : writeOffs.map(({ vatRateId, unrealizedVatToReverse }) => ({
-          ...common,
-          accountId: vat.accounts.remunerationReceived.accountId,
-          debit: unrealizedVatToReverse,
-          credit: 0n,
-          vatRateId,
-        }));
-
-    return [
-      ...clearReceivablePostings,
-      badDebtExpensePosting,
-      ...reverseUnrealizedVatPostings,
-    ].filter(({ debit, credit }) => debit > 0n || credit > 0n);
+    const rates = await listVatRatesWithGeneratedPostings({ tx, organizationId, vatRateIds });
+    const byRate = new Map(shares.map((share) => [share.vatRateId, share]));
+    return rates.flatMap(({ id, type, rate, netRate }) => {
+      const share = byRate.get(id);
+      if (!share) return [];
+      const amount = share.total - share.alreadyReceivedPaymentsTotal;
+      const effective = type === VatType.SALES_TAX_DUE;
+      const percent = parseRate(effective ? rate : (netRate ?? 0));
+      const debit = divideAndRoundToNearest({
+        value: amount * percent,
+        divisor: effective ? RATE_SCALE_IN_PERCENT + percent : RATE_SCALE_IN_PERCENT,
+      });
+      return debit > 0n
+        ? [
+            {
+              accountId: taxDueId,
+              debit,
+              credit: 0n,
+              vatRateId: id,
+              description: null,
+              currency,
+              exchangeRate,
+            },
+          ]
+        : [];
+    });
   }
 }
