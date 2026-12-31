@@ -91,11 +91,12 @@ export const InvoiceTemplateDataSchema = z.strictObject({
         )
         .describe("VAT by rate: a line follows the rate of the invoice or its own"),
       total: z.string().describe("Total including VAT, formatted with its currency"),
+      paid: z.string().nullable().describe("Payments already applied, negative and formatted with currency, null without payments"),
       payable: z
         .string()
         .nullable()
         .describe(
-          "What remains to pay once the set-offs are deducted from the total, formatted with its currency, null without set-off",
+          "Outstanding balance after set-offs and payments, formatted with currency, null when equal to the total",
         ),
     }),
     lines: z.array(

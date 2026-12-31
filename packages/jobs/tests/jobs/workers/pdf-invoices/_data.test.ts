@@ -62,6 +62,7 @@ const lines = [
     version: 1,
     vatRateId: null,
     accountId: null,
+    setOffPostingId: null,
     amount: 3125n,
   },
   {
@@ -75,6 +76,7 @@ const lines = [
     version: 1,
     vatRateId: null,
     accountId: null,
+    setOffPostingId: null,
     amount: -500n,
   },
 ];
@@ -246,7 +248,25 @@ describe("buildInvoiceTemplateData", () => {
     ]);
   });
 
-  test("returns nothing to pay apart without set-off", () => {
+  test("refuses to omit a missing VAT rate", () => {
+    expect(() => build({ vatRates: [] })).toThrow(VAT_RATE_ID);
+  });
+
+  test.each([
+    { setOff: 35000n, paid: 50000n, remaining: 23100n, expected: "$231.00" },
+    { setOff: 35000n, paid: 73100n, remaining: 0n, expected: "$0.00" },
+    { setOff: 0n, paid: 50000n, remaining: 58100n, expected: "$581.00" },
+  ])(
+    "prints the outstanding balance after a payment of $paid and set-off of $setOff",
+    ({ expected, ...balance }) => {
+      const { invoice } = build({ amounts: { ...amounts, balance } }).nullish;
+      expect(invoice.total).toBe("$1,081.00");
+      expect(invoice.payable).toBe(expected);
+      expect(invoice.paid).toBe(balance.paid === 50000n ? "-$500.00" : "-$731.00");
+    },
+  );
+
+  test("omits the separate amount due when it equals the gross amount", () => {
     const { invoice, setOffs } = build().nullish;
 
     expect(invoice.payable).toBeNull();
@@ -268,6 +288,7 @@ describe("buildInvoiceTemplateData", () => {
           updatedAt: new Date(Date.UTC(2026, 2, 1)),
           version: 1,
           vatRateId: null,
+          setOffPostingId: "77777777-7777-4777-8777-777777777777",
           accountId: "66666666-6666-4666-8666-666666666666",
           type: InvoiceLineType.SETOFF,
           description: "Advance payment",

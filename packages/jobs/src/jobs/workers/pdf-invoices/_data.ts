@@ -90,13 +90,15 @@ export const buildInvoiceTemplateData = ({
   const toRate = (rate: VatRate["rate"]): string =>
     `${toDecimal({ value: `${rate}`, maximumFractionDigits: RATE_DECIMALS })} %`;
 
-  // The VAT by rate: one share of the invoice per rate of its lines
+  const rates = new Map(vatRates.map(({ id, rate }) => [id, rate]));
   const vats = shares.flatMap(({ vatRateId, subtotal, vat }) => {
-    const rate = vatRates.find(({ id }) => id === vatRateId)?.rate;
+    if (isNullish(vatRateId)) {
+      return [];
+    }
+    const rate = rates.get(vatRateId);
+    assertNonNullish(rate, `VAT rate ${vatRateId} missing while preparing invoice PDF`);
 
-    return isNullish(rate)
-      ? []
-      : [{ rate: toRate(rate), subtotal: toAmount(subtotal), amount: toAmount(vat) }];
+    return [{ rate: toRate(rate), subtotal: toAmount(subtotal), amount: toAmount(vat) }];
   });
 
   const [singleVat, ...otherVats] = vats;
@@ -137,7 +139,8 @@ export const buildInvoiceTemplateData = ({
         vatRate: isNullish(singleVat) || otherVats.length > 0 ? null : singleVat.rate,
         vats,
         total: toAmount(totals.total),
-        payable: balance.setOff === 0n ? null : toAmount(totals.total - balance.setOff),
+        paid: balance.paid === 0n ? null : toAmount(-balance.paid),
+        payable: balance.remaining === totals.total ? null : toAmount(balance.remaining),
       },
       setOffs: lines
         .filter(({ type }) => type === InvoiceLineType.SETOFF)

@@ -222,11 +222,13 @@ describe("PdfInvoicesWorker", () => {
       const { data: partial } = await prepare(pdf);
       expect(partial.nullish.frankencoin?.url).toContain("amount=15000000000000000000&");
       expect(partial.nullish.qrBill).toContain("15.00");
+      expect(partial.nullish.invoice.payable).toContain("15.00");
 
       expect((await pay.pay({ ...payment, amount: 1500n })).status).toBe("success");
       const { data: paid } = await prepare(pdf);
       expect(paid.nullish.frankencoin).toBeNull();
       expect(paid.nullish.qrBill).toBeUndefined();
+      expect(paid.nullish.invoice.payable).toContain("0.00");
     });
 
     test("rejects an IBAN as a wallet recipient", async () => {
