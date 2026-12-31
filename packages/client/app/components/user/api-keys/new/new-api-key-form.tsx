@@ -18,6 +18,8 @@ import {
 import { useI18n } from "~/kit/i18n/i18n.context";
 import { replacePlaceholders } from "~/kit/i18n/i18n.utils";
 import { buildFormSubmit } from "~/kit/utils/form.utils";
+import { testId } from "~/kit/tests/test.utils";
+import { testIds } from "~/kit/tests/test-ids.constants";
 
 const EXPIRATION_DAYS = [
   API_KEY_DEFAULT_EXPIRATION_DAYS,
@@ -26,13 +28,7 @@ const EXPIRATION_DAYS = [
   API_KEY_MAX_EXPIRATION_DAYS,
 ] as const;
 
-export const NewApiKeyForm = ({
-  onAction,
-  pending,
-}: {
-  onAction: (payload: FormData) => void;
-  pending: boolean;
-}) => {
+export const NewApiKeyForm = ({ onAction }: { onAction: (payload: FormData) => void }) => {
   const { i18n } = useI18n();
 
   const nameId = useId();
@@ -60,7 +56,13 @@ export const NewApiKeyForm = ({
       <FieldGroup>
         <Field>
           <FieldLabel htmlFor={nameId}>{i18n.core.label.name}</FieldLabel>
-          <Input id={nameId} name="name" maxLength={32} required />
+          <Input
+            id={nameId}
+            name="name"
+            maxLength={32}
+            required
+            {...testId(testIds.apiKeys.name)}
+          />
         </Field>
 
         <Field>
@@ -117,8 +119,8 @@ export const NewApiKeyForm = ({
         </Field>
 
         <Field>
-          <Button type="submit" disabled={pending}>
-            {pending ? i18n.api_keys.state.creating : i18n.api_keys.action.create}
+          <Button type="submit" {...testId(testIds.apiKeys.create)}>
+            {i18n.api_keys.action.create}
           </Button>
         </Field>
       </FieldGroup>

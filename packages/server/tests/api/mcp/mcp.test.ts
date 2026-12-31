@@ -873,7 +873,6 @@ describe("mcp", () => {
         args: {
           organizationId: orgId,
           values: {
-            status: "open",
             startOn: { __date__: "2026-01-01" },
             endOn: { __date__: "2026-12-31" },
           },
@@ -894,7 +893,6 @@ describe("mcp", () => {
         args: {
           organizationId: closeOrgId,
           values: {
-            status: "open",
             startOn: { __date__: "2026-01-01" },
             endOn: { __date__: "2026-12-31" },
           },
@@ -905,7 +903,6 @@ describe("mcp", () => {
         args: {
           organizationId: closeOrgId,
           values: {
-            status: "open",
             startOn: { __date__: "2027-01-01" },
             endOn: { __date__: "2027-12-31" },
           },
@@ -934,7 +931,6 @@ describe("mcp", () => {
         args: {
           organizationId: closeOrgId,
           values: {
-            status: "open",
             startOn: { __date__: "2026-01-01" },
             endOn: { __date__: "2026-12-31" },
           },
@@ -1080,7 +1076,6 @@ describe("mcp", () => {
         args: {
           organizationId: reportOrgId,
           values: {
-            status: "open",
             startOn: { __date__: "2026-01-01" },
             endOn: { __date__: "2026-12-31" },
           },
@@ -1552,7 +1547,6 @@ describe("mcp", () => {
         args: {
           organizationId: closeOrgId,
           values: {
-            status: "open",
             startOn: { __date__: "2026-01-01" },
             endOn: { __date__: "2026-12-31" },
           },
