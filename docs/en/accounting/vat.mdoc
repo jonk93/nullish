@@ -71,6 +71,16 @@ When you've filed a declaration, **Close** its VAT period. It can't be changed a
 
 The entries of that period can still be changed as long as the year is open, so be careful not to touch anything you've already declared.
 
+### Rounding with the net rate method
+
+If your base currency is CHF, nullish automatically reconciles rounding differences when you close a VAT period. For each net rate and declaration box, it compares the VAT booked on individual transactions with the VAT calculated on the period's gross turnover.
+
+For example, at a net rate of 6.2 %, a sale of CHF 110.26 including VAT gives CHF 6.84 in VAT due. Two such sales add up to CHF 13.68 in VAT. The declaration rounds once on the combined CHF 220.52, giving CHF 13.67. Closing the period reduces VAT due by CHF 0.01.
+
+To find the adjustment, look for `VAT rounding` in the [journal](/en/accounting/journal/) under **Reference**. The entry is dated the last day of the period and posts the difference between **VAT due** and **Rounding differences**. Your invoices and declaration stay unchanged.
+
+If the amounts match, there's no entry. If a particular rate and box include migrated entries or an unexplained difference, nullish skips that combination.
+
 ## VAT declaration
 
 Under **Accounting → VAT declaration**, pick a VAT period: nullish fills in the boxes of the tax administration's form, from turnover to the tax payable. Copy the figures into the ESTV ePortal.

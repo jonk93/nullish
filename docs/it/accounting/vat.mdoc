@@ -71,6 +71,16 @@ Inoltrato il rendiconto, **Chiudi** il periodo IVA: da lì in poi non si tocca p
 
 Le registrazioni di quel periodo si possono ancora modificare finché l'esercizio è aperto: fai quindi attenzione a non toccare ciò che hai già dichiarato.
 
+### Arrotondamenti con il metodo delle aliquote saldo
+
+Se la tua valuta di base è il CHF, nullish compensa automaticamente le differenze di arrotondamento quando chiudi un periodo IVA. Per ogni aliquota saldo e ogni cifra del rendiconto, nullish confronta l'IVA contabilizzata sulle singole operazioni con quella calcolata sulla cifra d'affari lorda del periodo.
+
+Per esempio, su due vendite di CHF 110.26 ciascuna, IVA inclusa, con un'aliquota saldo del 6,2 % l'IVA dovuta è di CHF 6.84 per vendita, ossia CHF 13.68 in totale. Nel rendiconto l'arrotondamento avviene una sola volta su CHF 220.52 e l'IVA ammonta a CHF 13.67. Alla chiusura, l'IVA dovuta diminuisce quindi di un centesimo.
+
+Nel [giornale](/it/accounting/journal/) cerca `VAT rounding` sotto **Riferimento**. La registrazione, datata l'ultimo giorno del periodo, movimenta i conti **IVA dovuta** e **Differenze di arrotondamento**. Le fatture e il rendiconto restano invariati.
+
+Se gli importi coincidono, non viene creata alcuna registrazione. Se per una determinata aliquota e cifra ci sono registrazioni migrate o una differenza inspiegata, nullish salta quella combinazione.
+
 ## Rendiconto IVA
 
 Sotto **Contabilità → Rendiconto IVA**, scegli un periodo IVA: nullish compila le cifre del modulo AFC, dalla cifra d'affari all'imposta dovuta. Tu riporti i valori nell'ePortal dell'AFC.
