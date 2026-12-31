@@ -6,6 +6,14 @@ Database connection, migrations, user contexts and statement helpers.
 
 The migrations live in `migrations/` and run in order. A lot of business rules are enforced by the database itself, with triggers and constraints, and are listed below.
 
+### Upgrading an existing database
+
+Run `bun run packages/cli/src/index.ts upgrade` from the target checkout with the database environment set. This reads `system.migrations` and checks names and SQL hashes before listing the pending migrations. It stops on changed, unknown, duplicate or unnamed records. An earlier timestamp alone is expected when two branches merge. Drizzle selects missing names and runs their SQL in order in one transaction. Keep the original files and history intact.
+
+Rehearse on an isolated restore first. With writers stopped, run the same command with `--apply`, then run the read-only check again. Verify that nothing is pending and compare postings, open invoices and VAT declarations before starting the new server.
+
+The upgrade regression runs with `bun run packages/db/tests/upgrades/fork.ts [revision]` from a full checkout. It needs a disposable local PostgreSQL cluster with an empty `nullish_upgrade` database and the usual `NULLISH_DB_*` settings. It starts at `9b165424` by default, seeds an invoice and balanced postings, then checks the upgrade and a second startup.
+
 ### Adding a migration
 
 A schema change (Drizzle tables, views) is generated with `bun run db:generate`.
