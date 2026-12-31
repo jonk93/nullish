@@ -268,10 +268,29 @@ The built-in templates, a good start, are in `packages/templates/emails` of the 
 
 ## Operate it
 
-- **Updates**: change the version of both images in `docker-compose.yml`, then `docker compose pull && docker compose up -d`. Migrations run on start.
+- **Updates**: pin both images to the same release and rehearse the upgrade below before running `docker compose up -d`. The server applies pending migrations on startup.
 - **Backups**: back up the database, e.g. with `pg_dump`.
 - **Health**: `GET /api/health` returns `{"status":"ok"}`.
 - **Logs**: `docker compose logs -f server`.
+
+### Check an upgrade before starting the server
+
+Back up the database and file storage. First rehearse on an isolated restore. Point Compose at the restored database and use the new server image built from this fork. With PostgreSQL running, preview the upgrade without starting the server or writing to the database.
+
+```sh
+docker compose run --rm --no-deps server ./cli upgrade
+```
+
+The CLI checks the names and SQL hashes of applied migrations. A pending migration can have an earlier timestamp after a merge. Review the list. If the history check fails, stop and investigate. Never rename migrations or edit `system.migrations` to clear a warning.
+
+With all writers stopped, apply the pending migrations once and check again.
+
+```sh
+docker compose run --rm --no-deps server ./cli upgrade --apply
+docker compose run --rm --no-deps server ./cli upgrade
+```
+
+Expect zero pending migrations. Compare the trial balance, outstanding invoices and VAT declarations with the original. Before repeating this in production, stop all writers and take a fresh backup. If you need to roll back after a successful migration, restore the matching backup before restarting the previous version.
 
 ### Command line
 
