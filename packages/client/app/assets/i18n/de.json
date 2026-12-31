@@ -460,7 +460,8 @@
       "general": "Allgemein",
       "more_options": "Einstellungen",
       "wallet_relation": "Frankencoin-Wallet",
-      "no_wallet_relation": "Keine Zahlung in Frankencoin"
+      "no_wallet_relation": "Keine Zahlung in Frankencoin",
+      "set_off": "Verrechnet"
     },
     "text": {
       "details": "Rechnungsdetails",
@@ -521,13 +522,17 @@
     "label": {
       "quantity": "Menge",
       "unit_price": "Einzelpreis",
-      "amount": "Betrag"
+      "amount": "Betrag",
+      "invoice_vat_rate": "Wie die Rechnung",
+      "invoice_account": "Ertragskonto der Rechnung",
+      "setoff_account": "Verrechnetes Konto"
     },
     "text": {
       "title": "Positionen",
       "empty": "Noch keine Position.",
       "delete_title": "Die Position {name} löschen?",
-      "delete_description": "Die Position wird aus dem Rechnungsentwurf entfernt. Diese Aktion kann nicht rückgängig gemacht werden."
+      "delete_description": "Die Position wird aus dem Rechnungsentwurf entfernt. Diese Aktion kann nicht rückgängig gemacht werden.",
+      "setoff_hint": "Eine Verrechnung gleicht ein Guthaben des Kunden mit dem Total nach MWST aus. Sie senkt den offenen Betrag, nicht den Umsatz und nicht die MWST."
     },
     "toast": {
       "create_success": "Die Position ist hinzugefügt.",
@@ -537,7 +542,8 @@
     },
     "type": {
       "item": "Artikel",
-      "discount": "Rabatt"
+      "discount": "Rabatt",
+      "setoff": "Verrechnung"
     }
   },
   "journal": {

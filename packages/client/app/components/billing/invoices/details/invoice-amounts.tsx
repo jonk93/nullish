@@ -17,6 +17,9 @@ export const InvoiceAmounts = () => {
         { label: i18n.invoices.label.subtotal, amount: amounts.totals.subtotal },
         { label: i18n.invoices.label.vat, amount: amounts.totals.vat },
         { label: i18n.invoices.label.total, amount: amounts.totals.total },
+        ...(amounts.balance.setOff === 0n
+          ? []
+          : [{ label: i18n.invoices.label.set_off, amount: -amounts.balance.setOff }]),
         { label: i18n.invoices.label.paid, amount: amounts.balance.paid },
         { label: i18n.invoices.label.remaining, amount: amounts.balance.remaining },
       ].map(({ label, amount }) => (

@@ -4,6 +4,7 @@ import {
   ACQUISITION_TAX_TYPES,
   IMPORT_TAX_TYPES,
   INPUT_TAX_TYPES,
+  INVOICE_LINE_VAT_TYPES,
   INVOICE_VAT_TYPES,
   VatPaymentMethod,
   VatType,
@@ -97,6 +98,27 @@ export const isInvoiceVatRateUsableOn = ({
   const method = findVatMethodOn({ date, vatMethods, periods });
 
   return isNullish(method) || INVOICE_VAT_TYPES[method.paymentMethod].includes(rate.type);
+};
+
+// A line can also name a non-consideration, which the invoice itself cannot
+export const isLineVatRateUsableOn = ({
+  rate,
+  date,
+  vatMethods,
+  periods,
+}: {
+  rate: VatRate;
+  date: string;
+  vatMethods: VatMethod[];
+  periods: Period[];
+}): boolean => {
+  if (!isVatRateUsableOn({ rate, date, vatMethods, periods })) {
+    return false;
+  }
+
+  const method = findVatMethodOn({ date, vatMethods, periods });
+
+  return isNullish(method) || INVOICE_LINE_VAT_TYPES[method.paymentMethod].includes(rate.type);
 };
 
 export const selectableInvoiceVatRates = ({

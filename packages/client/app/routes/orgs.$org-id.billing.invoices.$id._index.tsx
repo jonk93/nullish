@@ -1,4 +1,5 @@
 import type { Route } from "./+types/orgs.$org-id.billing.invoices.$id._index";
+import { VatRatesServer } from "~/context/server/vat+rates.server";
 import { LineSummariesServer } from "~/context/server/invoice+line-summaries.server";
 import { useInvoice } from "~/context/contexts/invoice.context";
 import { Pagination } from "~/components/core/pagination";
@@ -18,7 +19,12 @@ export const handle: BreadcrumbHandle = {
 };
 
 export const loader = async (args: Route.LoaderArgs) => {
-  return await LineSummariesServer.create().listLineSummariesByInvoiceId(args);
+  const [lines, vatRates] = await Promise.all([
+    LineSummariesServer.create().listLineSummariesByInvoiceId(args),
+    VatRatesServer.create().listAllVatRates(args),
+  ]);
+
+  return { lines, vatRates };
 };
 
 // /orgs/:org-id/invoices/:id
@@ -26,7 +32,7 @@ const OrganizationInvoicePage = ({ loaderData }: Route.ComponentProps) => {
   const { i18n } = useI18n();
   const invoice = useInvoice();
 
-  const lines = loaderData?.data ?? [];
+  const lines = loaderData.lines?.data ?? [];
 
   return (
     <div className="flex flex-col gap-8">
@@ -37,7 +43,7 @@ const OrganizationInvoicePage = ({ loaderData }: Route.ComponentProps) => {
 
         <LinesFilters />
 
-        <LinesTable lines={lines} />
+        <LinesTable lines={lines} vatRates={loaderData.vatRates?.data ?? []} />
 
         <Pagination count={lines.length} />
 

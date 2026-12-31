@@ -254,7 +254,6 @@ describe("buildInvoiceTemplateData", () => {
   });
 
   test("keeps the set-offs out of the lines and returns what remains to pay", () => {
-    const [line] = lines;
     const {
       invoice,
       setOffs,

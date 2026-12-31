@@ -1,4 +1,4 @@
-import { useActionState } from "react";
+import { type ComponentProps, useActionState } from "react";
 import type { Api } from "@usenullish/nullish-schema/server";
 import { Navigate } from "react-router";
 import { type FormState, INIT_FORM_STATE } from "~/context/form/form";
@@ -10,14 +10,14 @@ import { useFormAction } from "~/kit/data/form.hooks";
 import { BillingPath } from "~/navigation";
 
 export const NewLine = ({
-  invoiceId,
-  currency,
+  invoice,
   organizationId,
+  ...vat
 }: {
-  invoiceId: Api["Invoices"]["Client"]["Invoice"]["id"];
-  currency: Api["Invoices"]["Client"]["Invoice"]["currency"];
+  invoice: Api["Invoices"]["Client"]["Invoice"];
   organizationId: Api["Organizations"]["Client"]["Organization"]["id"];
-}) => {
+} & Pick<ComponentProps<typeof NewLineForm>, "vatRates" | "vatMethods" | "periods">) => {
+  const { id: invoiceId } = invoice;
   const { i18n } = useI18n();
   const { notifySuccess } = useNotify();
 
@@ -49,5 +49,5 @@ export const NewLine = ({
     );
   }
 
-  return <NewLineForm currency={currency} onAction={onAction} pending={pending} />;
+  return <NewLineForm invoice={invoice} {...vat} onAction={onAction} pending={pending} />;
 };

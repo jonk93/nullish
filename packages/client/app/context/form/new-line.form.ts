@@ -1,7 +1,12 @@
 import type { FormAction } from "~/context/form/form";
 import type { ApiStreamArgs } from "~/lib/api/_api.browser";
 import { type Api, ApiSchema } from "@usenullish/nullish-schema/server";
-import { createTokenSchema, type Result } from "@usenullish/nullish-common";
+import {
+  createTokenSchema,
+  notEmptyString,
+  type Option,
+  type Result,
+} from "@usenullish/nullish-common";
 import { LinesService } from "~/lib/services/invoices+lines.services";
 import * as z from "zod";
 import { readDecimalsFormField } from "~/context/form/_decimals.form";
@@ -44,11 +49,20 @@ const submitLine = async ({
 
   const getFormBigInt = (selector: string) => tokenSchema.parse(formData.get(selector));
 
+  // An empty field: the line follows its invoice
+  const getFormId = (selector: string): Option<string> => {
+    const value = formData.get(selector);
+
+    return typeof value === "string" && notEmptyString(value) ? value : undefined;
+  };
+
   const line = FormCreateLineSchema.parse({
     type: formData.get("type"),
     description: formData.get("description"),
     quantity: formData.get("quantity"),
     unitPrice: getFormBigInt("unitPrice"),
+    vatRateId: getFormId("vatRateId"),
+    accountId: getFormId("accountId"),
   });
 
   return await LinesService.create().submit({ line, invoiceId, streamId });

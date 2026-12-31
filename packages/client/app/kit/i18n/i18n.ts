@@ -430,6 +430,7 @@ const I18nInvoicesSchema = z.strictObject({
     more_options: z.string(),
     wallet_relation: z.string(),
     no_wallet_relation: z.string(),
+    set_off: z.string(),
   }),
   text: z.strictObject({
     details: z.string(),
@@ -484,12 +485,20 @@ const I18nInvoicesSchema = z.strictObject({
 const I18nLinesSchema = z.strictObject({
   action: z.strictObject({ create: z.string() }),
   state: z.strictObject({ creating: z.string() }),
-  label: z.strictObject({ quantity: z.string(), unit_price: z.string(), amount: z.string() }),
+  label: z.strictObject({
+    quantity: z.string(),
+    unit_price: z.string(),
+    amount: z.string(),
+    invoice_vat_rate: z.string(),
+    invoice_account: z.string(),
+    setoff_account: z.string(),
+  }),
   text: z.strictObject({
     title: z.string(),
     empty: z.string(),
     delete_title: z.string(),
     delete_description: z.string(),
+    setoff_hint: z.string(),
   }),
   toast: z.strictObject({
     create_success: z.string(),
@@ -497,7 +506,7 @@ const I18nLinesSchema = z.strictObject({
     delete_success: z.string(),
     delete_error: z.string(),
   }),
-  type: z.strictObject({ item: z.string(), discount: z.string() }),
+  type: z.strictObject({ item: z.string(), discount: z.string(), setoff: z.string() }),
 });
 
 const I18nJournalSchema = z.strictObject({

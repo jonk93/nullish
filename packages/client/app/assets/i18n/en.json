@@ -460,7 +460,8 @@
       "general": "General",
       "more_options": "Settings",
       "wallet_relation": "Frankencoin wallet",
-      "no_wallet_relation": "No payment in Frankencoin"
+      "no_wallet_relation": "No payment in Frankencoin",
+      "set_off": "Set off"
     },
     "text": {
       "details": "Invoice details",
@@ -521,13 +522,17 @@
     "label": {
       "quantity": "Quantity",
       "unit_price": "Unit price",
-      "amount": "Amount"
+      "amount": "Amount",
+      "invoice_vat_rate": "As the invoice",
+      "invoice_account": "Income account of the invoice",
+      "setoff_account": "Account settled"
     },
     "text": {
       "title": "Lines",
       "empty": "No line yet.",
       "delete_title": "Delete the line {name}?",
-      "delete_description": "The line is removed from the draft invoice. This action is irreversible."
+      "delete_description": "The line is removed from the draft invoice. This action is irreversible.",
+      "setoff_hint": "A set-off settles what you owe the client against the total, after VAT. It lowers what remains to pay, not the turnover nor the VAT."
     },
     "toast": {
       "create_success": "The line is added.",
@@ -537,7 +542,8 @@
     },
     "type": {
       "item": "Item",
-      "discount": "Discount"
+      "discount": "Discount",
+      "setoff": "Set-off"
     }
   },
   "journal": {

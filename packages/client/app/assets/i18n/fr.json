@@ -460,7 +460,8 @@
       "general": "Général",
       "more_options": "Paramètres",
       "wallet_relation": "Portefeuille Frankencoin",
-      "no_wallet_relation": "Pas de paiement en Frankencoin"
+      "no_wallet_relation": "Pas de paiement en Frankencoin",
+      "set_off": "Compensé"
     },
     "text": {
       "details": "Détails de la facture",
@@ -521,13 +522,17 @@
     "label": {
       "quantity": "Quantité",
       "unit_price": "Prix unitaire",
-      "amount": "Montant"
+      "amount": "Montant",
+      "invoice_vat_rate": "Comme la facture",
+      "invoice_account": "Compte de produits de la facture",
+      "setoff_account": "Compte compensé"
     },
     "text": {
       "title": "Lignes",
       "empty": "Aucune ligne pour l'instant.",
       "delete_title": "Supprimer la ligne {name} ?",
-      "delete_description": "La ligne est retirée du brouillon de facture. Cette action est irréversible."
+      "delete_description": "La ligne est retirée du brouillon de facture. Cette action est irréversible.",
+      "setoff_hint": "Une compensation règle ce que tu dois au client avec le total, après TVA. Elle réduit le montant à payer, pas le chiffre d’affaires ni la TVA."
     },
     "toast": {
       "create_success": "La ligne est ajoutée.",
@@ -537,7 +542,8 @@
     },
     "type": {
       "item": "Article",
-      "discount": "Rabais"
+      "discount": "Rabais",
+      "setoff": "Compensation"
     }
   },
   "journal": {

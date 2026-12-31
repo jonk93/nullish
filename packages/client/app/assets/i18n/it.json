@@ -460,7 +460,8 @@
       "general": "Generale",
       "more_options": "Impostazioni",
       "wallet_relation": "Portafoglio Frankencoin",
-      "no_wallet_relation": "Nessun pagamento in Frankencoin"
+      "no_wallet_relation": "Nessun pagamento in Frankencoin",
+      "set_off": "Compensato"
     },
     "text": {
       "details": "Dettagli della fattura",
@@ -521,13 +522,17 @@
     "label": {
       "quantity": "Quantità",
       "unit_price": "Prezzo unitario",
-      "amount": "Importo"
+      "amount": "Importo",
+      "invoice_vat_rate": "Come la fattura",
+      "invoice_account": "Conto dei ricavi della fattura",
+      "setoff_account": "Conto compensato"
     },
     "text": {
       "title": "Righe",
       "empty": "Ancora nessuna riga.",
       "delete_title": "Eliminare la riga {name}?",
-      "delete_description": "La riga viene rimossa dalla bozza di fattura. Questa azione è irreversibile."
+      "delete_description": "La riga viene rimossa dalla bozza di fattura. Questa azione è irreversibile.",
+      "setoff_hint": "Una compensazione salda ciò che devi al cliente con il totale, dopo l’IVA. Riduce l’importo da pagare, non la cifra d’affari né l’IVA."
     },
     "toast": {
       "create_success": "La riga è stata aggiunta.",
@@ -537,7 +542,8 @@
     },
     "type": {
       "item": "Articolo",
-      "discount": "Sconto"
+      "discount": "Sconto",
+      "setoff": "Compensazione"
     }
   },
   "journal": {

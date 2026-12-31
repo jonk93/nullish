@@ -1,7 +1,7 @@
-import { useId } from "react";
-import { nonNullish } from "@usenullish/nullish-common";
+import { useId, useState } from "react";
+import { nonNullish, toLocalDateString } from "@usenullish/nullish-common";
 import type { Api } from "@usenullish/nullish-schema/server";
-import { InvoiceLineType } from "@usenullish/nullish-schema/db";
+import { AccountType, InvoiceLineType } from "@usenullish/nullish-schema/db";
 import { Button } from "~/ui/components/button";
 import { Field, FieldGroup, FieldLabel } from "~/ui/components/field";
 import { Input } from "~/ui/components/input";
@@ -12,6 +12,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "~/ui/components/select";
+import { AccountCombobox } from "~/components/settings/accounts/combobox/account-combobox";
+import { VatRateSelect } from "~/components/settings/vat/rates/select/vat-rate-select";
+import { isLineVatRateUsableOn } from "~/kit/utils/vat-rates.utils";
 import { useCurrencyDecimals } from "~/kit/data/currencies.hooks";
 import { amountStep } from "~/kit/utils/amount.utils";
 import { useI18n } from "~/kit/i18n/i18n.context";
@@ -21,11 +24,17 @@ import { testId } from "~/kit/tests/test.utils";
 import { testIds } from "~/kit/tests/test-ids.constants";
 
 export const NewLineForm = ({
-  currency,
+  invoice: { currency, issueOn },
+  vatRates,
+  vatMethods,
+  periods,
   onAction,
   pending,
 }: {
-  currency: Api["Invoices"]["Client"]["Invoice"]["currency"];
+  invoice: Pick<Api["Invoices"]["Client"]["Invoice"], "currency" | "issueOn">;
+  vatRates: Api["VatRates"]["Client"]["VatRate"][];
+  vatMethods: Api["VatMethods"]["Client"]["VatMethod"][];
+  periods: Api["Periods"]["Client"]["Period"][];
   onAction: (payload: FormData) => void;
   pending: boolean;
 }) => {
@@ -35,6 +44,15 @@ export const NewLineForm = ({
   const descriptionId = useId();
   const quantityId = useId();
   const unitPriceId = useId();
+  const vatRateId = useId();
+  const accountId = useId();
+
+  const [type, setType] = useState<InvoiceLineType>(InvoiceLineType.ITEM);
+  const setOff = type === InvoiceLineType.SETOFF;
+
+  const usableVatRates = vatRates.filter((rate) =>
+    isLineVatRateUsableOn({ rate, date: toLocalDateString(issueOn), vatMethods, periods }),
+  );
 
   const decimals = decimalsOf(currency);
 
@@ -52,7 +70,13 @@ export const NewLineForm = ({
 
         <Field>
           <FieldLabel htmlFor={typeId}>{i18n.core.label.type}</FieldLabel>
-          <Select items={types} name="type" defaultValue={InvoiceLineType.ITEM} required>
+          <Select
+            items={types}
+            name="type"
+            value={type}
+            onValueChange={(value) => setType(value ?? InvoiceLineType.ITEM)}
+            required
+          >
             <SelectTrigger id={typeId} className="w-full">
               <SelectValue />
             </SelectTrigger>
@@ -107,6 +131,36 @@ export const NewLineForm = ({
             />
           </Field>
         </div>
+
+        {setOff ? (
+          <p className="text-xs text-muted-foreground">{i18n.lines.text.setoff_hint}</p>
+        ) : (
+          <Field>
+            <FieldLabel htmlFor={vatRateId}>{i18n.invoices.label.vat_rate}</FieldLabel>
+            <VatRateSelect
+              id={vatRateId}
+              name="vatRateId"
+              vatRates={usableVatRates}
+              defaultValue={null}
+              emptyLabel={i18n.lines.label.invoice_vat_rate}
+            />
+          </Field>
+        )}
+
+        <Field>
+          <FieldLabel htmlFor={accountId}>
+            {setOff ? i18n.lines.label.setoff_account : i18n.journal.label.account}
+          </FieldLabel>
+          <AccountCombobox
+            key={type}
+            id={accountId}
+            name="accountId"
+            postableOnly
+            required={setOff}
+            filter={({ account }) => !setOff || account.type === AccountType.LIABILITY}
+            placeholder={setOff ? undefined : i18n.lines.label.invoice_account}
+          />
+        </Field>
 
         <Field>
           <Button type="submit" disabled={pending} {...testId(testIds.lines.create)}>

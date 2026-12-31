@@ -66,5 +66,7 @@ END;
 $$ LANGUAGE plpgsql;
 
 CREATE TRIGGER enforce_line_references
-BEFORE INSERT OR UPDATE OF type, vat_rate_id, account_id ON billing.lines FOR EACH ROW
+BEFORE INSERT OR UPDATE OF type,
+vat_rate_id,
+account_id ON billing.lines FOR EACH ROW
 EXECUTE FUNCTION billing.check_line_references ();

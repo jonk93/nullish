@@ -1,3 +1,5 @@
+import type { Route } from "./+types/orgs.$org-id.billing.invoices.$id.new";
+import { loadVatAndPeriod } from "~/context/loaders/vat-period.loader.server";
 import { NewLine } from "~/components/billing/invoices/new/new-line";
 import { useInvoice } from "~/context/contexts/invoice.context";
 import { useOrganization } from "~/context/contexts/organization.context";
@@ -13,11 +15,21 @@ export const handle: RouteHandle = {
   },
 };
 
-const NewLinesPage = () => {
-  const { id: organizationId } = useOrganization();
-  const { id: invoiceId, currency } = useInvoice();
+export const loader = async (args: Route.LoaderArgs) => await loadVatAndPeriod(args);
 
-  return <NewLine organizationId={organizationId} invoiceId={invoiceId} currency={currency} />;
+const NewLinesPage = ({ loaderData }: Route.ComponentProps) => {
+  const { id: organizationId } = useOrganization();
+  const invoice = useInvoice();
+
+  return (
+    <NewLine
+      organizationId={organizationId}
+      invoice={invoice}
+      vatRates={loaderData.rates?.data ?? []}
+      vatMethods={loaderData.methods?.data ?? []}
+      periods={loaderData.periods?.data ?? []}
+    />
+  );
 };
 
 // /orgs/:orgId/invoices/$id/new
