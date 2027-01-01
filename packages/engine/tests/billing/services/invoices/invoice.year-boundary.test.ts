@@ -26,13 +26,11 @@ const prepare = async (issueOn: string) => {
   const organizationId = await createOrganization(db, TEST_USER_ID);
   const clientId = await createClient(db, organizationId);
   for (const year of [2026, 2027, 2028]) {
-    await db
-      .insert(periods)
-      .values({
-        organizationId,
-        startOn: new Date(`${year}-01-01`),
-        endOn: new Date(`${year}-12-31`),
-      });
+    await db.insert(periods).values({
+      organizationId,
+      startOn: new Date(`${year}-01-01`),
+      endOn: new Date(`${year}-12-31`),
+    });
   }
   const invoiceId = await createDraftInvoice(db, {
     organizationId,
