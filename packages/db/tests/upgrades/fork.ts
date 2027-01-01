@@ -9,12 +9,7 @@ import { envDbMigrationsFolder, envDbUrl } from "@usenullish/nullish-env";
 import { migrate } from "../../src/_setup";
 import { DbInstance } from "../../src/db/instance";
 import { upgradeDatabase } from "../../src/upgrade";
-import {
-  createClient,
-  createDraftInvoice,
-  insertOrganization,
-  seedUsers,
-} from "../migrations/_test-utils";
+import { seedUsers, TEST_USER_ID } from "../migrations/_test-utils";
 
 const base = Bun.argv[2] ?? "9b1654244a67c38371187c7956048f6c50817acc";
 const revision = (
@@ -49,12 +44,22 @@ try {
   });
   const before = await history();
   await seedUsers(db);
-  const organizationId = await insertOrganization(db);
-  const clientId = await createClient(db, organizationId);
-  const invoiceId = await createDraftInvoice(db, organizationId, clientId, { issueOn: new Date() });
+  const [organization] = await sql.begin(async (tx) => {
+    await tx`SELECT auth.set_current_user_id(${TEST_USER_ID})`;
+    return tx`INSERT INTO core.organizations (name, legal_form) VALUES ('Upgrade', 'llc') RETURNING id`;
+  });
+  const organizationId = organization.id;
+  const [client] = await sql`
+    INSERT INTO billing.clients (organization_id, name, address)
+    VALUES (${organizationId}, 'Client', 'Hauptstrasse 7a') RETURNING id
+  `;
+  const [invoice] = await sql`
+    INSERT INTO billing.invoices (organization_id, client_id, issue_on, currency)
+    VALUES (${organizationId}, ${client.id}, current_date, 'CHF') RETURNING id
+  `;
   await sql`
     INSERT INTO billing.lines (organization_id, invoice_id, type, description, quantity, unit_price)
-    VALUES (${organizationId}, ${invoiceId}, 'item', 'Prior sale', 1, 11026)
+    VALUES (${organizationId}, ${invoice.id}, 'item', 'Prior sale', 1, 11026)
   `;
   await sql`
     WITH entry AS (
@@ -96,13 +101,21 @@ try {
 
   const [result] = await sql`
     SELECT
-      EXISTS (SELECT FROM billing.lines WHERE invoice_id = ${invoiceId} AND unit_price = 11026
+      EXISTS (SELECT FROM billing.clients WHERE id = ${client.id} AND address = 'Hauptstrasse 7a'
+        AND building_number IS NULL) AS address,
+      EXISTS (SELECT FROM billing.lines WHERE invoice_id = ${invoice.id} AND unit_price = 11026
         AND vat_rate_id IS NULL AND account_id IS NULL AND set_off_posting_id IS NULL) AS invoice,
       EXISTS (SELECT FROM ledger.accounts WHERE organization_id = ${organizationId} AND code = '1440') AS securities,
       EXISTS (SELECT FROM pg_trigger WHERE tgname = 'notify_membership_deletions' AND tgrelid = 'core.memberships'::regclass) AS memberships,
       EXISTS (SELECT FROM pg_trigger WHERE tgname = 'notify_organization_changes' AND tgrelid = 'billing.lines'::regclass) AS changes
   `;
-  assert.deepEqual(result, { invoice: true, securities: true, memberships: true, changes: true });
+  assert.deepEqual(result, {
+    address: true,
+    invoice: true,
+    securities: true,
+    memberships: true,
+    changes: true,
+  });
   console.log(`Upgrade from ${base} passed (${before.length} to ${after.length} migrations)`);
 } finally {
   await instance.close();

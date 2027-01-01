@@ -27,7 +27,8 @@ const data = InvoiceTemplateDataSchema.parse({
     organization: {
       name: "Acme Inc.",
       careOf: null,
-      address: "1 Main Street",
+      address: "Main Street",
+      buildingNumber: "7a",
       postalCode: "10001",
       city: "New York",
       email: "hello@acme.test",
@@ -40,7 +41,8 @@ const data = InvoiceTemplateDataSchema.parse({
     client: {
       name: "Client LLC",
       careOf: "c/o Jane Doe",
-      address: "2 Side Street",
+      address: "Side Street",
+      buildingNumber: "12",
       postalCode: "8001",
       city: "Zürich",
       country: { code: "CH", name: "Switzerland" },
@@ -87,6 +89,7 @@ const minimalData = InvoiceTemplateDataSchema.parse({
       name: "Acme Inc.",
       careOf: null,
       address: null,
+      buildingNumber: null,
       postalCode: null,
       city: null,
       email: null,
@@ -100,6 +103,7 @@ const minimalData = InvoiceTemplateDataSchema.parse({
       name: "Client LLC",
       careOf: null,
       address: null,
+      buildingNumber: null,
       postalCode: null,
       city: null,
       country: null,
@@ -143,6 +147,8 @@ describe("PDF_INVOICES_TEMPLATES", () => {
 
       expect(html).toContain("Acme Inc.");
       expect(html).toContain("Client LLC");
+      expect(html.match(/Main Street 7a/g)).toHaveLength(2);
+      expect(html).toContain("Side Street 12");
       expect(html).toContain("Consulting");
       expect(html).toContain("USD 1,081.00");
       expect(html).toContain('<svg data-qr-bill="true"></svg>');
@@ -182,6 +188,7 @@ const minimalCertificate = {
     socialInsuranceNumber: null,
     careOf: null,
     address: null,
+    buildingNumber: null,
     postalCode: "8001",
     city: "Zürich",
     country: null,
@@ -230,6 +237,7 @@ const toSalaryCertificatesData = ({
         name: "Acme Inc.",
         careOf: null,
         address: null,
+        buildingNumber: null,
         postalCode: null,
         city: null,
         country: null,
@@ -322,6 +330,7 @@ const toPayslip = (status: PayslipStatus) => ({
         socialInsuranceNumber: "756.1234.5678.97",
         careOf: null,
         address: null,
+        buildingNumber: null,
         postalCode: "8001",
         city: "Zürich",
         country: null,
@@ -355,6 +364,7 @@ const toPayslipData = (statuses: PayslipStatus[]) =>
         name: "Acme Inc.",
         careOf: null,
         address: null,
+        buildingNumber: null,
         postalCode: null,
         city: null,
         country: null,
