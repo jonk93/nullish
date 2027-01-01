@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, describe, expect, setSystemTime, test } from "bun:test";
 import { and, desc, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/bun-sql";
 import { SQL as BunSQL } from "bun";
@@ -23,6 +23,7 @@ import {
   createLine,
   createOrganization,
   readAccountBalance,
+  readJournalEntry,
   resetDb,
   seedUsers,
   waitFor,
@@ -31,7 +32,6 @@ import {
 
 const periods = DbSchema.Ledger.Periods.PeriodsSchema;
 const invoiceJournalEntries = DbSchema.Billing.InvoiceJournal.InvoiceJournalEntriesSchema;
-const journalEntries = DbSchema.Ledger.Journal.JournalEntriesSchema;
 const journalPostings = DbSchema.Ledger.Journal.PostingsSchema;
 const systemAccounts = DbSchema.Ledger.SystemAccounts.SystemAccountsSchema;
 
@@ -172,6 +172,8 @@ describe("VoidInvoiceService", () => {
   });
 
   describe("lifecycle", () => {
+    afterEach(() => setSystemTime());
+
     test("voids a fully-open invoice and rejects a second void attempt", async () => {
       const invId = await openInvoice(orgId, clientId, { unitPrice: 1000n });
 
@@ -226,10 +228,17 @@ describe("VoidInvoiceService", () => {
     test("defaults validOn to the current date when passed null", async () => {
       const invId = await openInvoice(orgId, clientId, { unitPrice: 1000n });
 
+      const today = new Date("2026-06-15");
+      setSystemTime(today);
+
       const result = await voidService(invId).void(makeArgs({ validOn: null }));
       expect(result.status).toBe("success");
       if (result.status !== "success") return;
       expect(result.result.status).toBe(InvoiceStatus.VOID);
+
+      const { journalEntryId } = await loadPostingsByType(invId, InvoiceJournalEntryType.VOID);
+      const entry = await readJournalEntry(db, journalEntryId);
+      expect(entry.validOn).toEqual(today);
     });
   });
 
@@ -303,11 +312,7 @@ describe("VoidInvoiceService", () => {
       expect(result.status).toBe("success");
 
       const { journalEntryId } = await loadPostingsByType(invId, InvoiceJournalEntryType.VOID);
-      const [entry] = await db
-        .select()
-        .from(journalEntries)
-        .where(eq(journalEntries.id, journalEntryId));
-      assertNonNullish(entry);
+      const entry = await readJournalEntry(db, journalEntryId);
       expect(entry.reference).toBeNull();
     });
 

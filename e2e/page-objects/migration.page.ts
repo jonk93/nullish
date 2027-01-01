@@ -2,6 +2,7 @@ import { expect } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
+import { assertNotEmptyString } from "../../packages/common/src/asserts/strings";
 import { OnboardingPage } from "./onboarding.page";
 import { testIds } from "../../packages/client/app/kit/tests/test-ids.constants";
 import type {
@@ -18,12 +19,15 @@ const TIMEOUT_MIGRATION = { timeout: 60_000 };
 const TIMEOUT_EXPORT = { timeout: 60_000 };
 
 export class MigrationPage extends OnboardingPage {
-  get #organizationPath(): string {
+  get #organizationId(): string {
     const [, organizationId] = /\/orgs\/([^/]+)/.exec(new URL(this.page.url()).pathname) ?? [];
 
-    expect(organizationId).toBeDefined();
+    assertNotEmptyString(organizationId, "organization ID");
+    return organizationId;
+  }
 
-    return `/orgs/${organizationId}`;
+  get #organizationPath(): string {
+    return `/orgs/${this.#organizationId}`;
   }
 
   async createNetRateTax({
@@ -51,7 +55,27 @@ export class MigrationPage extends OnboardingPage {
     await expect(this.page).toHaveURL(ratesPath);
   }
 
+  async #setFixturePeriod(): Promise<void> {
+    const { request } = this.page;
+    const response = await request.get(
+      `/api/organizations/${this.#organizationId}/accounting/periods`,
+      {
+        params: { limit: 2, offset: 0, sort: "startOn", direction: "desc" },
+        failOnStatusCode: true,
+      },
+    );
+    const { data } = await response.json();
+    expect(data).toHaveLength(1);
+    const [{ id, version }] = data;
+
+    await request.patch(`/api/accounting/periods/${id}`, {
+      data: { version, startOn: { __date__: "2026-01-01" }, endOn: { __date__: "2026-12-31" } },
+      failOnStatusCode: true,
+    });
+  }
+
   async startMigration({ provider }: { provider: MigrationProvider }): Promise<void> {
+    await this.#setFixturePeriod();
     await this.page.goto(`${this.#organizationPath}/migrations/new`);
 
     await this.click(testIds.migration.source);

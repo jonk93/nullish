@@ -81,7 +81,10 @@ jobs:
         uses: ./.github/actions/prepare-e2e
 
       - name: Fill the database with the previous release
-        run: bun run e2e:ci
+        run: |
+          # Use the 2026 period of the import fixtures even when the old release opens a later year.
+          git checkout "$GITHUB_SHA" -- e2e/page-objects/migration.page.ts
+          bun run e2e:ci
 
       - name: Switch back to the current code
         run: git checkout "$GITHUB_SHA"

@@ -33,6 +33,7 @@ const invoices = DbSchema.Billing.Invoices.InvoicesSchema;
 const lines = DbSchema.Billing.Invoices.LinesSchema;
 const accounts = DbSchema.Ledger.Accounts.AccountsSchema;
 const periods = DbSchema.Ledger.Periods.PeriodsSchema;
+const journalEntries = DbSchema.Ledger.Journal.JournalEntriesSchema;
 const documentTemplates = DbSchema.Core.Documents.DocumentTemplatesSchema;
 const templateContents = DbSchema.Core.Documents.TemplateContentsSchema;
 const bankRelations = DbSchema.Core.Bank.BankRelationsSchema;
@@ -74,6 +75,12 @@ const truncate = async ({ db, attempt }: { db: TestDb; attempt: number }): Promi
 };
 
 export const resetDb = (db: TestDb): Promise<unknown> => truncate({ db, attempt: 1 });
+
+export const readJournalEntry = async (db: TestDb, id: string) => {
+  const [entry] = await db.select().from(journalEntries).where(eq(journalEntries.id, id));
+  assertNonNullish(entry);
+  return entry;
+};
 
 type AccountBalanceRow = {
   parentId: string | null;
