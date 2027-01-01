@@ -9,12 +9,7 @@ import { envDbMigrationsFolder, envDbUrl } from "@usenullish/nullish-env";
 import { migrate } from "../../src/_setup";
 import { DbInstance } from "../../src/db/instance";
 import { upgradeDatabase } from "../../src/upgrade";
-import {
-  createClient,
-  createDraftInvoice,
-  insertOrganization,
-  seedUsers,
-} from "../migrations/_test-utils";
+import { createDraftInvoice, seedUsers, TEST_USER_ID } from "../migrations/_test-utils";
 
 const base = Bun.argv[2] ?? "9b1654244a67c38371187c7956048f6c50817acc";
 const revision = (
@@ -49,8 +44,21 @@ try {
   });
   const before = await history();
   await seedUsers(db);
-  const organizationId = await insertOrganization(db);
-  const clientId = await createClient(db, organizationId);
+  const organizationId = await sql.begin(async (tx) => {
+    await tx`SELECT auth.set_current_user_id(${TEST_USER_ID})`;
+    const [organization] = await tx<{ id: string }[]>`
+      INSERT INTO core.organizations (name, legal_form) VALUES ('Prior organization', 'llc')
+      RETURNING id
+    `;
+    assert(organization);
+    return organization.id;
+  });
+  const [client] = await sql<{ id: string }[]>`
+    INSERT INTO billing.clients (organization_id, name) VALUES (${organizationId}, 'Test Client')
+    RETURNING id
+  `;
+  assert(client);
+  const clientId = client.id;
   const invoiceId = await createDraftInvoice(db, organizationId, clientId, { issueOn: new Date() });
   await sql`
     INSERT INTO billing.lines (organization_id, invoice_id, type, description, quantity, unit_price)
