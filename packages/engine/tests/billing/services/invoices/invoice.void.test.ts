@@ -172,7 +172,9 @@ describe("VoidInvoiceService", () => {
   });
 
   describe("lifecycle", () => {
-    afterEach(() => setSystemTime());
+    afterEach(() => {
+      setSystemTime();
+    });
 
     test("voids a fully-open invoice and rejects a second void attempt", async () => {
       const invId = await openInvoice(orgId, clientId, { unitPrice: 1000n });
@@ -226,10 +228,9 @@ describe("VoidInvoiceService", () => {
     });
 
     test("defaults validOn to the current date when passed null", async () => {
-      const invId = await openInvoice(orgId, clientId, { unitPrice: 1000n });
+      setSystemTime(new Date("2026-03-01"));
 
-      const today = new Date("2026-06-15");
-      setSystemTime(today);
+      const invId = await openInvoice(orgId, clientId, { unitPrice: 1000n });
 
       const result = await voidService(invId).void(makeArgs({ validOn: null }));
       expect(result.status).toBe("success");
@@ -238,7 +239,7 @@ describe("VoidInvoiceService", () => {
 
       const { journalEntryId } = await loadPostingsByType(invId, InvoiceJournalEntryType.VOID);
       const entry = await readJournalEntry(db, journalEntryId);
-      expect(entry.validOn).toEqual(today);
+      expect(entry.validOn).toEqual(new Date("2026-03-01"));
     });
   });
 
