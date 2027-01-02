@@ -30,6 +30,38 @@ export class MigrationPage extends OnboardingPage {
     return `/orgs/${this.#organizationId}`;
   }
 
+  async movePeriod({ startOn, endOn }: { startOn: string; endOn: string }): Promise<void> {
+    const periodsPath = `${this.#organizationPath}/accounting/settings/periods`;
+
+    await this.page.goto(periodsPath);
+
+    await this.click(testIds.periods.actions);
+    await this.click(testIds.periods.edit);
+
+    await this.page.getByTestId(testIds.periods.startOn).fill(startOn);
+    await this.page.getByTestId(testIds.periods.endOn).fill(endOn);
+
+    await this.click(testIds.periods.save);
+
+    await expect(this.page).toHaveURL(periodsPath);
+  }
+
+  async editPeriod({ startOn, endOn }: { startOn: string; endOn: string }): Promise<void> {
+    const periodsPath = `${this.#organizationPath}/accounting/settings/periods`;
+
+    await this.page.goto(periodsPath);
+
+    await this.click(testIds.periods.actions);
+    await this.click(testIds.periods.edit);
+
+    await this.page.getByTestId(testIds.periods.startOn).fill(startOn);
+    await this.page.getByTestId(testIds.periods.endOn).fill(endOn);
+
+    await this.click(testIds.periods.save);
+
+    await expect(this.page).toHaveURL(periodsPath);
+  }
+
   async createNetRateTax({
     code,
     rate,
@@ -55,27 +87,7 @@ export class MigrationPage extends OnboardingPage {
     await expect(this.page).toHaveURL(ratesPath);
   }
 
-  async #setFixturePeriod(): Promise<void> {
-    const { request } = this.page;
-    const response = await request.get(
-      `/api/organizations/${this.#organizationId}/accounting/periods`,
-      {
-        params: { limit: 2, offset: 0, sort: "startOn", direction: "desc" },
-        failOnStatusCode: true,
-      },
-    );
-    const { data } = await response.json();
-    expect(data).toHaveLength(1);
-    const [{ id, version }] = data;
-
-    await request.patch(`/api/accounting/periods/${id}`, {
-      data: { version, startOn: { __date__: "2026-01-01" }, endOn: { __date__: "2026-12-31" } },
-      failOnStatusCode: true,
-    });
-  }
-
   async startMigration({ provider }: { provider: MigrationProvider }): Promise<void> {
-    await this.#setFixturePeriod();
     await this.page.goto(`${this.#organizationPath}/migrations/new`);
 
     await this.click(testIds.migration.source);

@@ -1,4 +1,6 @@
+import type { Route } from "./+types/orgs.$org-id.accounting.journal.$id._index";
 import { useJournalEntry } from "~/context/contexts/journal-entry.context";
+import { VatRatesServer } from "~/context/server/vat+rates.server";
 import { JournalEntryDetails } from "~/components/journal/details/journal-entry-details";
 import { JournalEntryFiles } from "~/components/journal/files/journal-files";
 import { PostingsTable } from "~/components/journal/details/postings-table";
@@ -14,8 +16,14 @@ export const handle: BreadcrumbHandle = {
   },
 };
 
+export const loader = async (args: Route.LoaderArgs) => {
+  return await VatRatesServer.create().listAllVatRates(args);
+};
+
 // /orgs/:org-id/journal/:id
-const JournalEntryDetailsPage = () => {
+const JournalEntryDetailsPage = ({ loaderData }: Route.ComponentProps) => {
+  const journalEntry = useJournalEntry();
+
   const {
     entry,
     postings,
@@ -25,8 +33,7 @@ const JournalEntryDetailsPage = () => {
     batchJournal,
     payslipJournal,
     purchaseJournal,
-    vatPostings,
-  } = useJournalEntry();
+  } = journalEntry;
 
   return (
     <div className="flex flex-col gap-8">
@@ -43,7 +50,7 @@ const JournalEntryDetailsPage = () => {
 
       <JournalEntryFiles key={entry.id} journalEntryId={entry.id} />
 
-      <PostingsTable postings={postings} vatPostings={vatPostings} />
+      <PostingsTable journalEntry={journalEntry} vatRates={loaderData?.data ?? []} />
 
       <PostingsTotals postings={postings} />
     </div>
